@@ -7,7 +7,10 @@ its own what to click, and it does so in a real, usually logged-in browser again
 product. Every other stage replays what a human authored.
 **Depends on:** `core-invariants.md` (all), `browser-and-secrets.md` (B5-B9),
 `execute.md` **E5 — explicitly preserved, never amended by this contract** (see X1).
-**Authorized by:** D-015 (the stage and its file layout) and D-016 (the safety matrix).
+**Authorized by:** D-015 (the stage and its file layout) and D-016 (the safety matrix). Amended
+under D-029 (X10-b), D-118 (X12 guidance carve-out), and D-134, D-135, D-136 (2026-11-14: typing on
+declared test accounts X21, AI-written typed values X19-X20, the saturated stop X22, memory safety
+X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place).
 
 ## Purpose
 
@@ -56,8 +59,15 @@ same-URL filter toggle produces a second `/` node — both against a real browse
 `max_screens`, `max_actions`, `wall_clock_s` and `max_depth` each actually end the crawl, and the
 one that fired is named in `Crawl.stop_reason`. Bounds are checked before every node and before
 every action, so a bound cannot be overshot by a whole node. A crawl always terminates and always
-records why.
-**Verify:** one test per bound, wall-clock driven by an injected clock rather than real sleeping.
+records why. **Amended 2026-11-14 (D-134, D-136):** `CrawlBounds` has two further fields, both
+`0` = off so every existing caller is unchanged: `min_free_memory_mb` fires as a bound (X25,
+reported as a bound, never as completed), and `stop_after_no_new` ends the crawl as a COMPLETED
+`saturated` stop (X22) — it is the one `CrawlBounds` field whose firing is NOT a bound firing, and
+it never reads as one. Both are checked at the same points as every other bound (before every node
+and before every action). When a stop reason is a crash, it names where (X23).
+**Verify:** one test per bound, wall-clock driven by an injected clock rather than real sleeping;
+`min_free_memory_mb` and `stop_after_no_new` each have their own tests under X25 and X22, and both
+at `0` leave a crawl byte-identical to one built before the fields existed.
 
 ### X5 — `write_policy` is enforced — the D-016 matrix
 The first runtime enforcement of `Project.write_policy`, as an INNER guard inside Umesh's outer
@@ -66,13 +76,16 @@ boundary (the test account's own permissions):
 | policy | destructive-name deny-list | form submits | typing |
 |---|---|---|---|
 | `READ_ONLY` | ON | never clicked | never |
-| `TEST_ACCOUNT` | ON | allowed | allowed (X10-b only: synthetic values, gated run) |
-| `ALLOW_WRITES` | OFF | allowed | allowed (X10-b only: synthetic values, gated run) |
+| `TEST_ACCOUNT` | ON | allowed | allowed (X10-b only: synthetic values, gated run; a production target also needs X21) |
+| `ALLOW_WRITES` | OFF | allowed | allowed (X10-b only: synthetic values, gated run; a production target also needs X21) |
 
 **Verify:** against a real browser, a Delete-labelled control is never clicked under `READ_ONLY`
 and IS clicked under `ALLOW_WRITES` — the same fixture, both directions. The typing column is
 X10-b's, not D-016's original: it widens only under the four X10-b conditions and is otherwise
-"never", exactly as the base row read before the amendment.
+"never", exactly as the base row read before the amendment. **Amended 2026-11-14 (D-134):** the
+only change to the table is the production clause in the typing column; the deny-list column, the
+form-submit column and the `READ_ONLY` row are byte-unchanged, and `READ_ONLY` still never types
+whatever `crawl_typing` says (X10-b condition 1).
 
 ### X6 — Session-ending controls are never clicked, at any policy
 Logout/sign-out is refused under every `write_policy`, including `ALLOW_WRITES`, and the refusal
@@ -122,12 +135,20 @@ nothing outside `explore_typing.py` and the FILL/SELECT handling named below.
 when ALL FOUR hold, each alone being a refusal:
 1. **policy** — the run's `SafetyPolicy.write_policy` is `TEST_ACCOUNT` or `ALLOW_WRITES` AND
    `SafetyPolicy.synthetic_typing` is explicitly `True` for that run (`typing_allowed` is the
-   one boolean; default OFF keeps X10 exactly as it was for every existing caller);
-2. **synthetic values only** — every value comes from `stages/synthetic_values.py`, a fixed,
-   deterministic, non-PII generator keyed on the field's own name/selector (no provider, no
-   clock, no randomness — X12's determinism extends to what is typed);
-3. **non-production target** — the run's `RunApproval` names a dev-environment target
-   (`production: false`), per the live-crawl gate answer (Pathlynks dev, 2026-09-21);
+   one boolean; default OFF keeps X10 exactly as it was for every existing caller; the entry
+   points set it from the project's own `crawl_typing` declaration, X21);
+2. **synthetic values only** — every value is synthetic and non-PII. **Amended 2026-11-14
+   (D-135):** with no provider supplied (the default) every value comes from
+   `stages/synthetic_values.py`, the fixed, deterministic generator keyed on the field's own
+   name/selector (no provider, no clock, no randomness — X12's determinism extends to what is
+   typed); with a typing-values provider supplied, the values come from the one per-form call of
+   X19 under the guards of X20, and the rule table is that call's fallback. In both cases the
+   typed value is repeatable through X20's cache and per-edge record, not through the generator;
+3. **non-production target, or a declared test account** — the run's `RunApproval` names a
+   dev-environment target (`production: false`), per the live-crawl gate answer (Pathlynks dev,
+   2026-09-21). **Amended 2026-11-14 (D-134 rule 1):** OR the target is production and the project
+   declares `crawl_typing` (X21). A production target without that declaration is refused exactly
+   as before;
 4. **non-destructive** — password-named fields are never typed (`typing_target_allowed`), an
    upload is never performed, and the standing never-click (X6) and deny-list (X5) guards are
    unchanged: typing widens nothing else.
@@ -153,7 +174,9 @@ provably leaves a loadable partial graph. A kill *during* a single line's append
 the file unloadable. Claim only what the ordering supports.
 
 ### X12 — The crawl is DOM-driven and deterministic; a model may ORDER controls, never choose or perform one
-**Default (guidance off, the shipped default): `run_crawl` takes no provider at all.** No stop
+**Default (guidance off, the shipped default): `run_crawl` takes no provider at all** (the one
+other provider slot, the optional typing-values provider of X19, is consulted only when typing is
+on, and a crawl with typing off or no such provider is unchanged by it). No stop
 condition, no action choice, and no safety decision depends on model output — a crawl completes
 with `provider=None` (a `crawl.json` stored before 2026-10-29 with `provider="mock"` reads back as
 `None`), byte-identical to the pre-D-118 crawl. **Amended 2026-10-29 (D-118):** when
@@ -173,6 +196,15 @@ whole stage, guidance included, can be proven without a credential or an API key
 `edges.jsonl` for the fixture site are byte-identical to the pre-amendment baseline; with a fake
 provider returning garbage, the crawl's node set, refused/denied set and stop reason equal the
 guidance-off run's (G1/G4).
+**Second carve-out, amended 2026-11-14 (D-135): the typed-value call.** When typing is on (X10-b)
+and a `Provider` is supplied for it, that provider may be asked, once per form, to WRITE the
+synthetic values for that form's fields — and for nothing else. This is the only model call in a
+crawl besides guidance ordering, it is the only place a model names a value, and it is judged by
+X19 (the call) and X20 (the guards). It never chooses, orders, adds or performs a control, never
+names a selector, URL or stop, never reads or ends a crawl, and every stop or branch decision stays
+model-free: no `CrawlBounds` bound, no `saturated` or `low_memory` stop, no refusal, no screen
+identity and no host check reads a model reply. The "never names a value" clause above describes
+the guidance model only. The vision-guided rejection is unchanged.
 
 ### X13 — A crawl may propose screens, never approve them
 `stages/explore_merge.py::merge_screens` **never rewrites an existing `Screen`** — a human-named
@@ -366,6 +398,14 @@ and 3 denied (they predate AT-242's `2bb3270`, and are still displayed as `compl
   suffix on a naturally-completed wall" is not reachable through the shipped call path (verified
   by checker inspection of `explore.py:298-300`, the single production call site, and live-browser
   reproduction: `qa/evidence/browser-at480-489-wall-bound-and-fill-fallback-2026-09-17-checker/report.json`).
+  **Amended 2026-11-14 (D-134, D-136), a consequence of X22 and X25, nothing weakened:** the set of
+  `stop_reason` values reaching `terminal_status` is now `"frontier empty"` or `"saturated"`
+  (both `completed=True`, no bound suffix, and both judged by (a) and (b) identically — a crawl
+  that saturates on a login page or a walled page still ends `LOGIN_FAILED` / `LOGIN_WALL`, never
+  `COMPLETED`), or one of the bound names, which now include `low_memory` (`completed=False`, the
+  bound clause appended on a wall as for any bound). The single production call site must set
+  `completed` true for `saturated` as it does for `"frontier empty"`; "never an unrelated value"
+  stays true. Pinned by the tests named in X22 and X25.
   **Known structural gap, tracked not waived:** `max_screens` cannot itself be the bound named on a
   `LOGIN_WALL` crawl — `_enqueue` (`stages/explore_node.py:104-115`) only declines a new node once
   `screens_found` has ALREADY reached the cap from an earlier enqueue in the same crawl step, so the
@@ -385,12 +425,187 @@ sentence unchanged; `max_screens`'s structural non-co-occurrence is pinned live,
 D, checker-driven, confirms the same behaviour against a real browser and a real UI page render, not
 only the pure-function tests).
 
+### X19 — The typed-value call: one model call per form, a narrow payload, every failure a fallback
+(D-135, Approved-by Umesh 2026-11-13; this is the "no model call in a crawl" rule D-135 calls X4,
+which lives in X12 — see the amendment log.) A crawl makes no model call EXCEPT this one. Judged
+with a stubbed `Provider` and a stubbed session; no live browser, key or network.
+- **(a) Opt-in, default unchanged.** The provider is an optional argument of `run_crawl` and
+  `ExploreRuntime`, default `None`. With `None`, or whenever typing is off (X10-b), no provider
+  method is ever called and the typed values are the rule table's, byte-identical to before.
+- **(b) One call per form.** Per form typed (the field set `type_form` fills in one pass), at most
+  one `provider.act(...)` call is made, never one per field; a form with no typeable field makes
+  none; a form whose field-set hash is already cached (X20) makes none. The call goes through
+  `providers.base.Provider` with the prompt file `src/autotester/prompts/synthetic_form_values_v1.md`
+  (no inline prompt string) and the reply is validated against `SyntheticFormValues`
+  (`schema/screen_graph.py`, `extra="forbid"`).
+- **(c) Payload.** The prompt carries, per field, only its name, label, placeholder, type, role and
+  option texts, plus the screen title. It never carries a value already present in a field, page
+  body text, or any `{{SECRET:KEY}}` or resolved secret. **Falsifiable:** a fixture form whose field
+  already holds `EXISTING-VALUE-123`, whose page body contains `BODY-TEXT-456` and which declares a
+  secret-bearing field — the prompt string the stub receives contains none of the three.
+- **(d) Redactor gate.** `redactor.assert_clean` runs on the full prompt BEFORE the call. If it
+  raises, the provider is not called and the form takes the rule values (the same fallback as (e)).
+  **Falsifiable:** a stub redactor that raises leaves the provider's call count at 0.
+- **(e) Fallback, never a stop.** A provider that raises, times out or returns a reply that fails
+  validation (wrong shape, extra keys, missing or empty values for the form) makes
+  `synthetic_values.synthetic_value` supply every value for THAT form. The crawl continues, no
+  stop reason is set by it and later forms still try the provider.
+- **(f) Every stop or branch decision stays model-free.** With a stub provider that returns valid
+  values, garbage, or raises, the node set reached by the same stubbed session, the refused/denied
+  set, the bounds that fire and the stop reason depend on nothing in the reply except which value
+  strings were typed. No reply field can name a control, selector, URL, stop or order (the schema
+  forbids extras).
+- **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
+  not widen it and each run uses its own provider chain.
+
+### X20 — Typed values are guarded after the reply, cached per form, and recorded per edge
+(D-135.) The guards run on EVERY value about to be typed, whether it came from the model or the
+rule table, so a provider can never be the way a real address, dialable number or over-long value
+reaches a field. Judged with stubs.
+- **(a) Email.** Every email address in a typed value, and every value typed into an email-type
+  field, ends up on `autotester.invalid` (case-insensitive; the local part is kept). **Falsifiable:**
+  a stub reply `jane@gmail.com` is typed as `jane@autotester.invalid`; a non-address value in an
+  email-type field is typed as an address on `autotester.invalid`; no typed string anywhere in the
+  crawl's edges contains an address on another domain.
+- **(b) Phone.** A phone field (type `tel`, or a name/label naming phone or mobile) is typed with
+  the field's own existing value when it has one, else `0000000000` — never a model value and never
+  any other number. The existing value is the account's own data (D-134) and is NOT sent to the model
+  (X19(c)). **Falsifiable:** a stub reply `9876543210` for an empty phone field is typed
+  `0000000000`; a field holding `9123456789` is typed `9123456789`.
+- **(c) Length.** Every typed value is at most the field's declared `maxlength`. The cap never
+  breaks (a): a capped email still ends on `autotester.invalid` (the local part is shortened), and
+  if the cap leaves no room for one the field is skipped rather than typed with another domain.
+- **(d) Cache.** Values are cached per form, keyed by a hash of the field set (the same fields X19(c)
+  sends, not the values), in the crawl directory under `projects/<slug>/crawl/<crawl_id>/`. The
+  second occurrence of the same form in one crawl types identical values and makes no provider call.
+  A different field set is a different key.
+- **(e) Per-edge record.** Each typed edge records the post-guard values it typed through
+  `explore_replay.record`, so the typed crawl can be read back and replayed from disk; recorded
+  values are the guarded ones, never the raw reply.
+- **(f) Unchanged.** Password-named fields are still never typed, uploads never performed, and
+  secrets are filled only through `{{SECRET:KEY}}` at `fill` time (X10-b condition 4).
+**Verify (grep over a stubbed crawl's typed edges):** no email outside `autotester.invalid`, no
+dialable number, no value longer than its field's `maxlength`.
+
+### X21 — Typing under a production approval needs the project's `crawl_typing` declaration
+(D-134 rule 1, Approved-by Umesh 2026-11-13. This amends D-029's dev-only condition and the last
+sentence of D-088 item 3 for the projects that declare it — today `pathlynks` and
+`pathlynks-counsellor`, whose demo accounts Umesh provisioned; D-053: the supplied account is the
+scope.) Judged by `tests/test_explore_consent.py` and the entry-point tests, no live browser.
+- **(a) The declaration.** `Project.crawl_typing: bool = False`, one field, in
+  `schema/project.py`. The default is `False`; no existing project file changes behaviour.
+- **(b) The consent rule.** `explore_consent.require_consent` refuses a typing crawl
+  (`synthetic_typing` true) under a `RunApproval` with `production: true` unless
+  `project.crawl_typing` is true; with it true, that crawl is NOT refused on this ground. A
+  non-production approval needs no declaration (unchanged). Flag off: the refusal and its message
+  are as before. **Falsifiable (both directions):** flag false + production approval + typing →
+  refused; flag true → allowed; flag true + typing off → allowed and types nothing.
+- **(c) Entry points.** The CLI crawl command, the UI Explore route and the scratch launcher
+  `deep_crawl.py::build_policy` each set `synthetic_typing` from `project.crawl_typing` and nothing
+  else; no entry point hard-codes it on. With `crawl_typing` true under `READ_ONLY` nothing is typed
+  (X10-b condition 1).
+- **(d) Typing and submit are allowed on a declaring project, and nothing else widens.** Each of
+  these is its own test and each stays required:
+  1. the destructive-action deny-list (D-016, D-029) stays ON under `TEST_ACCOUNT` and its
+     matching behaviour is byte-unchanged;
+  2. a payment path stops at the gateway (F-108): a control leading to a payment gateway is not
+     submitted past it;
+  3. the signed `RunApproval` is still required and checked (D-018): an unsigned or invalid
+     approval is refused whether or not `crawl_typing` is set, and a production approval stays
+     `production: true` (D-088) — `crawl_typing` never flips an approval to non-production;
+  4. the host is re-checked after every typed action (X7): a typed or submitted action that ends
+     off-domain files `OFF_DOMAIN_REFUSED` and a `NAVIGATION` issue and then recovers, creating no
+     node from the off-domain page;
+  5. password fields are never typed, uploads never performed, X6's never-click patterns stay.
+- **(e) Typed actions stay bounded.** A typed edge counts toward `max_actions` and the per-node cap
+  exactly as under X10-b.
+
+### X22 — The crawl stops when nothing new is found, and that is a completion, not a bound
+(D-134 rule 2: "while the portal still has unexplored screens ... no fixed screen, action or time
+cap ... same thing repeating, stop".) Judged with a stubbed session; the counter is injected,
+nothing sleeps.
+- **(a) The bound.** `CrawlBounds.stop_after_no_new: int = 0` (CLI `--stop-after-no-new N`).
+  `0` is off and every existing caller is unchanged; `crawl.json` written before the field existed
+  loads with `0`.
+- **(b) The counter.** `Frontier.actions_since_new: int = 0` counts consecutive actions that count
+  toward `max_actions` and found no new screen (typed actions included). It resets to 0 whenever
+  `screens_found` increases; discovery of the seed screen counts as new.
+- **(c) It fires.** When `actions_since_new` reaches `stop_after_no_new` (> 0), the crawl stops with
+  `stop_reason == "saturated"`, checked before every action and before every node (X4's cadence), so
+  it stops after exactly N, never N plus a node. **Falsifiable:** N = 3 over a stubbed session whose
+  controls all lead to already-seen screens stops at exactly 3 such actions, and the same fixture
+  with a control that reveals a new screen after the 2nd action resets the counter and ends later.
+- **(d) `0` never fires.** With `stop_after_no_new = 0`, a stub of 2000 consecutive no-new actions
+  never ends the crawl as `saturated`.
+- **(e) Reported as completed.** `explore_summary._STOP_CODES` gains `saturated`;
+  `explore_status.terminal_status` returns the same COMPLETED status as for `"frontier empty"` (and
+  X18(a)/(b) apply to it identically), `_STOP_TONE` reads it positive like `frontier_exhausted`, and
+  no surface calls it a bound or appends the `-- the <bound> bound fired` clause (X18(e)). Nodes
+  still queued at the stop remain recorded `queued` in `nodes.jsonl` (X11) — none relabelled
+  visited.
+- **(f) A bound beats saturation.** If a `CrawlBounds` bound is reached at the same check, the bound
+  is the named stop reason, so a bound is never reported as a completion.
+- **(g) Model-free.** The rule reads only the counter and the bound (X19(f)).
+
+### X23 — A crash stop reason says where
+(D-136.) `explore_status.crash_reason` returns the error type, its message and the last traceback
+frame (file, line, function), not just the type's repr. **Falsifiable:** a stubbed `session.goto`
+that raises `MemoryError()` (empty message) mid-walk ends the crawl `aborted` with a `stop_reason`
+containing `MemoryError`, a file name, a line number and a function name; an exception with a
+message carries the message too. A bare `"MemoryError"` stop reason fails this criterion. The
+reason is persisted in `crawl.json` and reaches every surface X16 lists.
+
+### X24 — A dead browser ends the crawl at once
+(D-136.) When the page, context or browser is closed (Playwright `TargetClosedError` or its
+"target page, context or browser has been closed" form), `explore_return._recover` re-raises
+instead of marking nodes abandoned and moving on, and the crawl ends `aborted` at once.
+- The screens it never reached are listed in the stop reason or summary (D-040's naming rule);
+  they remain `queued` on disk and are not marked abandoned, explored or visited.
+- **Falsifiable (stubbed session, call-counted):** a session that raises the closed error while
+  visiting node 2 of 5 receives NO further navigation or action call for nodes 3 to 5 and the crawl
+  returns without spending any recovery or wait time; the old behaviour (every remaining node marked
+  abandoned in turn, ~15 minutes live) fails it.
+- **The other direction:** an ordinary recoverable error (timeout, navigation failure, off-domain
+  landing) still follows X7's recovery (back, the node's own URL, `base_url`) and the crawl continues;
+  a closed-browser error raised by the recovery step itself ends the crawl as well.
+- Everything written before the abort loads (X11).
+
+### X25 — A low-memory host stops the crawl cleanly, as a bound
+(D-136, Umesh 2026-11-13; cause: the crawl `crawl_01M7AATSQ41082NK2JXF8WK2KT` aborted when the
+Windows host ran out of commit.) Judged with the free-memory reader stubbed; nothing here depends on
+the real machine.
+- **(a) The bound.** `CrawlBounds.min_free_memory_mb: int = 0` (CLI `--min-free-memory-mb`).
+  `0` is off: with it at `0` the reader's value, even `0`, never stops a crawl and an existing
+  caller is unchanged; a `crawl.json` written before the field loads with `0`.
+- **(b) The reader.** `core/host_memory.py` reports the host's free memory in MB as an int, or
+  `None` when it cannot be read: free commit on Windows, `MemAvailable` on Linux. It never raises;
+  any failure to read returns `None`. **When it returns `None`, the guard is off** — the crawl runs
+  as if the bound were `0`, with no stop and no error.
+- **(c) When it is checked.** Before the first action and at every step (X4's cadence: before every
+  node and every action). **Falsifiable:** a reader stubbed below the bound stops a crawl having
+  performed 0 actions; a reader that drops below after k actions stops it with `actions_used == k`.
+  The comparison is strict: free memory equal to the bound does not stop the crawl.
+- **(d) What stopping means.** The crawl closes the browser (the session's close is called, so no
+  browser is left running) and ends with `stop_reason` naming `low_memory`. It is reported as a
+  bound that fired and names what it left unreached (D-040), the same way `max_actions` does: status
+  `STOPPED_BOUND`, never `COMPLETED`, `explore_summary._STOP_CODES` gains `low_memory`, `_STOP_TONE`
+  does not colour it positive, and on a wall (X18(e)) it is a named bound. Nothing written before
+  the stop is lost (X11).
+- **(e) Model-free** (X19(f)), and no number is pinned by this contract: 3000 MB in the Pathlynks
+  runs is provisional until a measured crawl names the process that grows (D-136).
+
 ## No-fire list (do not raise these as findings)
 
 - Filling forms with synthetic data, and vision-guided action choice — both rejected by D-015/X10.
   *(Updated 2026-09-21: synthetic typing is now BUILT as X10-b under D-029's four conditions —
   raising "synthetic form data" as a finding is wrong only when the run lacks one of the four
   X10-b conditions; the D-015 vision-guided-action-choice rejection is unchanged.)*
+  *(Updated 2026-11-14, D-134/D-135: typed values may be model-written under X19/X20 and a
+  production target is allowed for a project that declares `crawl_typing` (X21) — neither is a
+  finding; a model-written value that reaches a field unguarded, or typing on an undeclared
+  production project, is.)*
+- A stop with `saturated` leaving screens queued is not a "bound hidden as completion" (X22): it is
+  Umesh's rule 2, and the queued nodes stay recorded.
 - Resuming an interrupted crawl, parallel tabs, and CI triggers — not built, not claimed.
 - `EvidenceKind.TRACE`.
 - Auto-generating cases from crawl screens — that is `expand.py`, after human review.
@@ -677,3 +892,39 @@ only the pure-function tests).
   piece the merge dropped was master's parenthetical that a pre-2026-10-29 stored `provider="mock"`
   reads back as `None`; restored in X12 above. A maker does not edit contracts, so this was folded in
   by the checker; the maker's conflict resolution itself was otherwise right.
+
+- 2026-11-14 · CRITICAL amendment · /checker (contract maintenance, no verdict) · **X4, X5, X10-b,
+  X12 amended in place; X18(e) clarified; X19-X25 added**, under D-134 (typing on declared test
+  accounts; the saturated stop), D-135 (AI-written typed values) and D-136 (crawl memory safety),
+  all three `Approved-by: Umesh` (chat 2026-11-13 / 2026-11-14, verbatim quotes in the entries),
+  and each naming `qa/contracts/explore.md` under `Changes-authorized` (D-134: X10 and X5; D-135:
+  X4/X10/X12; D-136: new criteria). It is CRITICAL because it relaxes a safety invariant — the
+  same class as the 2026-09-21 X10-b amendment — so it rests on the human approvals above and was
+  not decided by the checker. **What is relaxed, and only that:** (1) X10-b condition 3 — a
+  production target is no longer refused for a project that declares `crawl_typing` (X21); the
+  refusal stands for every other project; (2) X10-b condition 2 and X12's "no provider" default —
+  typed values may be written by the run's provider, once per form (X19), instead of only the rule
+  table, which stays the fallback; repeatability now comes from the cache and per-edge record
+  (X20) rather than a fixed generator. **What is NOT relaxed, each re-stated as its own test:** the
+  deny-list, payment stopping at the gateway (F-108), the signed `RunApproval` (D-018), the host
+  re-check after every typed action (X7), password and upload refusals, `{{SECRET:KEY}}`-only
+  secrets, `READ_ONLY` never typing, and every stop/branch decision staying model-free. **Additions
+  (tightening):** X20's guards (email on `autotester.invalid`, phone `0000000000` or the existing
+  value, `maxlength`) run on every typed value including the rule table's; X22 `saturated`, X23
+  crash location, X24 dead-browser abort, X25 `low_memory`. X1-X3, X6-X9, X11, X13-X17 and X18(a)-(d)
+  are byte-unchanged. **Conflicts between the decisions and the contract, resolved here:**
+  (i) D-135 and the plan say they amend "X4 (a crawl makes no model call)", but X4 is the bounds
+  criterion; the no-model-call rule is X12, so the carve-out is written into X12 and judged by X19,
+  and X4 is amended only for the two new `CrawlBounds` fields. (ii) X18(e)'s derivation that
+  `terminal_status` only ever sees `"frontier empty"` or three bound names no longer holds once
+  `saturated` and `low_memory` exist; it is restated rather than left false. (iii) the decisions name
+  different subsets of X4/X5/X10/X12 (D-134: X10 and X5; D-135 Links: X4, X10, X12; D-135 Result:
+  X4, X5, X10, X12); all four are amended, and X5's table changes only in its typing column. **Resolutions the decisions leave open, written as contract, for the maker to follow or
+  contest by feedback:** a failed `redactor.assert_clean` falls back like a provider error
+  (X19(d)); a bound beats saturation at the same check (X22(f)); a capped email never loses its
+  `autotester.invalid` domain (X20(c)); the in-flight and unreached nodes stay `queued` on a
+  dead-browser abort (X24). **Not pinned:** the 3000 MB figure and the Pathlynks `N = 50`, both
+  provisional per the decisions. **Known gap, not written in:** the crash message in X23 is not
+  required to pass `Redactor.scrub`; raise it as an issue if the maker's `crash_reason` echoes
+  untrusted text. Units not yet built; this amendment authorizes none of them to PASS without a
+  checker verdict.
