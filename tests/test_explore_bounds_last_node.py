@@ -134,8 +134,11 @@ def test_free_memory_equal_to_the_bound_does_not_stop_the_crawl(
 def test_a_bound_of_zero_is_off_whatever_the_reader_says(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, one_screen: None,
 ) -> None:
-    crawl, _page, closed = _low_memory_crawl(tmp_path, monkeypatch, lambda _p: 0, bound=0)
+    reads: list[int] = []
+    crawl, _page, closed = _low_memory_crawl(
+        tmp_path, monkeypatch, lambda _p: reads.append(1) or 0, bound=0)
     assert (crawl.actions, crawl.stop_reason) == (3, "frontier empty")
+    assert reads == [], "an off guard must not even read the host"
     assert closed == [], "a crawl that was not stopped leaves closing to its caller"
 
 

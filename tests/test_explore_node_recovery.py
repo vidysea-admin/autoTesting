@@ -178,6 +178,30 @@ def test_a_closed_browser_ends_the_crawl_at_once_and_visits_nothing_after_it(
     assert "/settings" in summary["unreached_paths"]
 
 
+def _recovery_rt(*, page_closed: bool) -> object:
+    """The few runtime fields `_recover` reads, with a session whose goto is closed."""
+    from types import SimpleNamespace
+
+    def goto(_url: str) -> None:
+        raise TargetClosedError(CLOSED)
+
+    page = SimpleNamespace(is_closed=lambda: page_closed)
+    session = SimpleNamespace(goto=goto, _page=page, _context=None)
+    return SimpleNamespace(session=session, return_error=None,
+                           project=SimpleNamespace(base_url="https://app.test/"),
+                           bounds=SimpleNamespace(settle_ms=1))
+
+
+def test_recover_re_raises_only_when_the_main_page_is_really_closed() -> None:
+    from autotester.stages import explore_return
+
+    with pytest.raises(TargetClosedError):
+        explore_return._recover(_recovery_rt(page_closed=True))  # type: ignore[arg-type]
+    alive = _recovery_rt(page_closed=False)
+    explore_return._recover(alive)  # type: ignore[arg-type]  # a dead popup: recorded, not raised
+    assert "recovery to https://app.test/ also failed" in alive.return_error  # type: ignore[attr-defined]
+
+
 def test_a_closed_error_while_the_main_page_is_alive_is_still_recoverable(
     tmp_path: Path,
 ) -> None:
