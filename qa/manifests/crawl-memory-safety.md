@@ -1,6 +1,6 @@
 # Manifest - crawl-memory-safety (D-136, X23-X25)
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 0
 **Contract:** qa/contracts/explore.md X23, X24, X25 (D-136, Umesh 2026-11-13; cause: crawl `crawl_01M7AATSQ41082NK2JXF8WK2KT` aborted when the Windows host ran out of commit). Unit brief: crawl-ai-values wave, unit 4.
 Criteria: `x23-crash-location`, `x24-dead-browser`, `x25-bound-and-stop`, `x25-reader`
