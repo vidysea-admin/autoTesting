@@ -5,6 +5,8 @@ at its 300-line cap. Contract: qa/contracts/explore.md X11/X13.
 
 from __future__ import annotations
 
+import json
+import time
 from pathlib import Path
 
 import pytest
@@ -98,3 +100,96 @@ def test_a_node_lost_mid_exploration_is_marked_aborted_not_explored(
     assert exhausted == [False]
     assert any(n.status.value == "explored" and n.url_template == "/students/{id}"
                for n in nodes), "an independent sibling was abandoned too"
+
+
+# -- X24 (D-136): a dead browser ends the crawl at once ---------------------------------------
+
+class TargetClosedError(Exception):
+    """Stands in for Playwright's error of the same name (matched by name or message)."""
+
+
+CLOSED = "Page.goto: Target page, context or browser has been closed"
+
+
+def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool) -> dict[str, list[str]]:
+    """Make `fail_goto_on` raise the closed error once. `really_closed` decides whether the page
+    stays dead (every later call raises, `is_closed()` True) or is alive (a popup died, not it)."""
+    state = {"dead": False}
+    log: dict[str, list[str]] = {"after_death": [], "gotos": []}
+    real_goto, real_back, real_eval = page.goto, page.go_back, page.evaluate  # type: ignore[attr-defined]
+
+    def guard(name: str) -> None:
+        if state["dead"]:
+            log["after_death"].append(name)
+            raise TargetClosedError(CLOSED)
+
+    def goto(url: str, wait_until: str = "") -> None:
+        guard("goto")
+        log["gotos"].append(url)
+        if url.endswith(fail_goto_on) and not log.get("fired"):
+            log["fired"] = ["x"]
+            state["dead"] = really_closed
+            raise TargetClosedError(CLOSED)
+        real_goto(url, wait_until)
+
+    def go_back(wait_until: str = "") -> None:
+        guard("go_back")
+        real_back(wait_until)
+
+    def evaluate(script: str) -> object:
+        guard("evaluate")
+        return real_eval(script)
+
+    page.goto, page.go_back, page.evaluate = goto, go_back, evaluate  # type: ignore[attr-defined]
+    page.is_closed = lambda: state["dead"]  # type: ignore[attr-defined]
+    return log
+
+
+def test_a_closed_browser_ends_the_crawl_at_once_and_visits_nothing_after_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from autotester.stages import explore_return
+
+    project = make_project()
+    session, page = make_session(tmp_path, project)
+    log = _wire_page(page, "/students/1", really_closed=True)
+    sleeps: list[float] = []  # waits spent AFTER the browser died
+    real_sleep = time.sleep
+
+    def sleep(seconds: float) -> None:
+        if log.get("fired"):
+            sleeps.append(seconds)
+        real_sleep(0.001)
+
+    monkeypatch.setattr(explore_return.time, "sleep", sleep)
+    store = ProjectStore("demo", tmp_path)
+    grant_crawl_approval(store, project)
+
+    crawl = run_crawl(project, session, store, observer=PageObserver())
+
+    assert crawl.status is CrawlStatus.ABORTED
+    assert "closed" in (crawl.stop_reason or "").lower()
+    assert len(log["after_death"]) <= 2, "recovery kept driving a dead browser"
+    assert log["gotos"][-1].endswith("/students/1"), "navigation went on past the death"
+    assert sleeps == [], "a dead browser must not spend any wait time"
+    nodes = store.list_nodes(crawl.id)
+    assert not any(n.status.value.startswith("aborted") for n in nodes), "unreached != abandoned"
+    summary = json.loads(store.paths.crawl_summary(crawl.id).read_text("utf-8"))
+    assert "/settings" in summary["unreached_paths"]
+
+
+def test_a_closed_error_while_the_main_page_is_alive_is_still_recoverable(
+    tmp_path: Path,
+) -> None:
+    """A closed popup or secondary tab raises the same error; the main page is alive, so the
+    crawl recovers as before (X7) instead of aborting."""
+    project = make_project()
+    session, page = make_session(tmp_path, project)
+    log = _wire_page(page, "/students/1", really_closed=False)
+    store = ProjectStore("demo", tmp_path)
+    grant_crawl_approval(store, project)
+
+    crawl = run_crawl(project, session, store, observer=PageObserver())
+
+    assert "crawl error" not in (crawl.stop_reason or "")
+    assert any(u.endswith("/settings") for u in log["gotos"]), "the crawl stopped walking"

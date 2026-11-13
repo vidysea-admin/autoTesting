@@ -30,7 +30,7 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 _STOP_CODES = (
     ("crawl error", "crawl_error"),
     ("max_screens", "max_screens"), ("max_actions", "max_actions"),
-    ("wall_clock_s", "wall_clock_s"), ("max_depth", "max_depth"),
+    ("wall_clock_s", "wall_clock_s"), ("max_depth", "max_depth"), ("low_memory", "low_memory"),
     ("abandoned visits", "abandoned_visits"), ("login case", "login_failed"),
     ("could not open base_url", "seed_unreachable"), ("destructive_last", "destructive_last"),
     ("frontier empty", "frontier_exhausted"), ("synthetic", "typing_refused"),

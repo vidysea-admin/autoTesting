@@ -13,8 +13,10 @@ status is a judgement about a finished graph, not part of walking it.
 
 from __future__ import annotations
 
+import traceback
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from autotester.browser.observe import observe
@@ -158,7 +160,8 @@ def terminal_status(*, completed: bool, actions_used: int, denied: int,
     not be judged (`never_left_login` found nothing conclusive, even via the fill-target
     fallback), the status is never silently displayed as an unqualified success — its
     reason carries a named qualifier saying the check itself could not run."""
-    bounded = current_stop_reason in {"max_screens", "max_actions", "wall_clock_s", "max_depth"}
+    bounded = current_stop_reason in {"max_screens", "max_actions", "wall_clock_s", "max_depth",
+                                    "low_memory"}
     bound_suffix = (f" -- the {current_stop_reason} bound fired before every control was tried"
                     if bounded else "")
     reason = never_left_login(nodes, login_case, login_signature)
@@ -246,8 +249,14 @@ def login_failed_reason(rt: ExploreRuntime) -> str:
 
 def crash_reason(exc: BaseException) -> str:
     """T-136 r5 C3: the stop reason of a crawl whose walk raised -- the error type and
-    message, so the stored crawl says what happened instead of sitting at `running`."""
-    return f"crawl error -- {type(exc).__name__}: {exc}"
+    message, so the stored crawl says what happened instead of sitting at `running`.
+
+    X23 (D-136): and WHERE -- the last traceback frame (file, line, function). A `MemoryError` has
+    an empty message, so the type and the place are all the stored crawl would otherwise lack."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = (f" -- at {Path(frames[-1].filename).name}:{frames[-1].lineno} in {frames[-1].name}"
+             if frames else "")
+    return f"crawl error -- {type(exc).__name__}: {exc}{where}"
 
 
 def _recorded_error_reason(crawl: Crawl) -> str | None:

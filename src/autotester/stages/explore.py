@@ -35,7 +35,7 @@ from autotester.stages import (
     network_capture,
 )
 from autotester.stages.execute import run_case
-from autotester.stages.explore_runtime import ExploreRuntime
+from autotester.stages.explore_runtime import ExploreRuntime, close_on_low_memory, stop_reason
 from autotester.stages.explore_safety import DialogBreaker
 from autotester.stages.screen_identity import node_from
 from autotester.store.project_store import ProjectStore
@@ -45,20 +45,6 @@ __all__ = ["ExploreRuntime", "run_crawl", "stop_reason"]
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
-
-
-def stop_reason(rt: ExploreRuntime) -> str | None:
-    """Which bound (if any) has been reached. Checked before every node and
-    before every action, so a bound cannot be overshot by a whole node."""
-    if rt.stop_reason in {"max_screens", "max_actions", "wall_clock_s", "max_depth"}:
-        return rt.stop_reason
-    if rt.frontier.screens_found >= rt.bounds.max_screens:
-        return "max_screens"
-    if rt.frontier.actions_used >= rt.bounds.max_actions:
-        return "max_actions"
-    if rt.clock() - rt.started >= rt.bounds.wall_clock_s:
-        return "wall_clock_s"
-    return None
 
 
 def _bootstrap_login(rt: ExploreRuntime, case: Case) -> bool:
@@ -297,4 +283,5 @@ def _walk(rt: ExploreRuntime, login_case: Case | None) -> Crawl:
         rt.stop_reason = f"could not open base_url -- {rt.seed_error or 'cause not recorded'}"
         return _finish(rt, CrawlStatus.ABORTED)
     _bfs(rt)
+    close_on_low_memory(rt)  # X25(d): the stop closes the browser it was running
     return _finish(rt, _terminal_status(rt, rt.frontier_exhausted, login_case))

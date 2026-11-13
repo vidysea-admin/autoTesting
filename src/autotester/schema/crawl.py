@@ -87,6 +87,7 @@ class CrawlBounds(BaseModel):
     crawl displays as interrupted -- comfortably above `heartbeat_every_actions`
     actions at the measured ~2.8s/action pace. Display-only; `crawl.json` is never
     rewritten because of this."""
+    min_free_memory_mb: int = 0  # D-136/X25: stop `low_memory` below this free MB; 0 = off
     max_model_calls: int | None = Field(default=None, ge=0, description=(
         "G6: model calls guidance may make (one per screen at most). None or 0 = guidance OFF"))
     model_call_timeout_s: float | None = Field(default=None, ge=0, description=(

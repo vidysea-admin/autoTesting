@@ -259,3 +259,42 @@ def test_a_crawl_wider_than_its_approval_refuses(tmp_path: Path) -> None:
     with pytest.raises(ApprovalRequired, match="narrower than this run"):
         run_crawl(project, session, store, observer=PageObserver(),
                   bounds=CrawlBounds(max_actions=200, wall_clock_s=600.0))
+
+
+# -- X23 (D-136): a crash stop reason says where ------------------------------
+
+def _crash_after_first_action(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                              exc: BaseException) -> object:
+    """Raise `exc` from the first post-action observation (the one session call not caught)."""
+    from autotester.stages import explore_node
+
+    real, calls = explore_node.observe, {"n": 0}
+
+    def flaky(session: object) -> object:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise exc
+        return real(session)
+
+    monkeypatch.setattr(explore_node, "observe", flaky)
+    crawl, _store, _page = crawl_it(tmp_path)
+    return crawl
+
+
+def test_a_memory_error_crash_reason_names_the_type_the_file_the_line_and_the_function(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crawl = _crash_after_first_action(tmp_path, monkeypatch, MemoryError())
+    assert crawl.status is CrawlStatus.ABORTED
+    reason = crawl.stop_reason or ""
+    assert "MemoryError" in reason and reason != "crawl error -- MemoryError: "
+    assert "test_explore.py:" in reason and " in flaky" in reason  # file:line in function
+
+
+def test_a_crash_reason_with_a_message_carries_the_message_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crawl = _crash_after_first_action(tmp_path, monkeypatch, ValueError("page went away"))
+    assert "ValueError" in (crawl.stop_reason or "")
+    assert "page went away" in (crawl.stop_reason or "")
+    assert ".py:" in (crawl.stop_reason or "")
