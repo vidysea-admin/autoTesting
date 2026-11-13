@@ -174,3 +174,28 @@ def require_consent(project: Project, store: ProjectStore, bounds: CrawlBounds,
             "(production: false) instead"
         )
     return approval
+
+
+def _is_under(path: str, base: str) -> bool:
+    """Is `path` the same as, or genuinely beneath, `base`? (AT-149) A bare
+    `startswith` accepts `/apple` under `/app`; a prefix must end at a separator."""
+    if ".." in path.split("/"):
+        # AT-152: `/app/../evil` reads as contained but resolves to `/evil`.
+        return False
+    stem = base.rstrip("/")
+    return path in (stem, base) or path.startswith(stem + "/")
+
+
+def target_mismatch_note(target: str, proj: Project | None) -> str | None:
+    """The warning for a grant target this project will never ask about (AT-145): CN5 matches
+    exactly at consent time, so say it at grant time. AT-148: host equality first, then
+    the path prefix -- a naive `startswith` reads `demo.test.evil.com` as a match."""
+    from urllib.parse import urlparse
+
+    if proj is None or not proj.base_url or "://" not in target:   # a provider id is no URL
+        return None
+    base, want = urlparse(target), urlparse(proj.base_url)
+    if (base.scheme, base.netloc) == (want.scheme, want.netloc) and _is_under(base.path, want.path):
+        return None
+    return (f"note: {target} does not match this project's base_url "
+            f"({proj.base_url}) — a crawl of it will not match this approval")

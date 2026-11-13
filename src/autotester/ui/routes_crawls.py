@@ -236,6 +236,7 @@ def start_crawl(
     from autotester.core.consent import ApprovalRequired
     from autotester.stages import explore as explore_stage
     from autotester.stages import explore_consent
+    from autotester.stages.synthetic_values import values_provider
 
     store, project = _load_project_or_404(slug)
     try:
@@ -263,7 +264,8 @@ def start_crawl(
                             paths, observer=observer) as session:
             crawl = explore_stage.run_crawl(project, session, store, observer=observer,
                                             bounds=bounds, login_case=case, crawl_id=crawl_id,
-                                            policy=policy)
+                                            policy=policy,
+                                            values_provider=values_provider(project))  # X19(a)
     except ApprovalRequired as exc:
         return _crawl_error(slug, 403, "Crawl approval required", str(exc))
     _queue_coverage_gap(store, crawl, secrets.redactor())

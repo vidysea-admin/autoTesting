@@ -48,33 +48,20 @@ def _resolve_crawl_target(project: str, login_case: str | None) -> tuple[Project
     return store_, proj, case
 
 
-def explore_cmd(
-    project: str,
-    max_screens: int = typer.Option(30, "--max-screens"),
-    max_actions: int = typer.Option(200, "--max-actions"),
-    wall_clock: float = typer.Option(600.0, "--wall-clock", help="seconds"),
-    max_depth: int = typer.Option(6, "--max-depth"),
-    login_case: str | None = typer.Option(None, "--login-case", help="case id to log in with"),
-    merge: bool = typer.Option(
-        False, "--merge", help="fold the crawled screens into the FlowSpec (resets it to DRAFT)"
-    ),
-) -> None:
-    """Bounded BFS crawl of a project, refusing anything its write_policy denies.
-    Contract: qa/contracts/explore.md. Only the login case is typed; nothing destructive."""
+def _crawl_in_browser(project: str, proj: Any, store_: ProjectStore, case: Any,
+                      bounds: Any) -> tuple[Any, Any]:
+    """Open the browser and run the crawl under the project's policy and typed-value provider
+    (X19(a)); an approval refusal at the run seam is a clean exit 2. Returns (crawl, paths)."""
     from autotester.browser.observe import PageObserver
     from autotester.browser.secrets import SecretStore
     from autotester.browser.session import BrowserSession
     from autotester.core.consent import ApprovalRequired
     from autotester.core.ids import run_id
     from autotester.core.paths import ProjectPaths
-    from autotester.schema.crawl import CrawlBounds
     from autotester.stages import explore as explore_stage
     from autotester.stages import explore_consent
+    from autotester.stages.synthetic_values import values_provider
 
-    store_, proj, case = _resolve_crawl_target(project, login_case)
-    bounds = CrawlBounds(max_screens=max_screens, max_actions=max_actions,
-                         wall_clock_s=wall_clock, max_depth=max_depth)
-    _preflight_consent(proj, store_, bounds)
     paths = ProjectPaths(project)
     paths.ensure()
     secrets = SecretStore.load(proj, paths.env_file, strict=False)
@@ -85,10 +72,42 @@ def explore_cmd(
                             paths, observer=observer) as session:
             crawl = explore_stage.run_crawl(proj, session, store_, observer=observer,
                                             bounds=bounds, login_case=case, crawl_id=crawl_id,
-                                            policy=explore_consent.crawl_policy(proj))
+                                            policy=explore_consent.crawl_policy(proj),
+                                            values_provider=values_provider(proj))  # X19(a)
     except ApprovalRequired as exc:
         typer.secho(str(exc), fg=typer.colors.YELLOW)
         raise typer.Exit(2) from None
+    return crawl, paths
+
+
+def explore_cmd(
+    project: str,
+    max_screens: int = typer.Option(30, "--max-screens"),
+    max_actions: int = typer.Option(200, "--max-actions"),
+    wall_clock: float = typer.Option(600.0, "--wall-clock", help="seconds"),
+    max_depth: int = typer.Option(6, "--max-depth"),
+    login_case: str | None = typer.Option(None, "--login-case", help="case id to log in with"),
+    stop_after_no_new: int = typer.Option(
+        0, "--stop-after-no-new", min=0, help="stop `saturated` after N actions finding no new "
+        "screen (X22; a completion, not a bound); 0 = off"),
+    min_free_memory_mb: int = typer.Option(
+        0, "--min-free-memory-mb", min=0,
+        help="stop `low_memory` below this free MB (X25); 0 = off"),
+    merge: bool = typer.Option(
+        False, "--merge", help="fold the crawled screens into the FlowSpec (resets it to DRAFT)"
+    ),
+) -> None:
+    """Bounded BFS crawl of a project, refusing anything its write_policy denies.
+    Contract: qa/contracts/explore.md. Only the login case is typed; nothing destructive."""
+    from autotester.schema.crawl import CrawlBounds
+
+    store_, proj, case = _resolve_crawl_target(project, login_case)
+    bounds = CrawlBounds(max_screens=max_screens, max_actions=max_actions,
+                         wall_clock_s=wall_clock, max_depth=max_depth,
+                         stop_after_no_new=stop_after_no_new,
+                         min_free_memory_mb=min_free_memory_mb)
+    _preflight_consent(proj, store_, bounds)
+    crawl, paths = _crawl_in_browser(project, proj, store_, case, bounds)
     echo_crawl_summary(crawl)
     if merge:
         _merge_into_flowspec(store_, project, crawl.id)
@@ -192,32 +211,12 @@ def _grant_expiry(expires: str | None, standing: bool, target: str, proj: Any) -
     return _end_of_day(date.fromisoformat(expires)).isoformat()
 
 
-def _is_under(path: str, base: str) -> bool:
-    """Is `path` the same as, or genuinely beneath, `base`? (AT-149) A bare
-    `startswith` accepts `/apple` under `/app`; a prefix must end at a separator."""
-    if ".." in path.split("/"):
-        # AT-152: `/app/../evil` reads as contained but resolves to `/evil`.
-        return False
-    stem = base.rstrip("/")
-    return path in (stem, base) or path.startswith(stem + "/")
-
-
 def _warn_on_target_mismatch(target: str, proj: Any) -> None:
-    """Flag (not refuse) a target this project will never ask about (AT-145): CN5 matches
-    exactly at consent time, so say it at grant time. AT-148: host equality first, then
-    the path prefix -- a naive `startswith` reads `demo.test.evil.com` as a match."""
-    from urllib.parse import urlparse
+    """Flag (not refuse) a target this project will never ask about (AT-145)."""
+    from autotester.stages.explore_consent import target_mismatch_note
 
-    if proj is None or not proj.base_url or "://" not in target:   # a provider id is no URL
-        return
-    base, want = urlparse(target), urlparse(proj.base_url)
-    same_host = (base.scheme, base.netloc) == (want.scheme, want.netloc)
-    if same_host and _is_under(base.path, want.path):
-        return
-    typer.secho(
-        f"note: {target} does not match this project's base_url "
-        f"({proj.base_url}) — a crawl of it will not match this approval",
-        fg=typer.colors.YELLOW)
+    if note := target_mismatch_note(target, proj):
+        typer.secho(note, fg=typer.colors.YELLOW)
 
 
 def _signed_or_refuse(candidate: Any) -> None:

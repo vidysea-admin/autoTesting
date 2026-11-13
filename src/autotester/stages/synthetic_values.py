@@ -21,6 +21,7 @@ from autotester.schema.screen_graph import FormField, SyntheticFormValues
 
 if TYPE_CHECKING:
     from autotester.providers.base import Provider
+    from autotester.schema.project import Project
 
 _FAKE_DOMAIN = "autotester.invalid"
 _WORD = "AutoTester"
@@ -252,3 +253,17 @@ def form_values(fields: list[FormField], *, screen_title: str = "",
         for i, v in (got or {}).items():
             raw[i] = v
     return [guard_value(f, v) for f, v in zip(fields, raw, strict=True)]
+
+def values_provider(project: Project) -> Provider | None:
+    """The provider both crawl entry points hand `run_crawl` (X19(a), D-135: "the project's
+    model provider ... each run uses its own provider chain"): the project's `agent` role from
+    the one factory, or None when it cannot serve a call. None leaves the crawl on the rule
+    table, so a missing key or a bad provider spec never stops or refuses a crawl."""
+    from autotester import providers
+    from autotester.providers.base import ProviderError
+
+    try:
+        provider = providers.for_role(project, "agent")
+    except ProviderError:
+        return None
+    return None if providers.why_unavailable(provider) else provider
