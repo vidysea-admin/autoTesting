@@ -79,11 +79,11 @@ def _untried_reason(node: ScreenNode, tried: int, bounds: CrawlBounds, bound: st
         return "skipped_unchanged"  # CR3/CR5: taken on trust, not exercised
     if node.status is not NodeStatus.EXPLORED:
         return "error"  # the screen was abandoned (lost, or a dialog storm)
+    if tried >= bounds.per_node_action_cap:
+        return "bound:per_node_action_cap"  # a real bound, even if the crawl later saturated
     if bound == "saturated":
         return "saturated"  # X22: stopped for finding nothing new, not for a bound
-    if tried >= bounds.per_node_action_cap or bound is None:
-        return "bound:per_node_action_cap"
-    return f"bound:{bound}"
+    return "bound:per_node_action_cap" if bound is None else f"bound:{bound}"
 
 
 def _screens_not_entered(nodes: list[ScreenNode], edges: list[ScreenEdge],

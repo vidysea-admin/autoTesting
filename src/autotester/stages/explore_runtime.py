@@ -66,6 +66,9 @@ class ExploreRuntime:
     issues: int = 0
     tool_failures: int = 0
     stop_reason: str | None = None
+    latched_stop: str | None = None
+    """The bound (or `saturated`) that ended the walk, kept when `terminal_status` replaces
+    `stop_reason` with a login-wall or login-failure sentence, so coverage still names it."""
     seed_error: str | None = None
     login_precheck_error: str | None = None  # AT-273: the precheck's exception, diagnostic
     login_signature: str | None = None
@@ -172,6 +175,8 @@ def finish_bound(rt: ExploreRuntime) -> str | None:
     """The bound a FINISHED crawl's coverage names: the latched stop reason, else the counters.
     Never reads the host again (X25): memory dipping after the crawl ended, on a frontier that
     drained, must not relabel its controls `low_memory`."""
+    if (kept := getattr(rt, "latched_stop", None)) is not None:  # S4: survives the replacement
+        return kept
     return rt.stop_reason if rt.stop_reason in LATCHED_BOUNDS else _counter_bound(rt)
 
 

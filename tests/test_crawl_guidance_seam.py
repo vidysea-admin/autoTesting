@@ -250,7 +250,7 @@ def test_only_the_guidance_module_touches_the_provider_seam() -> None:
     vendor = re.compile(r"^(import|from) (anthropic|google|litellm|ollama)", re.MULTILINE)
     for path in (SRC.glob("*.py")):
         assert not vendor.search(path.read_text(encoding="utf-8")), path.name
-    holders = [p.name for p in SRC.glob("explore_*.py") if "Provider" in p.read_text("utf-8")]
+    holders = sorted(p.name for p in SRC.glob("explore_*.py") if "Provider" in p.read_text("utf-8"))
     # explore_runtime.py only carries the typed-value provider as a field (X19(a): "an optional
     # argument of run_crawl and ExploreRuntime"); it never calls it. Calls stay in one module each.
     assert holders == ["explore_guidance.py", "explore_runtime.py"]
@@ -258,6 +258,9 @@ def test_only_the_guidance_module_touches_the_provider_seam() -> None:
                if "Provider" in ln]
     assert carried == ["from autotester.providers.base import Provider",
                        "values_provider: Provider | None = None"]
+    runtime = (SRC / "explore_runtime.py").read_text("utf-8")
+    assert ".act(" not in runtime and "values_provider(" not in runtime, (
+        "explore_runtime.py only carries the provider; it must never make a model call")
 
 
 def test_the_seam_is_one_in_place_edit_and_explore_node_stays_at_the_cap() -> None:
