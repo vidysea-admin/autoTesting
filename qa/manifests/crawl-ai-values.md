@@ -1,6 +1,6 @@
 # Manifest - crawl-ai-values (D-134, D-135, D-136; X4, X5, X10-b, X12, X18(e), X19-X22, X24, X25)
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 0
 **Contract:** qa/contracts/explore.md X19, X20, X21, X22 (new) and X4, X5, X10-b, X12, X18(e) (amended in place, 2026-11-14) at commit 68e44899 on master, plus the review fixes under X24 and X25 (D-136; their unit PASSed as crawl-memory-safety). Umesh, 2026-11-13: D-134 (typing on declared test demo accounts, stop when nothing new), D-135 (AI-written form values), D-136 (memory safety). Unit brief: crawl-ai-values wave, units 1 to 3, the review fixes and the entry points.
 Criteria: `x4-bounds-amended`, `x5-typing-column`, `x10b-conditions`, `x12-second-carveout`, `x18e-saturated-not-a-bound`, `x19a-optin`, `x19b-one-call`, `x19c-payload`, `x19d-redactor-gate`, `x19e-fallback`, `x19f-model-free`, `x20a-email`, `x20b-phone`, `x20c-length`, `x20d-cache`, `x20e-per-edge-record`, `x20f-unchanged`, `x21a-declaration`, `x21b-consent-rule`, `x21c-entry-points`, `x21d-nothing-else-widens`, `x21e-bounded`, `x22a-bound-field`, `x22b-counter`, `x22c-fires`, `x22d-zero-never-fires`, `x22e-completed`, `x22f-bound-beats-saturation`, `x22g-model-free`, `x24-dead-browser-review-fixes`, `x25-low-memory-review-fixes`
