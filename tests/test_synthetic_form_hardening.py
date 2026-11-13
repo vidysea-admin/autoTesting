@@ -198,3 +198,13 @@ def test_the_prompt_file_states_the_trust_and_format_rules_and_has_an_example():
         assert phrase in body, phrase
     for attribute in ("maxlength", "existing"):
         assert attribute not in body, "no new attribute is promised to the model"
+
+
+def test_a_label_that_matches_a_secret_in_another_case_keeps_the_model_out():
+    """The byte-exact gate (assert_clean) misses a case variant; the scrub catches it first."""
+    red = Redactor({"K": "Hunter2-Prefill"})
+    assert red.scrub("hunter2-prefill") != "hunter2-prefill", "precondition: the scrub sees it"
+    fields = [text("college", label="College"), text("tok", label="hunter2-prefill")]
+    p = StubProvider(reply=reply("MIT", "x"))
+    assert sv.form_values(fields, screen_title="T", provider=p, redactor=red) == rule(fields)
+    assert p.calls == 0
