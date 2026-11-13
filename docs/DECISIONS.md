@@ -3131,3 +3131,15 @@ No `store/secret_box.py`, no `cryptography` dependency, no re-seal tool.
 **Links:** D-130, D-122, AT-1433, AT-1420, AT-1419, qa/contracts/e2e-fixes.md (E5, E8)
 
 **Approved-by:** Umesh (chat 2026-11-01: push everything held and validated, then run)
+
+## D-133 | 2026-11-13 | type: decision | status: ACTIVE
+
+**What:** We operate the Cloud Run deploy of `vidysea-autotesting` and its network allowlists ourselves, without a Cogniv ticket. GCP side from the console as product@vidysea.com (project Owner on vidysea-prod): build retry, rollback by traffic split, revision logs, env and secret changes. AWS side from the console as IAM user Umesh (PowerUserAccess): security-group rules. Every change is shown as a dry run first and is made only on Umesh's yes for that one change; read-only checks need no approval.
+
+**Why:** Builds d6c8772c, f24267cd and b003d4a5 (1 Nov) failed at start-up with `StoreUnavailable: state store unreachable` (Cloud Run revision log). Cogniv added the NAT IP 35.207.217.101/32 ("GCP NAT") to the MongoDB security group Analytics-SG (sg-0550c2b1b6c167961) on 3 Nov 11:17 IST (CloudTrail), after those builds, and no build has run since, so a finished fix sat unused for ten days while we waited on tickets. Both consoles were already in our hands (roles checked read-only on 2026-11-13). Umesh in chat 2026-11-13: fix it ourselves so DevOps is not needed, with a dry run and his approval for every update.
+
+**Result:** The next step is one gated change: Retry build b003d4a5 (commit 39c34d87) in Cloud Build; a revision that fails to start takes no traffic, so the 1 Nov revision keeps serving. The Pathlynks prod load balancer allows 80 and 443 from 0.0.0.0/0 and has no WAF, so AT-1420 is not an IP allowlist problem; it stays open until one case runs on the new revision. Still with Cogniv: AWS IAM and billing; we tell them whenever we add a rule to a shared security group. Open security note: AWS user Umesh has console access without MFA.
+
+**Links:** D-132, AT-1420, AT-1433, docker/DEPLOY.md (Cloud Run; State store on MongoDB), C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-13: plan approved; dry run and approval per change)
