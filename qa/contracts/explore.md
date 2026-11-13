@@ -549,8 +549,10 @@ nothing sleeps.
 
 ### X23 — A crash stop reason says where
 (D-136.) `explore_status.crash_reason` returns the error type, its message and the last traceback
-frame (file, line, function), not just the type's repr. **Falsifiable:** a stubbed `session.goto`
-that raises `MemoryError()` (empty message) mid-walk ends the crawl `aborted` with a `stop_reason`
+frame (file, line, function), not just the type's repr. **Falsifiable:** a stubbed session call
+that raises `MemoryError()` (empty message) uncaught mid-walk (the post-action `explore_node.observe`
+is the one session call the walk does not catch; a `session.goto` that raises is caught and recorded
+as an errored edge, X7, and never reaches `crash_reason`) ends the crawl `aborted` with a `stop_reason`
 containing `MemoryError`, a file name, a line number and a function name; an exception with a
 message carries the message too. A bare `"MemoryError"` stop reason fails this criterion. The
 reason is persisted in `crawl.json` and reaches every surface X16 lists.
@@ -928,3 +930,11 @@ the real machine.
   required to pass `Redactor.scrub`; raise it as an issue if the maker's `crash_reason` echoes
   untrusted text. Units not yet built; this amendment authorizes none of them to PASS without a
   checker verdict.
+
+- 2026-11-14 · routine · /checker (Mode A, unit crawl-memory-safety) · **X23 falsifier clarified**: the
+  stubbed `session.goto` that raises `MemoryError()` named in the first X23 text can never reach
+  `crash_reason`, because every `goto` in the walk is caught and recorded as an errored edge (X7);
+  checker probe, a `goto` raising `MemoryError()` ends the crawl `completed`/`frontier empty`. The
+  falsifier now names an UNCAUGHT session call (the post-action `explore_node.observe`). Nothing
+  weakened: the assertions (type, file, line, function, message when present) are unchanged.
+  Source: maker feedback in `qa/feedback-inbox.md`, 2026-11-14, "X23 test seam".
