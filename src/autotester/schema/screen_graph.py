@@ -156,3 +156,42 @@ class CrawlFrontier(BaseModel):
     visited: list[str] = Field(default_factory=list)
     actions_used: int = 0
     screens_found: int = 0
+    actions_since_new: int = 0
+
+
+class FormField(BaseModel):
+    """One typeable field of a form, as the typed-value generator sees it (X19/X20, D-135).
+
+    `existing` is the field's current value (the account's own data): it feeds the phone
+    guard and is NEVER sent to the model. `maxlength` is the field's declared limit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = ""
+    label: str = ""
+    placeholder: str = ""
+    type: str = ""
+    role: str = ""
+    options: list[str] = Field(default_factory=list)
+    maxlength: int | None = Field(default=None, ge=0)
+    existing: str = ""
+    selector: str = Field(
+        default="", description="feeds only the rule-table fallback's seed; never sent to a model"
+    )
+
+
+class SyntheticFieldValue(BaseModel):
+    """The model's value for one field, addressed by its index in the request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(ge=0)
+    value: str = Field(max_length=500)
+
+
+class SyntheticFormValues(BaseModel):
+    """The provider's reply for one form (X19(b)): values only, never a control or a URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    values: list[SyntheticFieldValue]

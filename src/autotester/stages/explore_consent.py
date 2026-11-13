@@ -146,19 +146,28 @@ def _approval_history(store: ProjectStore) -> list[RunApproval]:
             for row in ProjectStore(name, store.paths.root).list_approvals()]
 
 
+def crawl_policy(project: Project) -> SafetyPolicy:
+    """X21(c): the run's policy, built the same way by the CLI and the UI. `synthetic_typing`
+    comes from the project's own `crawl_typing` declaration and from nothing else."""
+    return SafetyPolicy(write_policy=project.write_policy, synthetic_typing=project.crawl_typing)
+
+
 def require_consent(project: Project, store: ProjectStore, bounds: CrawlBounds,
                     policy: SafetyPolicy | None = None) -> RunApproval:
     """D-018 gate 2, plus X10-b condition 3 (AT-535): a synthetic-typing crawl
     must be covered by an approval whose target is NOT production — typing on
     a production system is the one thing D-029's four conditions exist to
-    prevent. Raises `ApprovalRequired` naming the approval's id.
+    prevent, unless the project declares `crawl_typing` (D-134 rule 1, X21: a
+    test demo account, its permissions are the scope). Raises `ApprovalRequired`
+    naming the approval's id.
 
     `policy` is optional so every existing caller stays valid; `run_crawl`
     always passes the run's policy, so the runtime seam holds even when a
     pre-flight caller forgets to. Returns the approval that gated the run, so the caller
     can record it."""
     approval = covering_approval(project, store, bounds)
-    if policy is not None and policy.synthetic_typing and approval.production:
+    if (policy is not None and policy.synthetic_typing and approval.production
+            and not project.crawl_typing):  # D-134 rule 1 / X21: a declared test account may type
         raise ApprovalRequired(
             f"{approval.id}: synthetic typing (X10-b) is refused against a "
             "production target — grant a dev-environment approval "

@@ -21,12 +21,11 @@ def _preflight_consent(proj: Any, store_: ProjectStore, bounds: Any) -> None:
     `run_crawl` checks again at the seam. AT-111: checking only there left
     `crawl/<id>/shots/` and a Chromium profile behind, so a refused run left a trace."""
     from autotester.core.consent import ApprovalRequired
-    from autotester.schema.crawl import SafetyPolicy
     from autotester.stages import explore_consent
 
     try:
         explore_consent.require_consent(
-            proj, store_, bounds, policy=SafetyPolicy(write_policy=proj.write_policy))
+            proj, store_, bounds, policy=explore_consent.crawl_policy(proj))
     except ApprovalRequired as exc:
         typer.secho(str(exc), fg=typer.colors.YELLOW)
         raise typer.Exit(2) from None
@@ -70,6 +69,7 @@ def explore_cmd(
     from autotester.core.paths import ProjectPaths
     from autotester.schema.crawl import CrawlBounds
     from autotester.stages import explore as explore_stage
+    from autotester.stages import explore_consent
 
     store_, proj, case = _resolve_crawl_target(project, login_case)
     bounds = CrawlBounds(max_screens=max_screens, max_actions=max_actions,
@@ -84,7 +84,8 @@ def explore_cmd(
         with BrowserSession(proj, secrets, paths.crawl_shots_dir(crawl_id),
                             paths, observer=observer) as session:
             crawl = explore_stage.run_crawl(proj, session, store_, observer=observer,
-                                            bounds=bounds, login_case=case, crawl_id=crawl_id)
+                                            bounds=bounds, login_case=case, crawl_id=crawl_id,
+                                            policy=explore_consent.crawl_policy(proj))
     except ApprovalRequired as exc:
         typer.secho(str(exc), fg=typer.colors.YELLOW)
         raise typer.Exit(2) from None
@@ -149,10 +150,9 @@ def _validate_grant(expires: str, target: str, proj: Any) -> None:
     if expiry < today:
         # CN4 (D-048): a date means THROUGH THE END of that day for new grants.
         # AT-150/AT-151: name a usable date on every arm -- TODAY.
-        usable = today.isoformat()
         typer.secho(
             f"--expires {expires} is already in the past; this grant would "
-            f"refuse every run it was asked about — use --expires {usable} or later",
+            f"refuse every run it was asked about — use --expires {today.isoformat()} or later",
             fg=typer.colors.RED)
         raise typer.Exit(1)
     _warn_on_target_mismatch(target, proj)

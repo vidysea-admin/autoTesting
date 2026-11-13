@@ -402,7 +402,7 @@
 | `stages/sheet_write.py` | SHEET WRITE: the sheet client interface, the dry run, and the guarded write of a confirmed plan. |
 | `stages/similarity_score.py` | How two bug reports are compared for `stages/score.py`'s T-136 scorer. |
 | `stages/source_material.py` | Resolve registered teaching content locally, retaining extraction failures and locators. |
-| `stages/synthetic_values.py` | The synthetic value generator (X10-b, D-029): what the crawler types. |
+| `stages/synthetic_values.py` | The synthetic value generator (X10-b D-029; X19/X20 D-135): what the crawler types. |
 | `stages/teach_sources.py` | Teach every registered source through one snapshotted, resumable proposal stage. |
 | `stages/teach_text.py` | Turn guarded extracted teaching sections into a locator-cited DRAFT proposal. |
 | `stages/text_lines.py` | Number lines by  |
@@ -858,6 +858,9 @@
 | `ScreenNode` (`schema/screen_graph.py`) | One distinct screen the crawl found. Identity is structural |
 | `ScreenEdge` (`schema/screen_graph.py`) | One candidate action the crawl tried from one screen. |
 | `CrawlFrontier` (`schema/screen_graph.py`) | The BFS queue state — persisted so a crash mid-crawl leaves a resumable |
+| `FormField` (`schema/screen_graph.py`) | One typeable field of a form, as the typed-value generator sees it (X19/X20, D-135). |
+| `SyntheticFieldValue` (`schema/screen_graph.py`) | The model's value for one field, addressed by its index in the request. |
+| `SyntheticFormValues` (`schema/screen_graph.py`) | The provider's reply for one form (X19(b)): values only, never a control or a URL. |
 | `ScreenVisit` (`schema/screenmap.py`) | One recording that showed this screen. |
 | `MappedScreen` (`schema/screenmap.py`) | One screen folded across every recording that showed it. |
 | `Journey` (`schema/screenmap.py`) | One recording's ordered path through screens. |

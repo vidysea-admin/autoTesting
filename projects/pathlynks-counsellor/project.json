@@ -9,6 +9,7 @@
   ],
   "write_policy": "allow_writes",
   "production": true,
+  "crawl_typing": true,
   "max_parallel": 1,
   "permitted_surface": [],
   "secrets": [
