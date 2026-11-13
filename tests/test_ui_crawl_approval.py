@@ -19,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from autotester.schema.crawl import Crawl
+from autotester.schema.enums import WritePolicy
 from autotester.schema.project import Project, SecretRef
 from autotester.store.project_store import ProjectStore
 from autotester.ui.app import app
@@ -237,3 +238,56 @@ def test_crawl_page_scrubs_a_secret_from_a_broken_flowspecs_read_error(
     assert "hunter2" not in response.text
     assert "[REDACTED]" in response.text
     assert "the FlowSpec could not be read" in response.text
+
+
+# -- D-134 rule 1 / X21(c): `crawl_typing` reaches the run's SafetyPolicy ----------
+
+@pytest.fixture
+def policies(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
+    """The policy each seam was given: the consent pre-flight, then `run_crawl`."""
+    seen: list[tuple[str, object]] = []
+
+    class Session:
+        def __init__(self, *_a: object, **_k: object) -> None: pass
+        def __enter__(self) -> Session: return self
+        def __exit__(self, *_a: object) -> None: pass
+
+    def run(_p: object, _s: object, _st: object, **kwargs: object) -> Crawl:
+        seen.append(("run", kwargs["policy"]))
+        return Crawl(project="demo", id=str(kwargs["crawl_id"]))
+
+    monkeypatch.setattr("autotester.browser.session.BrowserSession", Session)
+    monkeypatch.setattr("autotester.stages.explore_consent.require_consent",
+                        lambda *_a, **k: seen.append(("preflight", k["policy"])))
+    monkeypatch.setattr("autotester.stages.explore.run_crawl", run)
+    return seen
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_the_ui_route_sets_synthetic_typing_from_crawl_typing(
+    client: TestClient, scratch_root: Path, policies: list[tuple[str, object]], declared: bool,
+) -> None:
+    store = make_project(scratch_root)
+    store.save_project(store.load_project().model_copy(
+        update={"write_policy": WritePolicy.TEST_ACCOUNT, "crawl_typing": declared}))
+
+    response = client.post("/projects/demo/explore", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert [seam for seam, _ in policies] == ["preflight", "run"]
+    assert all(p.synthetic_typing is declared for _, p in policies)  # type: ignore[attr-defined]
+    assert all(p.write_policy == WritePolicy.TEST_ACCOUNT for _, p in policies)  # type: ignore[attr-defined]
+
+
+def test_crawl_typing_under_read_only_types_nothing(
+    client: TestClient, scratch_root: Path, policies: list[tuple[str, object]],
+) -> None:
+    """X21(c): the flag alone enables nothing under READ_ONLY (X10-b condition 1)."""
+    from autotester.stages.explore_safety import typing_allowed
+
+    store = make_project(scratch_root)
+    store.save_project(store.load_project().model_copy(update={"crawl_typing": True}))
+
+    client.post("/projects/demo/explore", follow_redirects=False)
+
+    assert policies and not any(typing_allowed(p) for _, p in policies)  # type: ignore[arg-type]

@@ -234,7 +234,6 @@ def start_crawl(
     from autotester.browser.observe import PageObserver
     from autotester.browser.session import BrowserSession
     from autotester.core.consent import ApprovalRequired
-    from autotester.schema.crawl import SafetyPolicy
     from autotester.stages import explore as explore_stage
     from autotester.stages import explore_consent
 
@@ -249,10 +248,9 @@ def start_crawl(
         return _crawl_error(slug, 400, "Login case not found",
                             "the login case declared for this project no longer exists — "
                             "declare another one above the crawl form")
+    policy = explore_consent.crawl_policy(project)
     try:
-        explore_consent.require_consent(
-            project, store, bounds,
-            policy=SafetyPolicy(write_policy=project.write_policy))
+        explore_consent.require_consent(project, store, bounds, policy=policy)
     except ApprovalRequired as exc:
         return _crawl_error(slug, 403, "Crawl approval required", str(exc))
     paths = ProjectPaths(slug)
@@ -264,7 +262,8 @@ def start_crawl(
         with BrowserSession(project, secrets, paths.crawl_shots_dir(crawl_id),
                             paths, observer=observer) as session:
             crawl = explore_stage.run_crawl(project, session, store, observer=observer,
-                                            bounds=bounds, login_case=case, crawl_id=crawl_id)
+                                            bounds=bounds, login_case=case, crawl_id=crawl_id,
+                                            policy=policy)
     except ApprovalRequired as exc:
         return _crawl_error(slug, 403, "Crawl approval required", str(exc))
     _queue_coverage_gap(store, crawl, secrets.redactor())
