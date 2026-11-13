@@ -111,9 +111,11 @@ class TargetClosedError(Exception):
 CLOSED = "Page.goto: Target page, context or browser has been closed"
 
 
-def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool) -> dict[str, list[str]]:
-    """Make `fail_goto_on` raise the closed error once. `really_closed` decides whether the page
-    stays dead (every later call raises, `is_closed()` True) or is alive (a popup died, not it)."""
+def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool,
+               error: str = CLOSED, closed_flag: bool = True) -> dict[str, list[str]]:
+    """Make `fail_goto_on` raise `error` once. `really_closed` decides whether the page stays
+    dead (every later call raises) or is alive (a popup died, not it). `closed_flag` is what a
+    dead page's `is_closed()` says: Playwright says False for a CRASHED renderer."""
     state = {"dead": False}
     log: dict[str, list[str]] = {"after_death": [], "gotos": []}
     real_goto, real_back, real_eval = page.goto, page.go_back, page.evaluate  # type: ignore[attr-defined]
@@ -121,7 +123,7 @@ def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool) -> dict[
     def guard(name: str) -> None:
         if state["dead"]:
             log["after_death"].append(name)
-            raise TargetClosedError(CLOSED)
+            raise TargetClosedError(error)
 
     def goto(url: str, wait_until: str = "") -> None:
         guard("goto")
@@ -129,7 +131,7 @@ def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool) -> dict[
         if url.endswith(fail_goto_on) and not log.get("fired"):
             log["fired"] = ["x"]
             state["dead"] = really_closed
-            raise TargetClosedError(CLOSED)
+            raise TargetClosedError(error)
         real_goto(url, wait_until)
 
     def go_back(wait_until: str = "") -> None:
@@ -141,7 +143,7 @@ def _wire_page(page: object, fail_goto_on: str, *, really_closed: bool) -> dict[
         return real_eval(script)
 
     page.goto, page.go_back, page.evaluate = goto, go_back, evaluate  # type: ignore[attr-defined]
-    page.is_closed = lambda: state["dead"]  # type: ignore[attr-defined]
+    page.is_closed = lambda: state["dead"] and closed_flag  # type: ignore[attr-defined]
     return log
 
 
@@ -217,3 +219,73 @@ def test_a_closed_error_while_the_main_page_is_alive_is_still_recoverable(
 
     assert "crawl error" not in (crawl.stop_reason or "")
     assert any(u.endswith("/settings") for u in log["gotos"]), "the crawl stopped walking"
+
+
+# -- D-136 review finding 2: a CRASHED renderer is as dead as a closed browser ------------------
+
+CRASHED = "Page.goto: Page crashed"
+
+
+@pytest.mark.parametrize("message", [CRASHED, "Page.evaluate: Target crashed"])
+def test_a_crashed_renderer_ends_the_crawl_at_once_and_walks_no_further_node(
+    tmp_path: Path, message: str,
+) -> None:
+    """Failing state: the renderer is OOM-killed, so every call raises `Page crashed` while
+    `page.is_closed()` stays False. The old code recorded the failure and walked every remaining
+    node (the ~15-minute abandon-them-all behaviour X24 exists to end)."""
+    project = make_project()
+    session, page = make_session(tmp_path, project)
+    log = _wire_page(page, "/students/1", really_closed=True, error=message, closed_flag=False)
+    store = ProjectStore("demo", tmp_path)
+    grant_crawl_approval(store, project)
+
+    crawl = run_crawl(project, session, store, observer=PageObserver())
+
+    assert crawl.status is CrawlStatus.ABORTED
+    assert "crashed" in (crawl.stop_reason or "").lower()
+    assert len(log["after_death"]) <= 2, "recovery kept driving a crashed renderer"
+    assert log["gotos"][-1].endswith("/students/1"), "navigation went on past the crash"
+    nodes = store.list_nodes(crawl.id)
+    assert not any(n.status.value.startswith("aborted") for n in nodes), "unreached != abandoned"
+
+
+def test_recover_re_raises_a_crash_even_though_the_page_is_not_closed() -> None:
+    from autotester.stages import explore_return
+
+    rt = _recovery_rt(page_closed=False)
+
+    def crashed(_url: str) -> None:
+        raise RuntimeError(CRASHED)
+
+    rt.session.goto = crashed  # type: ignore[attr-defined]
+    with pytest.raises(RuntimeError, match="Page crashed"):
+        explore_return._recover(rt)  # type: ignore[arg-type]
+
+
+def test_an_ordinary_error_in_recovery_is_still_recorded_not_raised() -> None:
+    """The other direction: a timeout is X7-recoverable and the crawl goes on."""
+    from autotester.stages import explore_return
+
+    rt = _recovery_rt(page_closed=False)
+
+    def slow(_url: str) -> None:
+        raise TimeoutError("Page.goto: Timeout 30000ms exceeded")
+
+    rt.session.goto = slow  # type: ignore[attr-defined]
+    explore_return._recover(rt)  # type: ignore[arg-type]
+    assert "Timeout" in rt.return_error  # type: ignore[attr-defined]
+
+
+def test_no_dead_probe_reads_a_persistent_contexts_browser() -> None:
+    """`context.browser` is None on a persistent context (the only kind `BrowserSession.start`
+    makes), so a probe on it can never fire: the page's own `is_closed` decides, alone."""
+    from types import SimpleNamespace
+
+    from autotester.stages import explore_return
+
+    browser = SimpleNamespace(is_connected=lambda: False)
+    session = SimpleNamespace(_page=SimpleNamespace(is_closed=lambda: False),
+                              _context=SimpleNamespace(browser=browser))
+    assert explore_return.browser_is_dead(session) is False
+    session._page = SimpleNamespace(is_closed=lambda: True)
+    assert explore_return.browser_is_dead(session) is True

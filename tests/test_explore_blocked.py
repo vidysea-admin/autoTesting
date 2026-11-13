@@ -257,7 +257,7 @@ def test_real_depth_refusal_stops_before_queued_and_deferred_actions(tmp_path, m
 @pytest.mark.parametrize("known,sticky,reached,expected", [
     (True, None, "none", None),
     *[(False, name, "all", name) for name in
-      ("max_screens", "max_actions", "wall_clock_s", "max_depth")],
+      ("max_screens", "max_actions", "wall_clock_s", "max_depth", "low_memory")],
     (False, None, "all", "max_screens"),
     (False, None, "actions_time", "max_actions"),
     (False, None, "time", "wall_clock_s"),

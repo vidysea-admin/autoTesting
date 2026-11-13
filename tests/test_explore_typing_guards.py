@@ -21,12 +21,14 @@ from crawl_fake import make_project, make_session
 from autotester.browser.observe import PageObserver
 from autotester.schema.crawl import CrawlBounds, SafetyPolicy
 from autotester.schema.enums import WritePolicy
+from autotester.schema.screen_graph import CrawlFrontier
 from autotester.store.project_store import ProjectStore
 
 TYPED_POLICY = SafetyPolicy(write_policy=WritePolicy.TEST_ACCOUNT, synthetic_typing=True)
 
 
-@pytest.mark.parametrize("reason", ["max_depth", "max_actions", "max_screens", "wall_clock_s"])
+@pytest.mark.parametrize("reason", ["max_depth", "max_actions", "max_screens", "wall_clock_s",
+                                    "low_memory"])
 @pytest.mark.parametrize(
     "phase", ["before", "after_fill", "after_heartbeat", "after_eligibility"])
 def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason, phase):
@@ -35,7 +37,7 @@ def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason
 
     calls = []
     rt = SimpleNamespace(policy=TYPED_POLICY, stop_reason=None,
-                         frontier=SimpleNamespace(actions_used=0),
+                         frontier=CrawlFrontier(),
                          bounds=CrawlBounds(), reached=phase == "before")
     node = SimpleNamespace(elements=[SimpleNamespace(role="textbox"),
                                     SimpleNamespace(role="combobox")])
