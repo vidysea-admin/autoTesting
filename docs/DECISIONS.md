@@ -3143,3 +3143,104 @@ No `store/secret_box.py`, no `cryptography` dependency, no re-seal tool.
 **Links:** D-132, AT-1420, AT-1433, docker/DEPLOY.md (Cloud Run; State store on MongoDB), C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-13: plan approved; dry run and approval per change)
+
+## D-134 | 2026-11-13 | type: decision | status: ACTIVE
+
+**What:** Umesh set two standing rules for exploring Pathlynks, in chat on 2026-11-13.
+1. **Typing and submitting forms.** On the Pathlynks test demo accounts (projects `pathlynks`, the student, and `pathlynks-counsellor`), the explorer MAY type into post-login forms and submit them. It may use synthetic values or the account's own existing data. This holds on production hosts too. Verbatim: "sysnthetic data yaa uss user ka jo data hai vo bhi chala jaaye koi dikkat nhi hai jo user hai vo test demo user hi hai tho koi dikkat nhi hai . make this rule".
+   - For these two accounts this removes D-029's dev-environment-only condition. It also amends the last sentence of D-088 item 3 ("Typing and submitting on it stays refused under the production rules").
+   - The rest of D-088 stands: pathlynks.vidysea.com is production, and its approvals are signed `production: true`.
+   - Unchanged:
+     - the destructive-action deny-list (D-016, D-029);
+     - payment paths stop at the gateway (F-108);
+     - the signed per-run RunApproval (D-018);
+     - secrets are filled only through `{{SECRET:KEY}}`.
+   - Synthetic emails stay on the reserved `autotester.invalid` domain (`stages/synthetic_values.py`), so a form that sends mail never reaches a real inbox.
+2. **Crawl length.** While the portal still has unexplored screens, there is no fixed screen, action or time cap. The crawl stops when it only finds what it has already seen. Verbatim: "nhi agar portal remaining hai tho run hota jaayee esse cap mat lgao but same chiz repeat ho tho rukk jaayee". Bounds remain only as a runaway backstop, which today is the schema maximum of 2000 actions per approval (`schema/approval.py::MAX_GRANT_ACTIONS`).
+
+**Why:**
+- The bounded student crawl on 2026-11-13 (`crawl_01M7A9WQFTTFA5K6Y09563W1WA`) stopped at `wall_clock_s` after 15 minutes, with 16 screens still queued.
+- The crawler lists forms but never fills them, so every screen behind a submitted form stays unreached.
+- Umesh wants the whole portal explored end to end. The accounts are test demo accounts he provisioned, and under D-053 the supplied account is the scope.
+
+**Result:**
+- **Rule 2 applies from today without a code change.**
+  - Crawls run with schema-maximum bounds and stop when the frontier is empty; screen-signature dedup skips repeated screens.
+  - A stop after N consecutive actions that find no new screen would apply rule 2 more faithfully. That is a follow-up code change.
+- **Rule 1 needs a code change before it takes effect.** `stages/explore_consent.py::require_consent` still refuses a synthetic-typing crawl under a production approval. Until that change lands with a checker PASS, no typed crawl runs on a production host.
+- Both code changes go through maker-checker once Umesh lifts the repo pause for them.
+
+**Changes-authorized:**
+- `src/autotester/stages/explore_consent.py`: the production-typing refusal, edited in place, plus its tests.
+- `src/autotester/stages/explore.py`: a saturation stop rule, edited in place, plus its tests.
+- `qa/contracts/explore.md`: the X10 and X5 amendment, by the checker only.
+
+No `docs/ARCHITECTURE.md` prose changes, and no enforcement path.
+
+**Links:** D-016, D-018, D-029, D-053, D-088, F-108, crawl_01M7A9WQFTTFA5K6Y09563W1WA, qa/gates/post-login-forms.md, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-13, verbatim quotes above)
+
+## D-135 | 2026-11-13 | type: decision | status: ACTIVE
+
+**What:** The crawler's typed values are written by the project's model provider, through `providers.base.Provider` with the prompt file `prompts/synthetic_form_values_v1.md`. The values are realistic and valid for each field, instead of the fixed rule table. Umesh in chat on 2026-11-13, verbatim: "code fix kroo and use ai intellgience of api key to generate relvent systetic data right".
+- **One call per form, not per field.**
+- **Sent to the model:** each field's name, label, placeholder, type, role and option texts, plus the screen title. Nothing else.
+- **Never sent:** a value already in a field, page body text, or any `{{SECRET:KEY}}`. `redactor.assert_clean` runs on the prompt before the call.
+- **Guards applied after the model replies:**
+  - every email is rewritten onto `autotester.invalid`;
+  - a phone field gets either its existing value (the account's own data, D-134) or `0000000000`, never a dialable number, so no OTP or SMS reaches a real person;
+  - every value is capped to the field's `maxlength`.
+- **Fallback:** on a provider error or an invalid reply, `synthetic_values.synthetic_value` (the rule table) is used for that form. The crawl never stops because of the model.
+- **Repeatability:** values are cached per form (keyed by a hash of the field set) in the crawl directory, and recorded per typed edge by `explore_replay.record`.
+- **Contract change:** this amends crawl contract X4 ("a crawl makes no model call") for typed values only. Every other stop or branch condition stays model-free.
+- **Where it applies:** projects with `crawl_typing` (D-134), today `pathlynks` and `pathlynks-counsellor`. Each run uses its own provider chain.
+
+**Why:** Rule-table values ("AutoTester College 42", "AutoTester-12345") usually fail a real form's validation, so the crawler cannot reach anything behind a form even where typing is allowed. Umesh asked for relevant values from the model. Form labels are product UI, not student data, and existing values are never sent, so no Pathlynks user data leaves for the provider. This message is Umesh's per-use approval for sending form labels to the provider.
+
+**Result:** These are built as maker units:
+- unit 1: the `crawl_typing` flag and the consent change (D-134 rule 1);
+- unit 2: the `saturated` stop (D-134 rule 2);
+- unit 3: the AI values (this entry).
+
+`/checker` amends `qa/contracts/explore.md` (X4, X5, X10, X12) under D-134 and D-135 before the units are judged. The backlog pause in `qa/.paused` stays.
+
+**Changes-authorized:**
+- `src/autotester/stages/synthetic_values.py`, edited in place.
+- `src/autotester/stages/explore_typing.py`, edited in place.
+- `src/autotester/stages/explore.py` and `src/autotester/stages/explore_runtime.py`: an optional provider argument.
+- `src/autotester/schema/screen_graph.py`: the `SyntheticFormValues` model.
+- New prompt file `src/autotester/prompts/synthetic_form_values_v1.md`. Prompts are files by design rule.
+- Tests for all of the above.
+
+No ARCHITECTURE.md prose changes, and no enforcement path.
+
+**Links:** D-134, D-029, D-053, D-018, qa/contracts/explore.md (X4, X10, X12), C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-13, plan approved; verbatim quote above)
+
+## D-136 | 2026-11-14 | type: decision | status: ACTIVE
+
+**What:** A crawl protects itself and the machine when memory runs out. Umesh in chat on 2026-11-13, verbatim: "hnn tho ptaa kro naa tabhi tho clear hogaa otherwiser ye to system crahs krr degaa and fix kroo isko". Three changes:
+- **Crash location kept:** `explore_status.crash_reason` records the error type, its message and the last traceback frame.
+- **Dead browser ends the crawl:** when the page, context or browser is closed, `explore_return._recover` re-raises, so the crawl ends `aborted` at once with the unreached screens listed.
+- **Low-memory stop:** a new bound `CrawlBounds.min_free_memory_mb` (0 means off). Below it, the crawl closes the browser and stops with reason `low_memory`, reported as a bound that names what it left unreached (D-040). The host's free memory is read by a new module `core/host_memory.py`: free commit on Windows, `MemAvailable` on Linux; when it cannot be read, the guard is off.
+
+**Why:** The counsellor crawl `crawl_01M7AATSQ41082NK2JXF8WK2KT` aborted on 2026-11-13 with a bare "MemoryError". The cause was the Windows host running out of commit, not the crawler's own memory. At 17:32 IST the System log recorded low virtual memory, and a system service and another desktop app failed in the same 30 seconds. The crawler's data was about 0.5 MB, and a larger student crawl ran fine. Two crawler defects made it worse: the stop reason kept no location, and after Chromium died the crawl spent about 15 minutes marking each remaining screen abandoned. D-134 removes the fixed cap, so long crawls on this machine need a clean stop before the host starts denying memory.
+
+**Result:** Built as maker unit `crawl-memory-safety` (Unit 4 of the plan), ahead of units 1 to 3. `/checker` adds the criteria to `qa/contracts/explore.md` before the unit is judged. A measured short crawl then records which process grows. The 3000 MB figure used for the Pathlynks runs is provisional until then. The backlog pause in `qa/.paused` stays.
+
+**Changes-authorized:**
+- `src/autotester/stages/explore_status.py`, `explore_return.py`, `explore_runtime.py` and `explore_summary.py`, edited in place.
+- `src/autotester/stages/explore.py`: the stop rule's body moves out to an existing explore module. The file only shrinks.
+- `src/autotester/schema/crawl.py`: the `min_free_memory_mb` bound.
+- New file `src/autotester/core/host_memory.py` (approved by Umesh with the plan on 2026-11-14).
+- `src/autotester/cli_crawl.py`: the `--min-free-memory-mb` flag.
+- `qa/contracts/explore.md`: new criteria, written by `/checker`.
+- Tests for all of the above.
+
+No ARCHITECTURE.md prose changes, and no enforcement path.
+
+**Links:** D-134, D-135, D-040, qa/contracts/explore.md, projects/pathlynks-counsellor/crawl/crawl_01M7AATSQ41082NK2JXF8WK2KT, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-13, verbatim quote above; plan approved 2026-11-14)
