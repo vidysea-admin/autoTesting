@@ -1,7 +1,7 @@
 // Enumerate interactive elements on the current page. Loaded by
 // browser/observe.py via page.evaluate(). Returns an array of
 // {role, name, selector, enabled, visible, obscured, href, is_form_submit, in_row,
-// target_blank, tag, type, field_label} objects, one per interactive element found.
+// target_blank, tag, type, field_label, placeholder, maxlength, options, name_is_value} objects, one per interactive element found.
 //
 // Selector priority: data-testid > a stable (non-generated-looking) #id >
 // [aria-label] > a role+name locator with an nth index > an xpath fallback.
@@ -192,6 +192,23 @@
     return false;
   }
 
+  // D-135 / X19: what a model needs to write a plausible value for a field, and nothing it must not
+  // see. No field's CURRENT value is read here: `name_is_value` only flags that `name` came from the
+  // field's own content (value attribute, text, option texts) rather than a label, so the prompt
+  // builder can drop it. Option texts are capped (50 x 80 chars).
+  function optionsOf(el) {
+    if (el.tagName.toLowerCase() !== "select") return [];
+    return Array.from(el.options || []).slice(0, 50)
+      .map((o) => (o.textContent || "").trim().slice(0, 80)).filter(Boolean);
+  }
+  function nameIsValue(el) {
+    if (!isFieldEl(el)) return false;
+    if ((el.getAttribute("aria-label") || "").trim()) return false;
+    if ((el.getAttribute("title") || "").trim()) return false;
+    const ref = document.getElementById(el.getAttribute("aria-labelledby") || "");
+    return !(ref && ref.innerText);
+  }
+
   const SELECTOR = "a, button, input, select, textarea, [onclick], [tabindex]";
   const elements = Array.from(document.querySelectorAll(SELECTOR));
   const out = [];
@@ -215,6 +232,10 @@
       tag: tag,
       type: tag === "input" ? (el.type || "").toLowerCase() : "",
       field_label: fieldLabelOf(el),
+      placeholder: el.getAttribute("placeholder") || "",
+      maxlength: Number.isInteger(el.maxLength) && el.maxLength >= 0 ? el.maxLength : null,
+      options: optionsOf(el),
+      name_is_value: nameIsValue(el),
     });
   }
   return out;

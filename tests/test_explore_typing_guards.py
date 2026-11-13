@@ -59,6 +59,7 @@ def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason
     monkeypatch.setattr(explore_typing.crawl_coverage, "is_candidate", lambda el: True)
     monkeypatch.setattr(explore_typing, "typing_target_allowed", eligible)
     monkeypatch.setattr(explore_typing, "_type_one", fill)
+    monkeypatch.setattr(explore_typing, "_form_plan", lambda *args: {0: "v", 1: "v"})
     monkeypatch.setattr(explore_typing, "_heartbeat_due", lambda runtime: True)
     monkeypatch.setattr(explore_typing, "heartbeat", beat)
     monkeypatch.setattr(explore_typing, "return_to", lambda *args: calls.append("restore") or True)

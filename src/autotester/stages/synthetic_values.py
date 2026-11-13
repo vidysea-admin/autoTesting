@@ -85,7 +85,7 @@ def _is_secretive(f: FormField) -> bool:
     return any("{{SECRET" in t for t in _texts(f))
 
 
-def _is_phone(f: FormField) -> bool:
+def is_phone(f: FormField) -> bool:
     if f.role == "combobox":
         return False
     return f.type == "tel" or bool(_PHONEY.search(f"{f.name} {f.label}"))
@@ -99,7 +99,7 @@ def _is_email(f: FormField) -> bool:
 
 def _askable(f: FormField) -> bool:
     """Fields whose value the model writes: never a password, secret-bearing or phone field."""
-    if _is_password(f) or _is_secretive(f) or _is_phone(f):
+    if _is_password(f) or _is_secretive(f) or is_phone(f):
         return False
     return bool(f.options) if f.role == "combobox" else True
 
@@ -159,7 +159,7 @@ def guard_value(f: FormField, value: str) -> str | None:
         return value
     if _is_password(f) or _is_secretive(f):
         return None
-    if _is_phone(f):
+    if is_phone(f):
         return _guard_phone(f, f.maxlength)
     if _is_email(f):
         return _guard_email(value, f.maxlength)

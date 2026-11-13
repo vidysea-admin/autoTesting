@@ -14,6 +14,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from autotester.browser.observe import PageObserver, observe
@@ -39,6 +40,9 @@ from autotester.stages.explore_runtime import ExploreRuntime, close_on_low_memor
 from autotester.stages.explore_safety import DialogBreaker
 from autotester.stages.screen_identity import node_from
 from autotester.store.project_store import ProjectStore
+
+if TYPE_CHECKING:
+    from autotester.providers.base import Provider
 
 __all__ = ["ExploreRuntime", "run_crawl", "stop_reason"]
 
@@ -236,6 +240,7 @@ def run_crawl(
     strategy: TraversalStrategy = TraversalStrategy.BFS,
     incremental: bool = False,
     guide: explore_guidance.Guidance | None = None,
+    values_provider: Provider | None = None,
 ) -> Crawl:
     """Crawl `project` breadth-first within `bounds`, refusing anything
     `policy` denies. Returns the finished `Crawl` envelope; the graph itself
@@ -245,8 +250,7 @@ def run_crawl(
     `ApprovalRequired` before anything is created or opened** (D-018)."""
     bounds = bounds or CrawlBounds()
     policy = policy or SafetyPolicy(write_policy=project.write_policy)
-    # D-018 gate 2 + X10-b condition 3 (AT-535), decided in `explore_consent`
-    # (line-cap split) — before anything is created or opened.
+    # D-018 gate 2 + X10-b condition 3 (AT-535), in `explore_consent`, before anything opens.
     approval = explore_consent.require_consent(project, store, bounds, policy=policy)
     envelope = {
         "approval_id": approval.id, "approval_production": approval.production,  # who gated
@@ -266,6 +270,7 @@ def run_crawl(
         started=clock(), frontier=CrawlFrontier(), strategy=strategy,
         persona=explore_incremental.load_index(store, enabled=incremental),
         guidance=explore_guidance.attach(guide, project, bounds),
+        values_provider=values_provider, value_cache=store.load_form_values(crawl.id),
     )
     try:
         return _walk(rt, login_case)

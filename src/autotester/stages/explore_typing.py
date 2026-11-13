@@ -5,8 +5,9 @@ Split from `explore_node.py` for the 300-line cap. One job: fill every
 eligible post-login form field with a deterministic synthetic value BEFORE the
 click loop, so a submit the click phase performs sees a filled form. The gate
 is `explore_safety.typing_allowed`; the values come from
-`synthetic_values.py`; nothing here invents a rule those two do not already
-state. Contract: qa/contracts/explore.md X10 (amended).
+`synthetic_values.py` (X19/X20: one call per screen's form, guarded, cached in
+the crawl dir); nothing here invents a rule those two do not already state.
+Contract: qa/contracts/explore.md X10 (amended), X19, X20.
 """
 
 from __future__ import annotations
@@ -17,7 +18,13 @@ from urllib.parse import urlparse
 from autotester.browser.observe import observe
 from autotester.browser.session import NavigationRefused, check_destination
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
-from autotester.schema.screen_graph import ScreenEdge, ScreenNode
+from autotester.schema.screen_graph import (
+    ElementRef,
+    FormField,
+    FormValueCache,
+    ScreenEdge,
+    ScreenNode,
+)
 from autotester.stages import crawl_coverage, explore_replay
 from autotester.stages.explore_node import (
     _enqueue,
@@ -29,14 +36,60 @@ from autotester.stages.explore_node import (
 from autotester.stages.explore_return import return_to, why_lost
 from autotester.stages.explore_safety import TYPING_DISABLED, typing_allowed, typing_target_allowed
 from autotester.stages.screen_identity import node_from
-from autotester.stages.synthetic_values import synthetic_value
+from autotester.stages.synthetic_values import form_key, form_values, is_phone
 
 if TYPE_CHECKING:
     from autotester.stages.explore_runtime import ExploreRuntime
 
 
-def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object) -> ScreenEdge:
-    """Type one synthetic value (X10-b). Returns the edge recorded.
+def _own_value(rt: ExploreRuntime, selector: str) -> str:
+    """A phone field's current value (X20(b)); "" when unreadable. In memory only: it is never
+    sent to the model, cached, or recorded by this module."""
+    try:
+        return rt.session.field_value(selector)
+    except Exception:
+        return ""
+
+
+def _field_of(rt: ExploreRuntime, el: ElementRef) -> FormField:
+    """The `FormField` for one element. With a provider, a `name` that is the field's own
+    content (`name_is_value`) is left out, so a prefilled value never reaches the prompt."""
+    own = el.name_is_value and rt.values_provider is not None
+    field = FormField(
+        name="" if own else el.name, label=el.field_label or "", placeholder=el.placeholder,
+        type=el.type, role=el.role, options=list(el.options), maxlength=el.maxlength,
+        selector=el.selector)
+    if is_phone(field):
+        field = field.model_copy(update={"existing": _own_value(rt, el.selector)})
+    return field
+
+
+def _form_plan(rt: ExploreRuntime, node: ScreenNode) -> dict[int, str | None]:
+    """X19/X20: the guarded value for every typeable element of this screen's form, keyed by
+    the element's index in `node.elements`; None = skip it (no edge). ONE `form_values` call
+    for the whole form; a new cache entry is saved to the crawl dir (scrubbed). Never raises
+    for a provider or a save failure: both fall back and the crawl goes on."""
+    index = [i for i, el in enumerate(node.elements)
+             if crawl_coverage.is_candidate(el) and typing_target_allowed(el)]
+    fields = [_field_of(rt, node.elements[i]) for i in index]
+    key = form_key(fields)
+    fresh = key not in rt.value_cache
+    values = form_values(fields, screen_title=node.title, provider=rt.values_provider,
+                         redactor=rt.session.secrets.redactor(), cache=rt.value_cache)
+    if fresh and key in rt.value_cache:
+        try:
+            rt.store.save_form_values(rt.crawl.id, FormValueCache(
+                entries={k: [rt.session.secrets.redactor().scrub(v) for v in row]
+                         for k, row in rt.value_cache.items()}))
+        except Exception as exc:
+            add_issue(rt, node.id, IssueKind.EVIDENCE, f"form values not cached: {exc}")
+    return dict(zip(index, values, strict=True))
+
+
+def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object,
+              planned: str | None = None) -> ScreenEdge:
+    """Type one planned value (X10-b, X19). Returns the edge recorded. `planned` is the
+    post-guard value from `_form_plan` ("" = pick a select's first option).
 
     AT-532 (X7): a typed action is a first-class crawl action, so the host is
     re-checked after it exactly as `try_action` re-checks after every click —
@@ -45,13 +98,13 @@ def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object) -> ScreenEdge:
     action = Action.SELECT if el.role == "combobox" else Action.FILL  # type: ignore[attr-defined]
     try:
         if action is Action.SELECT:
-            value = rt.session.first_option(el.selector)  # type: ignore[attr-defined]
+            value = planned or rt.session.first_option(el.selector)  # type: ignore[attr-defined]
             if not value:
                 return record_edge(rt, node, el, action, EdgeOutcome.ERRORED,
                                    "no selectable option found")
             rt.session.select_option(el.selector, value)  # type: ignore[attr-defined]
         else:
-            value = synthetic_value(el.name, el.selector, el.role)  # type: ignore[attr-defined]
+            value = planned or ""
             rt.session.fill(el.selector, value)  # type: ignore[attr-defined]
         # CR2: remember what was really typed, so `explore_return` can re-issue
         # it when it needs this screen back. Recorded only AFTER the browser
@@ -81,6 +134,15 @@ def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object) -> ScreenEdge:
     return record_edge(rt, node, el, action, EdgeOutcome.SAME_SCREEN, None, node.id)
 
 
+def _attempt(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, planned: str | None) -> None:
+    """Type one planned field; any failure is an errored edge, never an exception."""
+    try:
+        _type_one(rt, node, el, planned)
+    except Exception as exc:
+        record_edge(rt, node, el, Action.SELECT if el.role == "combobox" else Action.FILL,
+                    EdgeOutcome.ERRORED, f"{type(exc).__name__}: {exc}")
+
+
 def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     """X10-b: synthetic eligible-field typing before clicks; return typed count.
 
@@ -93,7 +155,8 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     if not typing_allowed(rt.policy):
         return _record_typing_denials(rt, node)
     typed = 0
-    for el in node.elements:
+    plan: dict[int, str | None] | None = None
+    for position, el in enumerate(node.elements):
         if reason := explore.stop_reason(rt):
             rt.stop_reason = reason
             return typed
@@ -108,14 +171,13 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
         if reason := explore.stop_reason(rt):  # X4: no FILL once any bound latched
             rt.stop_reason = reason
             return typed
+        if plan is None:  # X19: one model call per form, after every stop check
+            plan = _form_plan(rt, node)
+        if plan.get(position) is None:  # X20: a field the guards skip is no action, no edge
+            continue
         typed += 1
         rt.frontier.spend_action()
-        try:
-            _type_one(rt, node, el)
-        except Exception as exc:
-            record_edge(rt, node, el,
-                        Action.SELECT if el.role == "combobox" else Action.FILL,
-                        EdgeOutcome.ERRORED, f"{type(exc).__name__}: {exc}")
+        _attempt(rt, node, el, plan[position])
         if reason := explore.stop_reason(rt):
             rt.stop_reason = reason
             return typed

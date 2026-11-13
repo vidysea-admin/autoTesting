@@ -861,6 +861,7 @@
 | `FormField` (`schema/screen_graph.py`) | One typeable field of a form, as the typed-value generator sees it (X19/X20, D-135). |
 | `SyntheticFieldValue` (`schema/screen_graph.py`) | The model's value for one field, addressed by its index in the request. |
 | `SyntheticFormValues` (`schema/screen_graph.py`) | The provider's reply for one form (X19(b)): values only, never a control or a URL. |
+| `FormValueCache` (`schema/screen_graph.py`) | X20(d): the per-crawl cache of typed-value replies, written to the crawl directory. |
 | `ScreenVisit` (`schema/screenmap.py`) | One recording that showed this screen. |
 | `MappedScreen` (`schema/screenmap.py`) | One screen folded across every recording that showed it. |
 | `Journey` (`schema/screenmap.py`) | One recording's ordered path through screens. |

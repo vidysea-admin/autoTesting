@@ -37,6 +37,7 @@ from autotester.stages.explore_safety import DialogBreaker
 from autotester.store.project_store import ProjectStore
 
 if TYPE_CHECKING:
+    from autotester.providers.base import Provider
     from autotester.stages.explore_guidance import Guidance
     from autotester.stages.explore_replay import TypedAction
 
@@ -102,6 +103,10 @@ class ExploreRuntime:
     api_seen: dict[str, dict[network_capture.ApiKey, int]] = field(default_factory=dict)
     """node id -> that screen's (method, path pattern, status) -> count tally (constant-size,
     never raw responses); folded into `ScreenNode.api_calls` by `apply_api_calls`."""
+    values_provider: Provider | None = None
+    """X19: the model that writes form values. None (the default) is the rule table, no call."""
+    value_cache: dict[str, list[str]] = field(default_factory=dict)
+    """X20(d): `form_key` -> raw values, loaded from and saved to `form_values.json`."""
     revealed_by: dict[tuple[str, str], ElementRef] = field(default_factory=dict)
     """(node id, selector) -> the layout toggle whose press made that control visible, so
     `explore_return.press_revealer` re-presses it first (a reload hides it)."""
