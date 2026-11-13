@@ -160,6 +160,7 @@ def terminal_status(*, completed: bool, actions_used: int, denied: int,
     not be judged (`never_left_login` found nothing conclusive, even via the fill-target
     fallback), the status is never silently displayed as an unqualified success — its
     reason carries a named qualifier saying the check itself could not run."""
+    completed = completed or current_stop_reason == "saturated"  # X22: a completion, not a bound
     bounded = current_stop_reason in {"max_screens", "max_actions", "wall_clock_s", "max_depth",
                                     "low_memory"}
     bound_suffix = (f" -- the {current_stop_reason} bound fired before every control was tried"

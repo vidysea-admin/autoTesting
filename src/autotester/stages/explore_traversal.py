@@ -152,7 +152,7 @@ def drain_deferred(rt: ExploreRuntime) -> None:
             explore_node.record_edge(rt, node, el, Action.BACK, EdgeOutcome.ERRORED,
                                      f"could not return to this screen: {why_lost(rt)}")
             continue
-        rt.frontier.actions_used += 1
+        rt.frontier.spend_action()
         edge = explore_node.try_action(rt, node, el)
         if explore_node._heartbeat_due(rt):
             explore_node.heartbeat(rt)

@@ -116,7 +116,7 @@ def _enqueue(rt: ExploreRuntime, new: ScreenNode, edge: ScreenEdge) -> None:
     rt.discovery[new.id] = edge
     rt.store.add_node(persisted.scrubbed(rt, new))
     rt.frontier.queue.append(new.id)
-    rt.frontier.screens_found += 1
+    rt.frontier.found_screen()
 
 
 def _heartbeat_due(rt: ExploreRuntime) -> bool:
@@ -253,7 +253,7 @@ def _click_loop(rt: ExploreRuntime, node: ScreenNode, typed: int) -> bool:
         tried += 1 + ((node.id, el.selector) in rt.revealed_by)  # its toggle re-press costs one
         if explore_traversal.defer_destructive(rt, node, el):  # PS2: crawl-global, drained last
             continue
-        rt.frontier.actions_used += 1
+        rt.frontier.spend_action()
         edge = try_action(rt, node, el)
         grown = rt.nodes.get(node.id, node).elements  # controls a layout toggle just revealed
         queue += explore_safety.destructive_last(grown[seen:], rt.policy)

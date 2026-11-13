@@ -141,7 +141,7 @@ def _seed(rt: ExploreRuntime) -> ScreenNode | None:
     rt.nodes[node.id] = node
     rt.store.add_node(explore_summary.scrubbed(rt, node))
     rt.frontier.queue.append(node.id)
-    rt.frontier.screens_found += 1
+    rt.frontier.found_screen()
     return node
 
 

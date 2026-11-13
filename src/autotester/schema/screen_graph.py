@@ -56,6 +56,27 @@ class ElementRef(BaseModel):
         "(aria-label / <label> / placeholder text, never the value or option text); '' = none. "
         "In memory only (exclude=True): never persisted, so crawl artifacts are unchanged",
     )
+    placeholder: str = Field(
+        default="", exclude=True,
+        description="X19(c): the field's placeholder text, set by enumerate.js for a field only. "
+        "In memory only (exclude=True): never persisted",
+    )
+    maxlength: int | None = Field(
+        default=None, ge=0, exclude=True,
+        description="X20(c): the field's declared `maxlength`; None = none declared. "
+        "In memory only (exclude=True): never persisted",
+    )
+    options: list[str] = Field(
+        default_factory=list, exclude=True,
+        description="X19(c): a `<select>`'s option texts (at most 50). "
+        "In memory only (exclude=True): never persisted",
+    )
+    name_is_value: bool = Field(
+        default=False, exclude=True,
+        description="True when `name` is the field's own prefilled value or content (enumerate.js "
+        "`nameOf` falls back to the `value` attribute / a textarea's text), so a model prompt "
+        "must not carry it (X19(c)). In memory only (exclude=True): never persisted",
+    )
 
 
 class ApiCall(BaseModel):
@@ -157,6 +178,17 @@ class CrawlFrontier(BaseModel):
     actions_used: int = 0
     screens_found: int = 0
     actions_since_new: int = 0
+    """X22(b): consecutive actions that counted toward `max_actions` and found no new screen."""
+
+    def spend_action(self) -> None:
+        """One action counted toward `max_actions` (typed or clicked), nothing new found yet."""
+        self.actions_used += 1
+        self.actions_since_new += 1
+
+    def found_screen(self) -> None:
+        """A new screen was discovered (the seed included): the no-new run starts over."""
+        self.screens_found += 1
+        self.actions_since_new = 0
 
 
 class FormField(BaseModel):
@@ -195,3 +227,14 @@ class SyntheticFormValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     values: list[SyntheticFieldValue]
+
+
+class FormValueCache(BaseModel):
+    """X20(d): the per-crawl cache of typed-value replies, written to the crawl directory.
+
+    `entries` maps `synthetic_values.form_key` to the RAW (pre-guard) per-field values the model
+    returned, aligned with the form's fields; the guards run again on every use."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entries: dict[str, list[str]] = Field(default_factory=dict)

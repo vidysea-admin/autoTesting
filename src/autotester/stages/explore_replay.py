@@ -178,7 +178,7 @@ def press_revealer(rt: ExploreRuntime, node_id: str, selector: str) -> None:
     guard has not already seen; it counts as an action (`actions_used`) like any other press."""
     toggle = rt.revealed_by.get((node_id, selector))
     if toggle is not None:
-        rt.frontier.actions_used += 1
+        rt.frontier.spend_action()
         rt.session.click(toggle.selector)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
 

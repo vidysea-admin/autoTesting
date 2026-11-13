@@ -109,7 +109,7 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
             rt.stop_reason = reason
             return typed
         typed += 1
-        rt.frontier.actions_used += 1
+        rt.frontier.spend_action()
         try:
             _type_one(rt, node, el)
         except Exception as exc:

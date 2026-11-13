@@ -126,7 +126,9 @@ class ExploreRuntime:
 
 
 LATCHED_BOUNDS = frozenset(
-    {"max_screens", "max_actions", "wall_clock_s", "max_depth", "low_memory"})
+    {"max_screens", "max_actions", "wall_clock_s", "max_depth", "low_memory", "saturated"})
+"""`saturated` (X22) is latched like a bound but is NOT one: `terminal_status` reads it as a
+completion (it is absent from that function's bound set)."""
 
 
 def _low_memory(rt: ExploreRuntime) -> bool:
@@ -136,18 +138,36 @@ def _low_memory(rt: ExploreRuntime) -> bool:
     return free is not None and free < floor
 
 
-def stop_reason(rt: ExploreRuntime) -> str | None:
-    """Which bound (if any) has been reached. Checked before every node and
-    before every action, so a bound cannot be overshot by a whole node."""
-    if rt.stop_reason in LATCHED_BOUNDS:
-        return rt.stop_reason
+def _counter_bound(rt: ExploreRuntime) -> str | None:
+    """The bound the crawl's own counters and clock have reached; reads nothing from the host."""
     if rt.frontier.screens_found >= rt.bounds.max_screens:
         return "max_screens"
     if rt.frontier.actions_used >= rt.bounds.max_actions:
         return "max_actions"
     if rt.clock() - rt.started >= rt.bounds.wall_clock_s:
         return "wall_clock_s"
-    return "low_memory" if _low_memory(rt) else None
+    return None
+
+
+def stop_reason(rt: ExploreRuntime) -> str | None:
+    """Which bound (if any) has been reached. Checked before every node and
+    before every action, so a bound cannot be overshot by a whole node. A bound beats
+    `saturated` (X22(f)) at the same check."""
+    if rt.stop_reason in LATCHED_BOUNDS:
+        return rt.stop_reason
+    if reached := _counter_bound(rt):
+        return reached
+    if _low_memory(rt):
+        return "low_memory"
+    n = rt.bounds.stop_after_no_new
+    return "saturated" if n > 0 and rt.frontier.actions_since_new >= n else None
+
+
+def finish_bound(rt: ExploreRuntime) -> str | None:
+    """The bound a FINISHED crawl's coverage names: the latched stop reason, else the counters.
+    Never reads the host again (X25): memory dipping after the crawl ended, on a frontier that
+    drained, must not relabel its controls `low_memory`."""
+    return rt.stop_reason if rt.stop_reason in LATCHED_BOUNDS else _counter_bound(rt)
 
 
 def close_on_low_memory(rt: ExploreRuntime) -> None:
