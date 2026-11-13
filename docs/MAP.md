@@ -862,6 +862,7 @@
 | `SyntheticFieldValue` (`schema/screen_graph.py`) | The model's value for one field, addressed by its index in the request. |
 | `SyntheticFormValues` (`schema/screen_graph.py`) | The provider's reply for one form (X19(b)): values only, never a control or a URL. |
 | `FormValueCache` (`schema/screen_graph.py`) | X20(d): the per-crawl cache of typed-value replies, written to the crawl directory. |
+| `TypedValueRecord` (`schema/screen_graph.py`) | X20(e): the post-guard value one typed edge put into one field, as kept in the crawl |
 | `ScreenVisit` (`schema/screenmap.py`) | One recording that showed this screen. |
 | `MappedScreen` (`schema/screenmap.py`) | One screen folded across every recording that showed it. |
 | `Journey` (`schema/screenmap.py`) | One recording's ordered path through screens. |

@@ -206,6 +206,7 @@
     if ((el.getAttribute("aria-label") || "").trim()) return false;
     if ((el.getAttribute("title") || "").trim()) return false;
     const ref = document.getElementById(el.getAttribute("aria-labelledby") || "");
+    if (ref && (ref.contains(el) || el.contains(ref))) return true; // a wrapper's text holds the value
     return !(ref && ref.innerText);
   }
 

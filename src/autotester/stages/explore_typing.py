@@ -36,9 +36,15 @@ from autotester.stages.explore_node import (
 from autotester.stages.explore_return import return_to, why_lost
 from autotester.stages.explore_safety import TYPING_DISABLED, typing_allowed, typing_target_allowed
 from autotester.stages.screen_identity import node_from
-from autotester.stages.synthetic_values import form_key, form_values, is_phone
+from autotester.stages.synthetic_values import (
+    ASK_BUDGET_S,
+    form_key,
+    form_values,
+    is_phone,
+)
 
 if TYPE_CHECKING:
+    from autotester.core.redact import Redactor
     from autotester.stages.explore_runtime import ExploreRuntime
 
 
@@ -64,23 +70,41 @@ def _field_of(rt: ExploreRuntime, el: ElementRef) -> FormField:
     return field
 
 
+def _redactor(rt: ExploreRuntime) -> Redactor | None:
+    """The run redactor, or None when it cannot be built (V6: then nothing is sent to a model)."""
+    try:
+        return rt.session.secrets.redactor()
+    except Exception:
+        return None
+
+
+def _budget_s(rt: ExploreRuntime) -> float:
+    """Seconds one form's model call may take: 20, or what the crawl's wall clock has left."""
+    try:
+        left = rt.bounds.wall_clock_s - (rt.clock() - rt.started)
+    except Exception:
+        return ASK_BUDGET_S
+    return max(0.0, min(ASK_BUDGET_S, left))
+
+
 def _form_plan(rt: ExploreRuntime, node: ScreenNode) -> dict[int, str | None]:
     """X19/X20: the guarded value for every typeable element of this screen's form, keyed by
     the element's index in `node.elements`; None = skip it (no edge). ONE `form_values` call
-    for the whole form; a new cache entry is saved to the crawl dir (scrubbed). Never raises
-    for a provider or a save failure: both fall back and the crawl goes on."""
+    for the whole form, bounded in time; a new cache entry is saved to the crawl dir (scrubbed).
+    Never raises for a redactor, provider or save failure: all fall back to the rule values."""
     index = [i for i, el in enumerate(node.elements)
              if crawl_coverage.is_candidate(el) and typing_target_allowed(el)]
     fields = [_field_of(rt, node.elements[i]) for i in index]
     key = form_key(fields)
     fresh = key not in rt.value_cache
-    values = form_values(fields, screen_title=node.title, provider=rt.values_provider,
-                         redactor=rt.session.secrets.redactor(), cache=rt.value_cache)
-    if fresh and key in rt.value_cache:
+    red = _redactor(rt)
+    values = form_values(fields, screen_title=node.title,
+                         provider=rt.values_provider if red is not None else None,
+                         redactor=red, cache=rt.value_cache, budget_s=_budget_s(rt))
+    if fresh and key in rt.value_cache and red is not None:
         try:
             rt.store.save_form_values(rt.crawl.id, FormValueCache(
-                entries={k: [rt.session.secrets.redactor().scrub(v) for v in row]
-                         for k, row in rt.value_cache.items()}))
+                entries={k: [red.scrub(v) for v in row] for k, row in rt.value_cache.items()}))
         except Exception as exc:
             add_issue(rt, node.id, IssueKind.EVIDENCE, f"form values not cached: {exc}")
     return dict(zip(index, values, strict=True))
@@ -143,6 +167,16 @@ def _attempt(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, planned: str 
                     EdgeOutcome.ERRORED, f"{type(exc).__name__}: {exc}")
 
 
+def _latched(rt: ExploreRuntime) -> bool:
+    """X4: True when any bound has latched (recorded as the crawl's stop reason)."""
+    from autotester.stages import explore
+
+    reason = explore.stop_reason(rt)
+    if reason:
+        rt.stop_reason = reason
+    return bool(reason)
+
+
 def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     """X10-b: synthetic eligible-field typing before clicks; return typed count.
 
@@ -150,15 +184,12 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     policy edges. Typing/clicks share AT-533's per-node and X4 action budgets;
     every named bound stops subsequent typing, heartbeat and restoration.
     """
-    from autotester.stages import explore
-
     if not typing_allowed(rt.policy):
         return _record_typing_denials(rt, node)
     typed = 0
     plan: dict[int, str | None] | None = None
     for position, el in enumerate(node.elements):
-        if reason := explore.stop_reason(rt):
-            rt.stop_reason = reason
+        if _latched(rt):
             return typed
         # AT-533: the pre-pass itself consumes the per-node budget — typing
         # stops when THIS node's shared cap is reached, before the click loop.
@@ -168,23 +199,22 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
             continue
         if not typing_allowed(rt.policy):  # re-check: the gate cannot be outlived
             return typed
-        if reason := explore.stop_reason(rt):  # X4: no FILL once any bound latched
-            rt.stop_reason = reason
+        if _latched(rt):  # X4: no FILL once any bound latched
             return typed
         if plan is None:  # X19: one model call per form, after every stop check
             plan = _form_plan(rt, node)
+            if _latched(rt):  # X4: the call may have outlasted a bound
+                return typed
         if plan.get(position) is None:  # X20: a field the guards skip is no action, no edge
             continue
         typed += 1
         rt.frontier.spend_action()
         _attempt(rt, node, el, plan[position])
-        if reason := explore.stop_reason(rt):
-            rt.stop_reason = reason
+        if _latched(rt):
             return typed
         if _heartbeat_due(rt):  # AT-483: typing shares the click loop's action budget,
             heartbeat(rt)       # so it must share the liveness heartbeat too
-        if reason := explore.stop_reason(rt):
-            rt.stop_reason = reason
+        if _latched(rt):
             return typed
         if not return_to(rt, node):
             add_issue(rt, node.id, IssueKind.NAVIGATION,

@@ -13,10 +13,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from autotester.core.redact import Redactor
+from autotester.providers.attempts import attempt_budget
 from autotester.schema.screen_graph import FormField, SyntheticFormValues
 
 if TYPE_CHECKING:
@@ -30,7 +32,11 @@ _ZERO_PHONE = "0000000000"
 _EMAIL = re.compile(r"([\w.%+\-]+)@([\w\-]+(?:\.[\w\-]+)*)")
 _ADDRESSY = re.compile(r"[^\s@]+@[^\s@]*")
 _PASSWORDY = re.compile(r"passw|pwd", re.IGNORECASE)
-_PHONEY = re.compile(r"phone|mobile", re.IGNORECASE)
+_PHONEY = re.compile(r"phone|mobile|whatsapp|\btel\b|\bcell\b|contact[\s_.\-]*(?:no|number)\b",
+                     re.IGNORECASE)
+_URL = re.compile(r"(?:(\b[a-z][a-z0-9+.\-]*://)|\bwww\.)[^\s/?#]*", re.IGNORECASE)
+_DIGITS = re.compile(r"(\b\d{4}-\d{2}-\d{2}\b)|\+?\d(?:[\s\-()]*\d){7,}")  # a date, or 8+ digits
+ASK_BUDGET_S = 20.0
 
 
 def _seed(*parts: str) -> int:
@@ -89,7 +95,7 @@ def _is_secretive(f: FormField) -> bool:
 def is_phone(f: FormField) -> bool:
     if f.role == "combobox":
         return False
-    return f.type == "tel" or bool(_PHONEY.search(f"{f.name} {f.label}"))
+    return f.type == "tel" or bool(_PHONEY.search(f"{f.name} {f.label} {f.placeholder}"))
 
 
 def _is_email(f: FormField) -> bool:
@@ -125,8 +131,16 @@ def _cut_foreign_address(text: str) -> str:
     return text
 
 
-def _guard_text(value: str, cap: int | None) -> str | None:
-    out = _rewrite_emails(value)
+def _zeros(m: re.Match[str]) -> str:
+    """A run of 8+ digits becomes as many zeros; an ISO date (group 1) stays."""
+    return m.group(1) or "0" * sum(c.isdigit() for c in m.group())
+
+
+def _guard_text(f: FormField, value: str, cap: int | None) -> str | None:
+    if "<" in value or ">" in value:  # markup is never typed: the field's rule value instead
+        value = synthetic_value(f.name, f.selector, f.role)
+    out = _URL.sub(lambda m: (m.group(1) or "") + _FAKE_DOMAIN, value)
+    out = _rewrite_emails(_DIGITS.sub(_zeros, out))
     if cap is not None:
         out = out[:cap]
     out = _cut_foreign_address(out)
@@ -150,12 +164,8 @@ def _guard_phone(f: FormField, cap: int | None) -> str | None:
 
 
 def guard_value(f: FormField, value: str) -> str | None:
-    """The value to type into `f`, or None when the field must be skipped (X20(a)-(c)).
-
-    A select's value (an option text, or "" for "pick the first") passes through; a password or
-    secret-bearing field is never typed; a phone field gets its own value or zeros; an email
-    field ends on `autotester.invalid`; everything is capped to `maxlength` without ever
-    leaving a half-cut foreign address behind."""
+    """The value to type into `f`, or None to skip it (X20): a select's value passes through;
+    password and secret fields are never typed; phone, email and free text each have a guard."""
     if f.role == "combobox":
         return value
     if _is_password(f) or _is_secretive(f):
@@ -164,7 +174,7 @@ def guard_value(f: FormField, value: str) -> str | None:
         return _guard_phone(f, f.maxlength)
     if _is_email(f):
         return _guard_email(value, f.maxlength)
-    return _guard_text(value, f.maxlength)
+    return _guard_text(f, value, f.maxlength)
 
 
 # --- the model call (X19): one per form, narrow payload, every failure a fallback ---
@@ -172,19 +182,32 @@ def _clip(text: str, n: int = 200) -> str:
     return text[:n]
 
 
-def _payload(fields: list[FormField], asked: list[int], title: str) -> str:
-    """The JSON the model sees: per field only name, label, placeholder, type, role, options."""
-    rows = []
+def _payload(fields: list[FormField], asked: list[int], title: str,
+             scrub: Callable[[str], str]) -> tuple[list[int], str] | None:
+    """(indices asked, the JSON the model sees); None when a field's own text carries a secret.
+    The title is scrubbed; a select whose option texts the scrub would change is left out."""
+    rows: list[dict[str, object]] = []
+    kept: list[int] = []
     for i in asked:
         f = fields[i]
         row: dict[str, object] = {"index": i}
         for key in ("name", "label", "placeholder", "type", "role"):
             if text := getattr(f, key):
+                if scrub(text) != text:
+                    return None
                 row[key] = _clip(text)
+        if any(scrub(o) != o for o in f.options[:50]):
+            continue
         if f.options:
             row["options"] = [_clip(o, 100) for o in f.options[:50]]
         rows.append(row)
-    return json.dumps({"screen_title": _clip(title), "fields": rows}, ensure_ascii=True)
+        kept.append(i)
+    body = {"screen_title": _clip(scrub(title)), "fields": rows}
+    return kept, json.dumps(body, ensure_ascii=True)
+
+
+def _pick(f: FormField, value: str) -> str:  # a select's value: an option text, else "" (first)
+    return value if value in f.options else ""
 
 
 def _checked(reply: SyntheticFormValues, fields: list[FormField],
@@ -198,23 +221,29 @@ def _checked(reply: SyntheticFormValues, fields: list[FormField],
     for i in asked:
         value = got.get(i, "")
         if fields[i].role == "combobox":
-            got[i] = value if value in fields[i].options else ""
+            got[i] = _pick(fields[i], value)
         elif not value.strip():
             return None
     return got
 
 
 def _ask(provider: Provider, redactor: Redactor | None, fields: list[FormField],
-         asked: list[int], title: str) -> dict[int, str] | None:
-    """One provider.act for the form; None on a redactor trip, an error or an invalid reply."""
+         asked: list[int], title: str, budget_s: float) -> dict[int, str] | None:
+    """One provider.act for the form, under a wall-clock budget; None on a redactor trip, nothing
+    left to ask, an error, a budget overrun or an invalid reply."""
     try:
-        body = _PROMPT.read_text(encoding="utf-8")
-        prompt = body + "\nFORM_JSON\n" + _payload(fields, asked, title)
-        (redactor or Redactor({})).assert_clean(prompt)
+        red = redactor or Redactor({})
+        built = _payload(fields, asked, title, getattr(red, "scrub", str))  # stub gate: as is
+        if built is None or not built[0]:
+            return None
+        asked, payload = built
+        prompt = _PROMPT.read_text(encoding="utf-8") + "\nFORM_JSON\n" + payload
+        red.assert_clean(prompt)
     except Exception:
         return None
     try:
-        raw = provider.act(prompt, schema=SyntheticFormValues, prompt_file=_PROMPT.name)
+        with attempt_budget(2, wall_clock_s=budget_s):
+            raw = provider.act(prompt, schema=SyntheticFormValues, prompt_file=_PROMPT.name)
         data = raw.model_dump() if hasattr(raw, "model_dump") else raw
         return _checked(SyntheticFormValues.model_validate(data), fields, asked)
     except Exception:
@@ -228,37 +257,36 @@ def _cached(cache: dict[str, list[str]] | None, key: str, fields: list[FormField
         return None
     if any(fields[i].role != "combobox" and not row[i].strip() for i in asked):
         return None
-    return {i: row[i] for i in asked}
+    return {i: _pick(fields[i], row[i]) if fields[i].role == "combobox" else row[i] for i in asked}
 
 
 def form_values(fields: list[FormField], *, screen_title: str = "",
                 provider: Provider | None = None, redactor: Redactor | None = None,
-                cache: dict[str, list[str]] | None = None) -> list[str | None]:
+                cache: dict[str, list[str]] | None = None,
+                budget_s: float = ASK_BUDGET_S) -> list[str | None]:
     """The values to type into one form, aligned with `fields`; None marks a field to skip.
 
-    At most one `provider.act` call for the whole form (none with no provider, no askable
-    field, or a cache hit on `form_key`). A provider that raises, times out or answers invalid,
-    or a redactor that trips, gives the rule table's values for the whole form. `cache` maps
-    `form_key` to the RAW per-field values (pre-guard), so the guards always run on the
-    field's own limits; a failed call is never cached. Never raises for a provider reason."""
+    At most one `provider.act` call per form, bounded by `budget_s` (none with no provider, no
+    askable field, or a cache hit). A provider that raises, overruns, or answers invalid, or a
+    redactor that trips, gives the rule values for the whole form. `cache` maps `form_key` to
+    the RAW per-field values; the guards always run again; a failed call is never cached."""
     raw = [synthetic_value(f.name, f.selector, f.role) for f in fields]
     asked = [i for i, f in enumerate(fields) if _askable(f)]
     if provider is not None and asked:
         key = form_key(fields)
         got = _cached(cache, key, fields, asked)
         if got is None:
-            got = _ask(provider, redactor, fields, asked, screen_title)
+            got = _ask(provider, redactor, fields, asked, screen_title, budget_s)
             if got is not None and cache is not None:
                 cache[key] = [got.get(i, "") for i in range(len(fields))]
         for i, v in (got or {}).items():
             raw[i] = v
     return [guard_value(f, v) for f, v in zip(fields, raw, strict=True)]
 
+
 def values_provider(project: Project) -> Provider | None:
-    """The provider both crawl entry points hand `run_crawl` (X19(a), D-135: "the project's
-    model provider ... each run uses its own provider chain"): the project's `agent` role from
-    the one factory, or None when it cannot serve a call. None leaves the crawl on the rule
-    table, so a missing key or a bad provider spec never stops or refuses a crawl."""
+    """The provider both crawl entry points hand `run_crawl` (X19(a), D-135): the project's
+    `agent` role, or None when it cannot serve a call (the crawl then types the rule values)."""
     from autotester import providers
     from autotester.providers.base import ProviderError
 

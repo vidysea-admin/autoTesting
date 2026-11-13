@@ -238,3 +238,17 @@ class FormValueCache(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     entries: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class TypedValueRecord(BaseModel):
+    """X20(e): the post-guard value one typed edge put into one field, as kept in the crawl
+    directory (`typed_values.jsonl`) so the typed crawl can be read back. Never the model's raw
+    reply; a phone field's own value is never written, a fixed marker stands in for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    crawl_id: str
+    node_id: str
+    selector: str
+    action: Action
+    value: str

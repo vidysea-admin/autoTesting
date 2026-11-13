@@ -36,18 +36,21 @@ no evidence about where its re-render lands the second time.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from autotester.browser.session import NavigationRefused, check_destination
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
-from autotester.schema.screen_graph import ElementRef, ScreenEdge
+from autotester.schema.screen_graph import ElementRef, FormField, ScreenEdge, TypedValueRecord
 from autotester.stages.explore_safety import typing_allowed, typing_target_allowed
+from autotester.stages.synthetic_values import is_phone
 
 if TYPE_CHECKING:
     from autotester.stages.explore import ExploreRuntime
 
 TYPED_ACTIONS = frozenset({Action.FILL, Action.SELECT})
+PHONE_MARKER = "<phone: own value never recorded>"
 GATE_REFUSED = ("the recorded value for {target!r} is not replayable under this run's "
                 "policy (the X10-b typing gate refuses it now)")
 OFF_DOMAIN = ("re-performing {target!r} landed off-domain and was refused: {why}")
@@ -57,10 +60,10 @@ OFF_DOMAIN = ("re-performing {target!r} landed off-domain and was refused: {why}
 class TypedAction:
     """One value the crawl really typed, remembered so it can be re-issued.
 
-    Held in memory on the `ExploreRuntime` for the life of the crawl and NEVER
-    persisted: a typed value is synthetic and non-PII by X10-b construction, but
-    writing values to disk would create a second place a value can live, which
-    is exactly what `SecretRef` discipline exists to prevent (C5, PP5).
+    Held in memory on the `ExploreRuntime` for the life of the crawl, because it
+    must be re-issued as typed. X20(e) adds a SEPARATE disk record (`record` ->
+    `typed_values.jsonl`): the post-guard value only, through the redactor, with a
+    fixed marker instead of a phone field's own value. This object is never written.
     """
 
     node_id: str
@@ -69,11 +72,31 @@ class TypedAction:
     value: str
 
 
+def _persist(rt: ExploreRuntime, node_id: str, element: ElementRef,
+             action: Action, value: str) -> None:
+    """X20(e): write the guarded value of this typed edge to the crawl directory, scrubbed; a
+    phone field gets `PHONE_MARKER`. A failure becomes an issue, never a failed typed action."""
+    try:
+        as_field = FormField(name=element.name, label=element.field_label or "",
+                             placeholder=element.placeholder, type=element.type, role=element.role)
+        shown = PHONE_MARKER if is_phone(as_field) else rt.session.secrets.redactor().scrub(value)
+        rt.store.add_typed_value(TypedValueRecord(
+            crawl_id=rt.crawl.id, node_id=node_id, selector=element.selector,
+            action=action, value=shown))
+    except Exception as exc:
+        from autotester.stages.explore_node import add_issue
+
+        with contextlib.suppress(Exception):  # the record is best effort, the action stands
+            add_issue(rt, node_id, IssueKind.EVIDENCE, f"typed value not recorded: {exc}")
+
+
 def record(rt: ExploreRuntime, node_id: str, element: ElementRef,
            action: Action, value: str) -> None:
-    """Remember a value `explore_typing` just typed, so CR2 can re-issue it."""
+    """Remember a value `explore_typing` just typed, so CR2 can re-issue it, and keep its
+    guarded record on disk (X20(e))."""
     rt.typed.setdefault(node_id, []).append(
         TypedAction(node_id=node_id, element=element, action=action, value=value))
+    _persist(rt, node_id, element, action, value)
 
 
 def _gated(rt: ExploreRuntime, typed: TypedAction) -> bool:
