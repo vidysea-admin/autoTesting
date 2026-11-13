@@ -106,7 +106,8 @@ def _enqueue(rt: ExploreRuntime, new: ScreenNode, edge: ScreenEdge) -> None:
         return
     if new.depth > rt.bounds.max_depth:
         if rt.stop_reason is None:
-            rt.stop_reason = explore.stop_reason(rt) or "max_depth"
+            reached = explore.stop_reason(rt)  # X22(f): a bound beats saturation
+            rt.stop_reason = reached if reached not in (None, "saturated") else "max_depth"
         return
     if rt.frontier.screens_found >= rt.bounds.max_screens:
         return

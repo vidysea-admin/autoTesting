@@ -36,7 +36,12 @@ from autotester.stages import (
     network_capture,
 )
 from autotester.stages.execute import run_case
-from autotester.stages.explore_runtime import ExploreRuntime, close_on_low_memory, stop_reason
+from autotester.stages.explore_runtime import (
+    ExploreRuntime,
+    close_on_low_memory,
+    finish_bound,
+    stop_reason,
+)
 from autotester.stages.explore_safety import DialogBreaker
 from autotester.stages.screen_identity import node_from
 from autotester.store.project_store import ProjectStore
@@ -188,6 +193,7 @@ def _terminal_status(rt: ExploreRuntime, completed: bool, login_case: Case | Non
         login_observe_error=rt.login_observe_error, current_stop_reason=rt.stop_reason,
     )
     if reason is not None:
+        rt.latched_stop = finish_bound(rt)  # coverage keeps the stop the sentence replaces
         rt.stop_reason = reason
     return status
 
