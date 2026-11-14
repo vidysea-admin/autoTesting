@@ -1,6 +1,5 @@
 # qa/QUEUE.md — checker sweep queue (top-3 recommended next units)
 
-HOLD: crawl-ai-values - AT-1454
 
 - T-169 comparison acceptance remains OPEN (AT-281); Umesh answered the threshold decision on 2026-09-27: mechanically complete comparison artifact, with judgment by Umesh. D-089 permits progress without an independent human list, marking recall unavailable. The missing live acceptance evidence remains open; no numeric threshold decision is pending.
 
