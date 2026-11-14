@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-11-13T12:06:05.730526Z",
+  "crawl_id": "crawl_01M7AATSQ41082NK2JXF8WK2KT",
+  "project": "pathlynks-counsellor",
+  "status": "aborted",
+  "approval_id": "appr_1a02abf1eaa8",
+  "approval_production": true,
+  "project_production": true,
+  "bounds": {
+    "max_screens": 2000,
+    "max_actions": 2000,
+    "wall_clock_s": 21600.0,
+    "max_depth": 10,
+    "per_node_action_cap": 25,
+    "dialog_repeat_limit": 3,
+    "settle_ms": 2500,
+    "heartbeat_every_actions": 5,
+    "heartbeat_stale_after_s": 90.0
+  },
+  "started_at": "2026-11-13T11:31:37.556657+00:00",
+  "finished_at": "2026-11-13T12:06:04.901054+00:00",
+  "stop_reason": "crawl_error: crawl error -- MemoryError:",
+  "screens": 35,
+  "edges": 58,
+  "actions": 47,
+  "denied": 9,
+  "issues": 191,
+  "tool_failures": 0,
+  "reached_paths": [
+    "/counsellor/dashboard",
+    "/forgot-password",
+    "/login"
+  ],
+  "unreached_paths": [
+    "/cookie-policy",
+    "/counsellor/career/assessment-scheduler",
+    "/counsellor/career/coupons",
+    "/counsellor/career/credits",
+    "/counsellor/career/external-integration",
+    "/counsellor/career/judge-model",
+    "/counsellor/career/reports",
+    "/counsellor/inbox",
+    "/counsellor/messages",
+    "/counsellor/profile-building",
+    "/counsellor/queue",
+    "/counsellor/students",
+    "/counsellor/university-notes",
+    "/counsellor/university-suggestion",
+    "/privacy-policy",
+    "/signup"
+  ]
+}

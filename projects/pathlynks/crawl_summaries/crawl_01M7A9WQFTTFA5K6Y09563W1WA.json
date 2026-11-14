@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-11-13T11:30:25.841444Z",
+  "crawl_id": "crawl_01M7A9WQFTTFA5K6Y09563W1WA",
+  "project": "pathlynks",
+  "status": "stopped_bound",
+  "approval_id": "appr_a27f5083f7fe",
+  "approval_production": true,
+  "project_production": true,
+  "bounds": {
+    "max_screens": 60,
+    "max_actions": 250,
+    "wall_clock_s": 900.0,
+    "max_depth": 6,
+    "per_node_action_cap": 25,
+    "dialog_repeat_limit": 3,
+    "settle_ms": 2500,
+    "heartbeat_every_actions": 5,
+    "heartbeat_stale_after_s": 90.0
+  },
+  "started_at": "2026-11-13T11:15:11.543566+00:00",
+  "finished_at": "2026-11-13T11:30:25.789938+00:00",
+  "stop_reason": "wall_clock_s",
+  "screens": 21,
+  "edges": 90,
+  "actions": 83,
+  "denied": 13,
+  "issues": 12,
+  "tool_failures": 0,
+  "reached_paths": [
+    "/career-quest/profile-building",
+    "/messages"
+  ],
+  "unreached_paths": [
+    "/career-compare",
+    "/career-quest/career-selection",
+    "/career-quest/know-yourself",
+    "/career-quest/university-selection",
+    "/career-repository",
+    "/dashboard",
+    "/favorite",
+    "/help-faq",
+    "/my-matches",
+    "/my-report",
+    "/profile",
+    "/resource-library",
+    "/settings"
+  ]
+}
