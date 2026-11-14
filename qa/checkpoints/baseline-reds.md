@@ -82,3 +82,17 @@ Each was run alone (file group, `uv run pytest <files> -o addopts=`) on a detach
 
 Also confirmed red alone on master (already listed above): `test_cli_advice_resolves.py::test_the_collector_reports_what_it_could_not_resolve`, `test_role_port_mail.py::test_w2_*`, `test_infra_trio.py::test_verify_gates_keeps_exit_code[0]`/`[3]`.
 Shard-copy artifacts re-confirmed on `0d2b1688`: 51 `tests/acceptance/*` errors (66 passed run directly in the worktree); `test_hosting_deploy.py::test_no_secret_value_anywhere_*` (reads `docker/__pycache__/supervise.cpython-311.pyc`, see above; green alone) and `test_hosting_config.py::test_healthz_source_root_*` (subprocess resolves the worktree install, not the shard copy; green alone).
+
+## r12 note (2026-11-14, 6c-w10 on master 0da6f62e, batch crawl-memory-safety + crawl-ai-values + crawl-values-privacy)
+
+Four reds not caused by the batch, each shown red ALONE on a `git archive` of origin/master `c1621bc1` (a copy outside the repo with `PYTHONPATH=<copy>/src`, `autotester.__file__` confirmed to resolve into the copy) and red alone on head with identical failure text (`-vv` `E` lines diffed: identical for au14 and tp4; ta11 differs only in run ids and timestamps). The tests files are unchanged by the batch.
+
+| Baseline | Node id | Cause (one line) | Ticket |
+|---|---|---|---|
+| c1621bc1 | tests/test_ui_auth_groups.py::test_au14_every_route_has_a_policy_row | `assert [('GET', '/no...{rest:path}')] == []`, 6 more unlisted routes starting with `/novnc` | none yet |
+| c1621bc1 | tests/test_portal_access.py::test_tp4_every_portal_route_is_declared_and_served | same route-table drift as au14 (undeclared `/novnc` family) | none yet |
+| c1621bc1 | tests/test_safe_names_windows.py::test_ordinary_names_still_pass[lpt0] | `UnsafeName: unsafe name 'lpt0': a reserved Windows device name` | none yet |
+| c1621bc1 | tests/acceptance/test_ta11_restart_exactly_once.py::test_the_world_survives_a_restart_and_nothing_is_repeated | `assert dump(world) == before`, world dump differs after restart (test_ta11 line 61) | none yet |
+
+Shard-copy artifacts re-confirmed on 0da6f62e (red in the 4-shard copies, green alone in the real tree): `test_approval_prod_gate_paths.py` (1), `test_approval_prod_gate.py` (3), `test_hosting_deploy.py::test_no_secret_value_anywhere_*`, `test_hosting_config.py::test_healthz_source_root_*`, `test_mc_sessionstart_loop_status.py::test_hook_prints_the_report_and_exits_zero_on_a_healthy_log`, and 45 `tests/acceptance/*` errors (AT-1405; alone: 65 passed, ta11 above red).
+The 11 e74664f8 rows above (role_port_authz x5, role_port_escalation, platform_links x2, role_port_mail, infra_trio x2) were red alone on head 0da6f62e with the same causes (`getaddrinfo ENOTFOUND a.localhost`, `net::ERR_FAILED`, WSL `/bin/bash` missing).
