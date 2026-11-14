@@ -381,7 +381,9 @@ and 3 denied (they predate AT-242's `2bb3270`, and are still displayed as `compl
   structural signature from the seed** ends in a distinct non-success status naming the wall in
   `stop_reason`, **regardless of `actions_used`**.
 - **(c)** That status reaches every surface X16 lists (crawl page, crawls table, CLI line, workbook
-  Summary, `crawl.json`) with non-success tone — `_STOP_TONE` must not colour it positive.
+  Summary, `crawl.json`) with non-success tone — `explore_status.is_success(crawl)`, the one test
+  every surface uses to colour a crawl, must be false for it. *(Wording corrected 2026-11-14: the
+  earlier text named a `_STOP_TONE` table that does not exist in the tree.)*
 - **(d)** A legacy `crawl.json` whose persisted status is `completed` but whose counts are
   `actions == 0 and denied > 0` is not displayed as a success (the AT-124 legacy-artifact shape, for
   status rather than counts).
@@ -403,9 +405,11 @@ and 3 denied (they predate AT-242's `2bb3270`, and are still displayed as `compl
   (both `completed=True`, no bound suffix, and both judged by (a) and (b) identically — a crawl
   that saturates on a login page or a walled page still ends `LOGIN_FAILED` / `LOGIN_WALL`, never
   `COMPLETED`), or one of the bound names, which now include `low_memory` (`completed=False`, the
-  bound clause appended on a wall as for any bound). The single production call site must set
-  `completed` true for `saturated` as it does for `"frontier empty"`; "never an unrelated value"
-  stays true. Pinned by the tests named in X22 and X25.
+  bound clause appended on a wall as for any bound). `explore_status.terminal_status` derives
+  completion from the stop reason, so `saturated` reads COMPLETED exactly as a drained frontier does,
+  with no bound suffix (the call site in `explore._walk` still passes `frontier_exhausted` false for
+  it; the observable status is what is pinned, `test_explore_saturated.py`); "never an unrelated
+  value" stays true. Pinned by the tests named in X22 and X25.
   **Known structural gap, tracked not waived:** `max_screens` cannot itself be the bound named on a
   `LOGIN_WALL` crawl — `_enqueue` (`stages/explore_node.py:104-115`) only declines a new node once
   `screens_found` has ALREADY reached the cap from an earlier enqueue in the same crawl step, so the
@@ -431,8 +435,11 @@ which lives in X12 — see the amendment log.) A crawl makes no model call EXCEP
 with a stubbed `Provider` and a stubbed session; no live browser, key or network.
 - **(a) Opt-in, default unchanged.** The provider is an optional argument of `run_crawl` and
   `ExploreRuntime`, default `None`. With `None`, or whenever typing is off (X10-b), no provider
-  method is ever called and the typed values are the rule table's, byte-identical to before.
-- **(b) One call per form.** Per form typed (the field set `type_form` fills in one pass), at most
+  method is ever called and the typed values are the rule table's, then X20's guards: byte-identical
+  to before for every field kind except a phone-named field, which now types its own existing value
+  or `0000000000` (X20(b)) where the old rule table typed a digit string.
+- **(b) One call per form.** Per form typed (the field set `type_form` fills in one pass: every
+  typeable element on one screen; the same field set on another screen is the same form), at most
   one `provider.act(...)` call is made, never one per field; a form with no typeable field makes
   none; a form whose field-set hash is already cached (X20) makes none. The call goes through
   `providers.base.Provider` with the prompt file `src/autotester/prompts/synthetic_form_values_v1.md`
@@ -455,6 +462,53 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   set, the bounds that fire and the stop reason depend on nothing in the reply except which value
   strings were typed. No reply field can name a control, selector, URL, stop or order (the schema
   forbids extras).
+- **(g) What may leave the machine: every sent text is masked or not sent.** (Added 2026-11-14.
+  Authority: D-135 sends form labels as product UI, not student data, and is Umesh's per-use approval
+  for that and nothing wider; his standing rule is that student data never goes to an outside service
+  without per-use approval. A portal can put a person's data into a title, a placeholder or an
+  option list, and `Redactor.scrub` masks declared secret values only.) For a text `t`, let
+  `outbound(t) = core.redact.mask_pii(redactor.scrub(t))`; `t` *changes* when `outbound(t) != t`,
+  judged on the full text before any length clip. Every text that would be sent (the screen title,
+  each asked field's name, label and placeholder, each option text) is judged this way, and no text
+  that changes is sent as it is. **Falsifiable (stub provider, stub redactor with NO declared
+  secrets, nothing else):** a fixture form with screen title `Edit Priya Sharma (priya@gmail.com)`,
+  a field whose placeholder is `name@example.com` and a select with an option `9876543210`: the
+  prompt string the stub receives contains none of `priya@gmail.com`, `Priya Sharma`,
+  `name@example.com` or `9876543210`.
+- **(h) Screen title.** A title that changes under (g) is sent as the empty string (the whole title,
+  so a name beside the email goes too), and the call still happens. Unchanged by (g) it is sent as
+  today.
+- **(i) Placeholder.** A placeholder that changes under (g) is sent as the empty string and its
+  field is STILL asked: its index is in the prompt, the reply's value for it is typed (after X20's
+  guards), and the form is not dropped. (An example email or phone number in a placeholder is common
+  on sign-up and profile forms; dropping the form for it would undo D-135 there and sends no less.)
+- **(j) Field name or label.** A name or label that changes under (g) drops THAT field alone from
+  the ask: it takes its rule value (X20 guards apply) and every other field of the form is still
+  asked in the one call; a form left with nothing to ask makes no call. This is different from a
+  text the run redactor's `scrub` itself changes (a declared secret value sits in a field's name,
+  label, placeholder, type or role): that keeps today's behaviour, the whole form takes the rule
+  values and no call is made (pinned by `test_a_label_equal_to_a_secret_value_keeps_the_provider_out_and_types_rule_values`
+  and `test_a_label_that_matches_a_secret_in_another_case_keeps_the_model_out`).
+  **Falsifiable:** a form with a text field labelled `Reach me at a.b@gmail.com` and a text field
+  labelled `Course interest` makes one call whose prompt names only the second field and types the
+  rule value in the first; the same form twice makes one call, not two (X20(d) holds with a dropped
+  field).
+- **(k) Selects.** A select is not asked about (the caller picks the first option, as today, and
+  every other field is unaffected) when ANY of: (1) one of its option texts changes under (g);
+  (2) it has more than 20 options (the old cap of 50 sent is lowered); (3) its name or label reads
+  as a person field: a word starting with `student`, `counsellor`, `counselor`, `applicant`,
+  `candidate`, `parent`, `guardian`, `teacher`, `user`, `member`, `lead`, `assign` or `owner`
+  (case-insensitive, matched at a word start), or a label for which
+  `core.redact.mask_name_value(label, "Aa")` returns `<name>`. **Falsifiable:** each of the three
+  causes alone leaves its select out of the prompt, and 20 options stay in while 21 do not.
+  **The other direction:** a select labelled `Grade` with five options (`Grade 9` to `Grade 12`,
+  `Other`) is still asked, its options are in the prompt and its reply is typed as the matching
+  option.
+- **(l) Stated limits, not covered.** A pattern cannot find a person's name that has no email,
+  phone or name-field shape: in a screen title, in an aria-derived name or label, or in the options
+  of a short select whose label is not a person word. Those are sent as they are. The criterion
+  makes no claim about them; `Redactor.scrub` plus `mask_pii` is the whole mask, with no new
+  dependency.
 - **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
   not widen it and each run uses its own provider chain.
 
@@ -479,9 +533,33 @@ reaches a field. Judged with stubs.
   sends, not the values), in the crawl directory under `projects/<slug>/crawl/<crawl_id>/`. The
   second occurrence of the same form in one crawl types identical values and makes no provider call.
   A different field set is a different key.
-- **(e) Per-edge record.** Each typed edge records the post-guard values it typed through
-  `explore_replay.record`, so the typed crawl can be read back and replayed from disk; recorded
-  values are the guarded ones, never the raw reply.
+- **(e) Per-edge record.** Each typed edge records the post-guard value it typed through
+  `explore_replay.record`: one `TypedValueRecord` line (`crawl_id`, `node_id`, `selector`,
+  `action`, `value`) in `projects/<slug>/crawl/<crawl_id>/typed_values.jsonl`, which the store reads
+  back (`CrawlStore.list_typed_values`). Recorded values are the guarded ones, never the raw reply.
+  (Restated 2026-11-14: D-135 says "recorded per typed edge"; the earlier "replayed from disk"
+  claimed more than any decision asked and is read as: the record is complete enough to re-type
+  the value, while re-issue within a crawl, crawl-traversal CR2, uses the in-memory
+  `ExploreRuntime.typed`; a replay across crawls from this file is not built, no-fire list.)
+  - **A phone field's own value is never written.** For every phone field (`explore_replay` uses
+    `synthetic_values.is_phone`) the record's `value` is the fixed marker
+    `<phone: own value never recorded>` (`explore_replay.PHONE_MARKER`), whether the field was typed
+    its own existing value or `0000000000`. **Falsifiable:** a phone field holding `9123456789`
+    is typed `9123456789` and `typed_values.jsonl` contains the marker and not `9123456789`.
+  - **The record passes the same scrub as every other crawl record.** It is built, then written
+    through `explore_summary.scrubbed(rt, record)`, so a declared secret value in `selector`, `value`
+    or any other text field is masked on disk (ids and timestamps kept, `_MINTED`), while the
+    in-memory `TypedAction` keeps the real selector the crawler still needs. **Falsifiable:** a
+    field whose selector contains a declared secret value types and replays through its real
+    selector, and its line on disk holds the mask instead.
+  - **A failure to record never fails the action.** If building or writing the record raises, one
+    `IssueKind.EVIDENCE` issue `typed value not recorded: <reason>` is filed on the node, the typed
+    action stands (the value is typed, the edge is recorded, the in-memory record exists, the crawl
+    continues). **Falsifiable:** a stubbed `add_typed_value` that raises leaves exactly one such
+    issue, the value typed, and no exception out of the walk.
+  - **Limit, not covered here:** `BrowserSession.fill` already writes DOM evidence rows
+    (`filled <loc> before=... after=...`, redactor-scrubbed only, unchanged by this contract), and a
+    phone field's own number can appear there. This criterion speaks only of `typed_values.jsonl`.
 - **(f) Unchanged.** Password-named fields are still never typed, uploads never performed, and
   secrets are filled only through `{{SECRET:KEY}}` at `fill` time (X10-b condition 4).
 **Verify (grep over a stubbed crawl's typed edges):** no email outside `autotester.invalid`, no
@@ -500,9 +578,11 @@ scope.) Judged by `tests/test_explore_consent.py` and the entry-point tests, no 
   non-production approval needs no declaration (unchanged). Flag off: the refusal and its message
   are as before. **Falsifiable (both directions):** flag false + production approval + typing →
   refused; flag true → allowed; flag true + typing off → allowed and types nothing.
-- **(c) Entry points.** The CLI crawl command, the UI Explore route and the scratch launcher
-  `deep_crawl.py::build_policy` each set `synthetic_typing` from `project.crawl_typing` and nothing
-  else; no entry point hard-codes it on. With `crawl_typing` true under `READ_ONLY` nothing is typed
+- **(c) Entry points.** The CLI crawl command and the UI Explore route each set `synthetic_typing`
+  from `project.crawl_typing` and nothing else, and pass that policy to `run_crawl` as well as to
+  the pre-flight; no entry point hard-codes it on. (The untracked scratch launcher
+  `.work/pathlynks-explore/deep_crawl.py::build_policy` must do the same but is gitignored, outside
+  the tracked source, and so cannot be proven by a test.) With `crawl_typing` true under `READ_ONLY` nothing is typed
   (X10-b condition 1).
 - **(d) Typing and submit are allowed on a declaring project, and nothing else widens.** Each of
   these is its own test and each stays required:
@@ -527,7 +607,7 @@ nothing sleeps.
 - **(a) The bound.** `CrawlBounds.stop_after_no_new: int = 0` (CLI `--stop-after-no-new N`).
   `0` is off and every existing caller is unchanged; `crawl.json` written before the field existed
   loads with `0`.
-- **(b) The counter.** `Frontier.actions_since_new: int = 0` counts consecutive actions that count
+- **(b) The counter.** `CrawlFrontier.actions_since_new: int = 0` (`schema/screen_graph.py`) counts consecutive actions that count
   toward `max_actions` and found no new screen (typed actions included). It resets to 0 whenever
   `screens_found` increases; discovery of the seed screen counts as new.
 - **(c) It fires.** When `actions_since_new` reaches `stop_after_no_new` (> 0), the crawl stops with
@@ -539,7 +619,8 @@ nothing sleeps.
   never ends the crawl as `saturated`.
 - **(e) Reported as completed.** `explore_summary._STOP_CODES` gains `saturated`;
   `explore_status.terminal_status` returns the same COMPLETED status as for `"frontier empty"` (and
-  X18(a)/(b) apply to it identically), `_STOP_TONE` reads it positive like `frontier_exhausted`, and
+  X18(a)/(b) apply to it identically), `explore_status.is_success(crawl)` is true for it exactly as
+  for a drained frontier (the tone every surface uses), and
   no surface calls it a bound or appends the `-- the <bound> bound fired` clause (X18(e)). Nodes
   still queued at the stop remain recorded `queued` in `nodes.jsonl` (X11) — none relabelled
   visited.
@@ -590,8 +671,8 @@ the real machine.
 - **(d) What stopping means.** The crawl closes the browser (the session's close is called, so no
   browser is left running) and ends with `stop_reason` naming `low_memory`. It is reported as a
   bound that fired and names what it left unreached (D-040), the same way `max_actions` does: status
-  `STOPPED_BOUND`, never `COMPLETED`, `explore_summary._STOP_CODES` gains `low_memory`, `_STOP_TONE`
-  does not colour it positive, and on a wall (X18(e)) it is a named bound. Nothing written before
+  `STOPPED_BOUND`, never `COMPLETED`, `explore_summary._STOP_CODES` gains `low_memory`,
+  `explore_status.is_success(crawl)` is false for it, and on a wall (X18(e)) it is a named bound. Nothing written before
   the stop is lost (X11).
 - **(e) Model-free** (X19(f)), and no number is pinned by this contract: 3000 MB in the Pathlynks
   runs is provisional until a measured crawl names the process that grows (D-136).
@@ -938,3 +1019,50 @@ the real machine.
   falsifier now names an UNCAUGHT session call (the post-action `explore_node.observe`). Nothing
   weakened: the assertions (type, file, line, function, message when present) are unchanged.
   Source: maker feedback in `qa/feedback-inbox.md`, 2026-11-14, "X23 test seam".
+
+- 2026-11-14 · routine · /checker (contract maintenance after the closed unit `crawl-ai-values`,
+  dual check PASS, cycle 0; no verdict written, no code judged) · **X19(g)-(l) added; X20(e)
+  restated; X18(c)/(e), X19(a)/(b), X21(c), X22(b)/(e), X25(d) worded to the tree.** Sources: the two
+  verdicts' PROPOSED-AMENDMENT / INBOX-RULING lines and `qa/feedback-inbox.md` sections 2026-11-14
+  "wave 3", "wave 4" and "wave 6".
+  **Tightening, nothing relaxed.** (1) X19(g)-(l): everything the typed-value call sends now passes
+  `mask_pii(scrub(t))` or is not sent. Authority: D-135 (labels are product UI; its approval is for
+  labels only) and Umesh's standing rule that student data never goes to an outside service without
+  per-use approval; both coordinators had recorded the gap as a low PROPOSED-ISSUE, and the
+  ai-engineer review of the fix round called it the most serious finding. The maker asked six points
+  (a)-(f); rulings: (a) kept, with the mask defined as `mask_pii(redactor.scrub(t))` judged before any
+  clip; (b) kept (title sent empty, call still happens); (c) SPLIT: a placeholder that changes is sent
+  empty and its field is still asked (X19(i)), a name or label that changes drops that field alone
+  (X19(j)), and the existing whole-form fallback for a text the run redactor's `scrub` itself changes
+  (a declared secret) is kept as built, because the maker's whole-form reading would send no less
+  and undo D-135 on every sign-up form whose placeholder shows an example address or number (the
+  maker's own note and the ai-engineer review both pointed at the narrower reading); (d) kept as
+  X19(k), word list widened by `counselor` and `candidate`, with the `more than 20 options` cap and
+  the `mask_name_value` clause as asked; (e) kept as the positive control in X19(k); (f) kept as
+  X19(l) and widened to name the short non-person select. Added by the checker, not asked: a
+  dropped field must not break X20(d) (a repeat of the same form makes no second call). (2) X20(e)
+  restated to what is built and pinned (`typed_values.jsonl`, `PHONE_MARKER`, the write through
+  `explore_summary.scrubbed`, a failed write is an EVIDENCE issue and the action stands). The
+  phrase "replayed from disk" is restated because D-135 only says "recorded per typed edge"; the
+  in-memory replay (CR2) is unchanged and a cross-crawl replay is named as not built. The phone
+  marker is a tightening (the field's own number is the account's data). The session's DOM
+  evidence rows are named as outside this criterion.
+  **Wording to the tree, behaviour unchanged (policy .4: wording is a low row, never a FAIL):**
+  X18(c), X22(e), X25(d) name `explore_status.is_success(crawl)` where the text said `_STOP_TONE`,
+  a table that does not exist (the verdict proposal named `explore_summary` for `is_success`; the
+  function is in `explore_status.py`, corrected here); X18(e) says completion is derived in
+  `terminal_status` from the stop reason, not set at a call site; X19(a) says the byte-identity
+  holds for every field kind except phone-named fields (X20(b), which the 2026-11-14 amendment
+  already applied to the rule table); X19(b) says what "a form" is; X21(c) names the CLI command
+  and the UI route and records the gitignored scratch launcher as outside the tracked source;
+  X22(b) names `CrawlFrontier`.
+  **Not folded, no criterion written (candidates for Umesh, listed in the return of this run):**
+  a queued-screens count in a saturated crawl's summary; a PII-level scrub of `crash_reason`; a
+  provider breaker for X19(e); the digit, ISO-date, URL and encoded-markup gaps in the X20 guards
+  and the missing timeout on `providers/anthropic.py`; raw pre-guard values in `form_values.json`;
+  a swallowed `MemoryError` in `session.goto`; `MemAvailable` on Cloud Run; a phone's own number in
+  the session's fill evidence rows. **Held for a human decision, amendment not written:** whether
+  X21(d)(2) ("a payment path stops at the gateway", D-134 / F-108) requires a crawler-side stop for
+  a same-origin "Pay" or "Checkout" control under `ALLOW_WRITES`; both coordinators ruled that the
+  criterion is met as written (X7 refuses an off-domain gateway) but rewording a safety line that
+  D-134 lists as "unchanged" is not the checker's call.
