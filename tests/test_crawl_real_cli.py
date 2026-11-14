@@ -190,3 +190,38 @@ def test_every_bound_flag_reaches_the_crawl_bounds(
     assert bounds is not None, "the CLI never reached the consent pre-flight"
     assert (bounds.max_screens, bounds.max_actions) == (7, 11)
     assert (bounds.wall_clock_s, bounds.max_depth) == (13.0, 3)
+
+
+# -- D-134 rule 1 / X21(c): `crawl_typing` reaches the run's SafetyPolicy ----------
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_the_cli_sets_synthetic_typing_from_crawl_typing(
+    root: Path, monkeypatch: pytest.MonkeyPatch, declared: bool,
+) -> None:
+    from autotester.schema.crawl import Crawl
+    from autotester.schema.enums import WritePolicy
+
+    seen: list[tuple[str, object]] = []
+
+    class Session:
+        def __init__(self, *_a: object, **_k: object) -> None: pass
+        def __enter__(self) -> Session: return self
+        def __exit__(self, *_a: object) -> None: pass
+
+    def run(_p: object, _s: object, _st: object, **kwargs: object) -> Crawl:
+        seen.append(("run", kwargs["policy"]))
+        return Crawl(project="demo", id=str(kwargs["crawl_id"]))
+
+    store = ProjectStore("demo", root)
+    store.save_project(store.load_project().model_copy(
+        update={"write_policy": WritePolicy.TEST_ACCOUNT, "crawl_typing": declared}))
+    monkeypatch.setattr("autotester.browser.session.BrowserSession", Session)
+    monkeypatch.setattr("autotester.stages.explore_consent.require_consent",
+                        lambda *_a, **k: seen.append(("preflight", k["policy"])))
+    monkeypatch.setattr("autotester.stages.explore.run_crawl", run)
+
+    result = runner.invoke(app, ["explore", "demo"])
+
+    assert result.exit_code == 0, result.output
+    assert [seam for seam, _ in seen] == ["preflight", "run"]
+    assert all(p.synthetic_typing is declared for _, p in seen)  # type: ignore[attr-defined]

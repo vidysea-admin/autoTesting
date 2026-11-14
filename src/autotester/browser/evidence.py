@@ -132,6 +132,25 @@ class EvidenceMixin:
             self._timeout()
             return "unavailable"
 
+    def field_value(self, locator: str) -> str:
+        """A text field's current value, or "" (X20(b): a phone field keeps its own number).
+
+        The one place the crawl reads a current value. Never a password or masked secret, "" on
+        any failure, and the value is kept in memory by the caller, never recorded here."""
+        try:
+            target = self.locate(locator)
+            kind = target.get_attribute("type", **self._timeout())
+            self._timeout()
+            if str(kind).lower() == "password" or locator in self.state.secret_locators:
+                return ""
+            value = target.input_value(**self._timeout())
+            self._timeout()
+            return value if isinstance(value, str) else ""
+        except RunBudgetExceeded:
+            raise
+        except Exception:
+            return ""
+
     def screenshot(self, label: str, *, step_order: int | None = None) -> Evidence:
         """Capture with every secret input masked first (B7). AT-036: under
         Xvfb, `Page.screenshot` intermittently raises a transient CDP

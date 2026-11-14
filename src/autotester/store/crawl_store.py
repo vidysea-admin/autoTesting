@@ -10,7 +10,13 @@ from autotester.core.paths import ProjectPaths
 from autotester.schema.crawl import Crawl, CrawlIssue
 from autotester.schema.crawl_summary import CrawlSummary
 from autotester.schema.run import Evidence
-from autotester.schema.screen_graph import CrawlFrontier, ScreenEdge, ScreenNode
+from autotester.schema.screen_graph import (
+    CrawlFrontier,
+    FormValueCache,
+    ScreenEdge,
+    ScreenNode,
+    TypedValueRecord,
+)
 from autotester.store.filestore import (
     append_jsonl,
     read_json,
@@ -100,3 +106,22 @@ class CrawlStoreMixin:
 
     def load_frontier(self, crawl_id: str) -> CrawlFrontier | None:
         return read_json(self.paths.crawl_frontier(crawl_id), CrawlFrontier)
+
+    def save_form_values(self, crawl_id: str, cache: FormValueCache) -> None:
+        """X20(d): the per-crawl AI form-value cache, plain JSON beside the frontier."""
+        write_json(self.paths.crawl_dir(crawl_id) / "form_values.json", cache)
+
+    def load_form_values(self, crawl_id: str) -> dict[str, list[str]]:
+        """The cache a crawl wrote earlier; {} when absent or unreadable (never fatal)."""
+        try:
+            cache = read_json(self.paths.crawl_dir(crawl_id) / "form_values.json", FormValueCache)
+        except ValueError:
+            return {}
+        return dict(cache.entries) if cache else {}
+
+    def add_typed_value(self, record: TypedValueRecord) -> None:
+        """X20(e): one post-guard typed value, a jsonl beside `edges.jsonl`."""
+        append_jsonl(self.paths.crawl_dir(record.crawl_id) / "typed_values.jsonl", record)
+
+    def list_typed_values(self, crawl_id: str) -> list[TypedValueRecord]:
+        return read_jsonl(self.paths.crawl_dir(crawl_id) / "typed_values.jsonl", TypedValueRecord)

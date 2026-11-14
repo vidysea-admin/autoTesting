@@ -28,12 +28,14 @@ if TYPE_CHECKING:
 PERFORMED = frozenset({EdgeOutcome.NAVIGATED, EdgeOutcome.SAME_SCREEN, EdgeOutcome.DIALOG})
 REFUSED_BEFORE_TRYING = frozenset({EdgeOutcome.DENIED_POLICY, EdgeOutcome.SKIPPED_UNNAMED})
 REASONS = ("bound:", "policy:", "unnamed", "off_domain", "error", "login_wall", "not_visited",
-           "skipped_unchanged", "not_reached")
+           "skipped_unchanged", "not_reached", "saturated")
 """The closed set (V7b). `bound:` and `policy:` carry a name; the rest are exact.
 `skipped_unchanged` is CR3's incremental skip, added as a NAMED category beside the
 others exactly as CR5 requires -- a skip must stay visible on every surface, never
 disappear into "explored". `not_reached` is V9's: a control the account MAY use that
-no entry point in this crawl ever led to -- a reason, not an absence of one."""
+no entry point in this crawl ever led to -- a reason, not an absence of one. `saturated`
+is X22's: the crawl stopped because nothing new was being found, which is a completion and so
+never a `bound:`."""
 
 
 def is_candidate(el: ElementRef) -> bool:
@@ -77,9 +79,11 @@ def _untried_reason(node: ScreenNode, tried: int, bounds: CrawlBounds, bound: st
         return "skipped_unchanged"  # CR3/CR5: taken on trust, not exercised
     if node.status is not NodeStatus.EXPLORED:
         return "error"  # the screen was abandoned (lost, or a dialog storm)
-    if tried >= bounds.per_node_action_cap or bound is None:
-        return "bound:per_node_action_cap"
-    return f"bound:{bound}"
+    if tried >= bounds.per_node_action_cap:
+        return "bound:per_node_action_cap"  # a real bound, even if the crawl later saturated
+    if bound == "saturated":
+        return "saturated"  # X22: stopped for finding nothing new, not for a bound
+    return "bound:per_node_action_cap" if bound is None else f"bound:{bound}"
 
 
 def _screens_not_entered(nodes: list[ScreenNode], edges: list[ScreenEdge],
@@ -153,7 +157,7 @@ def _permitted_coverage(coverage: CrawlCoverage, permitted: list[PermittedContro
 def of_run(rt: ExploreRuntime, status: CrawlStatus) -> CrawlCoverage:
     """The coverage of the crawl `rt` is finishing. Never raises (AT-472): coverage must not
     cost the crawl its own record, so a failure here is RECORDED, not propagated."""
-    from autotester.stages import explore  # runtime import: explore imports this module
+    from autotester.stages.explore_runtime import finish_bound  # never re-reads the host (X25)
 
     scrub = rt.session.secrets.scrub_optional
     spec, spec_error = None, None
@@ -162,7 +166,7 @@ def of_run(rt: ExploreRuntime, status: CrawlStatus) -> CrawlCoverage:
     except Exception as exc:
         spec_error = scrub(f"could not read the FlowSpec -- {type(exc).__name__}: {exc}")
     try:
-        coverage = compute_coverage(status=status, bound=explore.stop_reason(rt),
+        coverage = compute_coverage(status=status, bound=finish_bound(rt),
                                     bounds=rt.bounds, nodes=list(rt.nodes.values()),
                                     edges=rt.store.list_edges(rt.crawl.id), spec=spec,
                                     permitted=rt.project.permitted_surface,  # V9

@@ -117,9 +117,14 @@ def _judged_exhausted(nodes: list[ScreenNode], frontier_exhausted: bool) -> bool
     A skip is evidence of nothing beyond the skipped screen itself, so those
     keys are `missing_unjudged` — the disclosed unknown this contract already
     has for a frontier that was not exhausted — never `missing`.
+
+    Nor when a node is still `queued` (X22(e)): a `saturated` crawl ends COMPLETED with
+    screens enqueued and never visited, and a stored screen that only sat in that queue is
+    unjudged, not deleted.
     """
     return frontier_exhausted and not any(
-        node.status is NodeStatus.SKIPPED_UNCHANGED or node.status in BROKEN_STATUSES
+        node.status in {NodeStatus.SKIPPED_UNCHANGED, NodeStatus.QUEUED}
+        or node.status in BROKEN_STATUSES
         for node in nodes)
 
 

@@ -5,6 +5,9 @@ T-165 needed to add the traversal strategy, the persona index and the typed-
 value record to it (qa/contracts/crawl-traversal.md, "How a unit is verified":
 new logic belongs in a stated-reason new module rather than a file at budget).
 
+Also holds `stop_reason`, the bound check over this state (moved out of `explore.py` at its
+cap when D-136 added the `low_memory` bound; `explore.stop_reason` is the same function).
+
 This is a pure move plus T-165's new fields. `stages/explore.py` keeps every
 behaviour it had — in particular `run_case` still appears there and only there,
 inside `_bootstrap_login`, so `explore.md` X1's verify grep is unaffected.
@@ -16,12 +19,14 @@ envelope and the JSONL the store writes.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from autotester.browser.observe import PageObserver
 from autotester.browser.session import BrowserSession
+from autotester.core import host_memory
 from autotester.schema.crawl import Crawl, CrawlBounds, SafetyPolicy
 from autotester.schema.enums import TraversalStrategy
 from autotester.schema.project import Project
@@ -32,6 +37,7 @@ from autotester.stages.explore_safety import DialogBreaker
 from autotester.store.project_store import ProjectStore
 
 if TYPE_CHECKING:
+    from autotester.providers.base import Provider
     from autotester.stages.explore_guidance import Guidance
     from autotester.stages.explore_replay import TypedAction
 
@@ -60,6 +66,9 @@ class ExploreRuntime:
     issues: int = 0
     tool_failures: int = 0
     stop_reason: str | None = None
+    latched_stop: str | None = None
+    """The bound (or `saturated`) that ended the walk, kept when `terminal_status` replaces
+    `stop_reason` with a login-wall or login-failure sentence, so coverage still names it."""
     seed_error: str | None = None
     login_precheck_error: str | None = None  # AT-273: the precheck's exception, diagnostic
     login_signature: str | None = None
@@ -97,6 +106,10 @@ class ExploreRuntime:
     api_seen: dict[str, dict[network_capture.ApiKey, int]] = field(default_factory=dict)
     """node id -> that screen's (method, path pattern, status) -> count tally (constant-size,
     never raw responses); folded into `ScreenNode.api_calls` by `apply_api_calls`."""
+    values_provider: Provider | None = None
+    """X19: the model that writes form values. None (the default) is the rule table, no call."""
+    value_cache: dict[str, list[str]] = field(default_factory=dict)
+    """X20(d): `form_key` -> raw values, loaded from and saved to `form_values.json`."""
     revealed_by: dict[tuple[str, str], ElementRef] = field(default_factory=dict)
     """(node id, selector) -> the layout toggle whose press made that control visible, so
     `explore_return.press_revealer` re-presses it first (a reload hides it)."""
@@ -118,3 +131,58 @@ class ExploreRuntime:
     @property
     def policy(self) -> SafetyPolicy:
         return self.crawl.policy
+
+
+LATCHED_BOUNDS = frozenset(
+    {"max_screens", "max_actions", "wall_clock_s", "max_depth", "low_memory", "saturated"})
+"""`saturated` (X22) is latched like a bound but is NOT one: `terminal_status` reads it as a
+completion (it is absent from that function's bound set)."""
+
+
+def _low_memory(rt: ExploreRuntime) -> bool:
+    """X25: free memory strictly below a bound above 0; an unreadable host (None) never trips it."""
+    floor = rt.bounds.min_free_memory_mb
+    free = host_memory.free_memory_mb() if floor > 0 else None
+    return free is not None and free < floor
+
+
+def _counter_bound(rt: ExploreRuntime) -> str | None:
+    """The bound the crawl's own counters and clock have reached; reads nothing from the host."""
+    if rt.frontier.screens_found >= rt.bounds.max_screens:
+        return "max_screens"
+    if rt.frontier.actions_used >= rt.bounds.max_actions:
+        return "max_actions"
+    if rt.clock() - rt.started >= rt.bounds.wall_clock_s:
+        return "wall_clock_s"
+    return None
+
+
+def stop_reason(rt: ExploreRuntime) -> str | None:
+    """Which bound (if any) has been reached. Checked before every node and
+    before every action, so a bound cannot be overshot by a whole node. A bound beats
+    `saturated` (X22(f)) at the same check."""
+    if rt.stop_reason in LATCHED_BOUNDS:
+        return rt.stop_reason
+    if reached := _counter_bound(rt):
+        return reached
+    if _low_memory(rt):
+        return "low_memory"
+    n = rt.bounds.stop_after_no_new
+    return "saturated" if n > 0 and rt.frontier.actions_since_new >= n else None
+
+
+def finish_bound(rt: ExploreRuntime) -> str | None:
+    """The bound a FINISHED crawl's coverage names: the latched stop reason, else the counters.
+    Never reads the host again (X25): memory dipping after the crawl ended, on a frontier that
+    drained, must not relabel its controls `low_memory`."""
+    if (kept := getattr(rt, "latched_stop", None)) is not None:  # S4: survives the replacement
+        return kept
+    return rt.stop_reason if rt.stop_reason in LATCHED_BOUNDS else _counter_bound(rt)
+
+
+def close_on_low_memory(rt: ExploreRuntime) -> None:
+    """X25(d): a crawl stopped for `low_memory` closes its browser at once (the host is short of
+    the very memory it holds). Never raises; a second `close()` by the caller is a no-op."""
+    if rt.stop_reason == "low_memory":
+        with contextlib.suppress(Exception):
+            rt.session.close()

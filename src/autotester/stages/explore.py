@@ -14,6 +14,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from autotester.browser.observe import PageObserver, observe
@@ -35,30 +36,24 @@ from autotester.stages import (
     network_capture,
 )
 from autotester.stages.execute import run_case
-from autotester.stages.explore_runtime import ExploreRuntime
+from autotester.stages.explore_runtime import (
+    ExploreRuntime,
+    close_on_low_memory,
+    finish_bound,
+    stop_reason,
+)
 from autotester.stages.explore_safety import DialogBreaker
 from autotester.stages.screen_identity import node_from
 from autotester.store.project_store import ProjectStore
+
+if TYPE_CHECKING:
+    from autotester.providers.base import Provider
 
 __all__ = ["ExploreRuntime", "run_crawl", "stop_reason"]
 
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
-
-
-def stop_reason(rt: ExploreRuntime) -> str | None:
-    """Which bound (if any) has been reached. Checked before every node and
-    before every action, so a bound cannot be overshot by a whole node."""
-    if rt.stop_reason in {"max_screens", "max_actions", "wall_clock_s", "max_depth"}:
-        return rt.stop_reason
-    if rt.frontier.screens_found >= rt.bounds.max_screens:
-        return "max_screens"
-    if rt.frontier.actions_used >= rt.bounds.max_actions:
-        return "max_actions"
-    if rt.clock() - rt.started >= rt.bounds.wall_clock_s:
-        return "wall_clock_s"
-    return None
 
 
 def _bootstrap_login(rt: ExploreRuntime, case: Case) -> bool:
@@ -155,7 +150,7 @@ def _seed(rt: ExploreRuntime) -> ScreenNode | None:
     rt.nodes[node.id] = node
     rt.store.add_node(explore_summary.scrubbed(rt, node))
     rt.frontier.queue.append(node.id)
-    rt.frontier.screens_found += 1
+    rt.frontier.found_screen()
     return node
 
 
@@ -198,6 +193,7 @@ def _terminal_status(rt: ExploreRuntime, completed: bool, login_case: Case | Non
         login_observe_error=rt.login_observe_error, current_stop_reason=rt.stop_reason,
     )
     if reason is not None:
+        rt.latched_stop = finish_bound(rt)  # coverage keeps the stop the sentence replaces
         rt.stop_reason = reason
     return status
 
@@ -250,6 +246,7 @@ def run_crawl(
     strategy: TraversalStrategy = TraversalStrategy.BFS,
     incremental: bool = False,
     guide: explore_guidance.Guidance | None = None,
+    values_provider: Provider | None = None,
 ) -> Crawl:
     """Crawl `project` breadth-first within `bounds`, refusing anything
     `policy` denies. Returns the finished `Crawl` envelope; the graph itself
@@ -259,8 +256,7 @@ def run_crawl(
     `ApprovalRequired` before anything is created or opened** (D-018)."""
     bounds = bounds or CrawlBounds()
     policy = policy or SafetyPolicy(write_policy=project.write_policy)
-    # D-018 gate 2 + X10-b condition 3 (AT-535), decided in `explore_consent`
-    # (line-cap split) — before anything is created or opened.
+    # D-018 gate 2 + X10-b condition 3 (AT-535), in `explore_consent`, before anything opens.
     approval = explore_consent.require_consent(project, store, bounds, policy=policy)
     envelope = {
         "approval_id": approval.id, "approval_production": approval.production,  # who gated
@@ -280,6 +276,7 @@ def run_crawl(
         started=clock(), frontier=CrawlFrontier(), strategy=strategy,
         persona=explore_incremental.load_index(store, enabled=incremental),
         guidance=explore_guidance.attach(guide, project, bounds),
+        values_provider=values_provider, value_cache=store.load_form_values(crawl.id),
     )
     try:
         return _walk(rt, login_case)
@@ -297,4 +294,5 @@ def _walk(rt: ExploreRuntime, login_case: Case | None) -> Crawl:
         rt.stop_reason = f"could not open base_url -- {rt.seed_error or 'cause not recorded'}"
         return _finish(rt, CrawlStatus.ABORTED)
     _bfs(rt)
+    close_on_low_memory(rt)  # X25(d): the stop closes the browser it was running
     return _finish(rt, _terminal_status(rt, rt.frontier_exhausted, login_case))

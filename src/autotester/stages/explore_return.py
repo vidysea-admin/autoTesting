@@ -178,14 +178,43 @@ def _fingerprint(rt: ExploreRuntime, depth: int) -> str:
     return node_from(observe(rt.session), rt.crawl.id, rt.project.slug, depth).id
 
 
+def _closed_error(exc: BaseException) -> bool:
+    """Whether `exc` LOOKS like Playwright's closed-target error: the trigger to look, not proof."""
+    return ("has been closed" in str(exc)
+            or any(c.__name__ == "TargetClosedError" for c in type(exc).__mro__))
+
+
+def _crashed_error(exc: BaseException) -> bool:
+    """A renderer that crashed (OOM-killed: "Page crashed" / "Target crashed"). Unlike a closed
+    page, `is_closed()` stays False, and every later call on that page raises again: proof."""
+    return "Page crashed" in str(exc) or "Target crashed" in str(exc)
+
+
+def browser_is_dead(session: object) -> bool:
+    """X24 (D-136): whether the crawl session's main page is really closed. A closed popup or
+    secondary tab leaves it alive; a probe that itself fails is dead. Only the page is probed:
+    `BrowserSession.start` makes a persistent context, whose `.browser` is always None."""
+    page = getattr(session, "_page", None)
+    try:
+        return page is None or bool(getattr(page, "is_closed", lambda: False)())
+    except Exception:
+        return True
+
+
 def _recover(rt: ExploreRuntime) -> None:
     """Last resort: put the browser back on the base URL. A failure here is
     the most serious thing that can happen mid-crawl — every screen visited
-    after it is suspect — so it is recorded rather than passed over (AT-108)."""
+    after it is suspect — so it is recorded rather than passed over (AT-108).
+
+    X24 (D-136): a really closed browser, or a crashed renderer, is not recoverable and is not
+    recorded and walked past (every remaining node abandoned in turn cost ~15 minutes): it is
+    re-raised, so `run_crawl` ends the crawl `aborted` at once, unreached screens still queued."""
     try:
         rt.session.goto(rt.project.base_url)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
     except Exception as exc:
+        if _crashed_error(exc) or (_closed_error(exc) and browser_is_dead(rt.session)):
+            raise
         rt.return_error = (f"{rt.return_error or 'return failed'}; recovery to "
                            f"{rt.project.base_url} also failed — "
                            f"{type(exc).__name__}: {exc}")

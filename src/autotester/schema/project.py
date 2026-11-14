@@ -186,6 +186,7 @@ class Project(Artifact):
                     "`production: true` approval and refuse an account-derived or "
                     "non-production row. Default False; declared, never inferred from the host.",
     )
+    crawl_typing: bool = False  # D-134: a test demo account; the crawler may type and submit
     max_parallel: int = Field(
         default=1, ge=1,
         description="ceiling on concurrently-running cases (T-173/D-041); the run's actual N "

@@ -56,6 +56,27 @@ class ElementRef(BaseModel):
         "(aria-label / <label> / placeholder text, never the value or option text); '' = none. "
         "In memory only (exclude=True): never persisted, so crawl artifacts are unchanged",
     )
+    placeholder: str = Field(
+        default="", exclude=True,
+        description="X19(c): the field's placeholder text, set by enumerate.js for a field only. "
+        "In memory only (exclude=True): never persisted",
+    )
+    maxlength: int | None = Field(
+        default=None, ge=0, exclude=True,
+        description="X20(c): the field's declared `maxlength`; None = none declared. "
+        "In memory only (exclude=True): never persisted",
+    )
+    options: list[str] = Field(
+        default_factory=list, exclude=True,
+        description="X19(c): a `<select>`'s option texts (at most 50). "
+        "In memory only (exclude=True): never persisted",
+    )
+    name_is_value: bool = Field(
+        default=False, exclude=True,
+        description="True when `name` is the field's own prefilled value or content (enumerate.js "
+        "`nameOf` falls back to the `value` attribute / a textarea's text), so a model prompt "
+        "must not carry it (X19(c)). In memory only (exclude=True): never persisted",
+    )
 
 
 class ApiCall(BaseModel):
@@ -156,3 +177,78 @@ class CrawlFrontier(BaseModel):
     visited: list[str] = Field(default_factory=list)
     actions_used: int = 0
     screens_found: int = 0
+    actions_since_new: int = 0
+    """X22(b): consecutive actions that counted toward `max_actions` and found no new screen."""
+
+    def spend_action(self) -> None:
+        """One action counted toward `max_actions` (typed or clicked), nothing new found yet."""
+        self.actions_used += 1
+        self.actions_since_new += 1
+
+    def found_screen(self) -> None:
+        """A new screen was discovered (the seed included): the no-new run starts over."""
+        self.screens_found += 1
+        self.actions_since_new = 0
+
+
+class FormField(BaseModel):
+    """One typeable field of a form, as the typed-value generator sees it (X19/X20, D-135).
+
+    `existing` is the field's current value (the account's own data): it feeds the phone
+    guard and is NEVER sent to the model. `maxlength` is the field's declared limit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = ""
+    label: str = ""
+    placeholder: str = ""
+    type: str = ""
+    role: str = ""
+    options: list[str] = Field(default_factory=list)
+    maxlength: int | None = Field(default=None, ge=0)
+    existing: str = ""
+    selector: str = Field(
+        default="", description="feeds only the rule-table fallback's seed; never sent to a model"
+    )
+
+
+class SyntheticFieldValue(BaseModel):
+    """The model's value for one field, addressed by its index in the request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(ge=0)
+    value: str = Field(max_length=500)
+
+
+class SyntheticFormValues(BaseModel):
+    """The provider's reply for one form (X19(b)): values only, never a control or a URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    values: list[SyntheticFieldValue]
+
+
+class FormValueCache(BaseModel):
+    """X20(d): the per-crawl cache of typed-value replies, written to the crawl directory.
+
+    `entries` maps `synthetic_values.form_key` to the RAW (pre-guard) per-field values the model
+    returned, aligned with the form's fields; the guards run again on every use."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entries: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class TypedValueRecord(BaseModel):
+    """X20(e): the post-guard value one typed edge put into one field, as kept in the crawl
+    directory (`typed_values.jsonl`) so the typed crawl can be read back. Never the model's raw
+    reply; a phone field's own value is never written, a fixed marker stands in for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    crawl_id: str
+    node_id: str
+    selector: str
+    action: Action
+    value: str

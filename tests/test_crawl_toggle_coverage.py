@@ -20,6 +20,7 @@ from autotester.browser.observe import MAX_BUFFERED_API_RESPONSES, PageObserver
 from autotester.core.redact import Redactor
 from autotester.schema.crawl import SafetyPolicy
 from autotester.schema.enums import CrawlStatus, EdgeOutcome, NodeStatus
+from autotester.schema.screen_graph import CrawlFrontier
 from autotester.stages import execute, network_capture
 from autotester.stages.explore import run_crawl
 from autotester.stages.explore_replay import press_revealer
@@ -171,7 +172,7 @@ def _rt(actions: int = 0) -> Any:
     rt = SimpleNamespace(
         revealed_by={("n1", "a.x"): SimpleNamespace(selector="button.t")},
         session=SimpleNamespace(click=clicks.append, settle=lambda timeout_ms=0: None),
-        frontier=SimpleNamespace(actions_used=actions), bounds=SimpleNamespace(settle_ms=1),
+        frontier=CrawlFrontier(actions_used=actions), bounds=SimpleNamespace(settle_ms=1),
         clicks=clicks)
     return rt
 

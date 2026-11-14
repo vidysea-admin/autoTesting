@@ -21,12 +21,14 @@ from crawl_fake import make_project, make_session
 from autotester.browser.observe import PageObserver
 from autotester.schema.crawl import CrawlBounds, SafetyPolicy
 from autotester.schema.enums import WritePolicy
+from autotester.schema.screen_graph import CrawlFrontier
 from autotester.store.project_store import ProjectStore
 
 TYPED_POLICY = SafetyPolicy(write_policy=WritePolicy.TEST_ACCOUNT, synthetic_typing=True)
 
 
-@pytest.mark.parametrize("reason", ["max_depth", "max_actions", "max_screens", "wall_clock_s"])
+@pytest.mark.parametrize("reason", ["max_depth", "max_actions", "max_screens", "wall_clock_s",
+                                    "low_memory"])
 @pytest.mark.parametrize(
     "phase", ["before", "after_fill", "after_heartbeat", "after_eligibility"])
 def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason, phase):
@@ -35,7 +37,7 @@ def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason
 
     calls = []
     rt = SimpleNamespace(policy=TYPED_POLICY, stop_reason=None,
-                         frontier=SimpleNamespace(actions_used=0),
+                         frontier=CrawlFrontier(),
                          bounds=CrawlBounds(), reached=phase == "before")
     node = SimpleNamespace(elements=[SimpleNamespace(role="textbox"),
                                     SimpleNamespace(role="combobox")])
@@ -57,6 +59,7 @@ def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason
     monkeypatch.setattr(explore_typing.crawl_coverage, "is_candidate", lambda el: True)
     monkeypatch.setattr(explore_typing, "typing_target_allowed", eligible)
     monkeypatch.setattr(explore_typing, "_type_one", fill)
+    monkeypatch.setattr(explore_typing, "_form_plan", lambda *args: {0: "v", 1: "v"})
     monkeypatch.setattr(explore_typing, "_heartbeat_due", lambda runtime: True)
     monkeypatch.setattr(explore_typing, "heartbeat", beat)
     monkeypatch.setattr(explore_typing, "return_to", lambda *args: calls.append("restore") or True)
@@ -148,3 +151,14 @@ def test_a_fill_that_lands_off_domain_is_refused_not_explored(tmp_path: Path) ->
     assert not any("evil.test" in n.url_example for n in nodes), (
         "an off-domain node was created by a typed action")
     assert crawl is not None
+
+
+def test_the_host_recheck_after_a_typed_fill_holds_with_crawl_typing_on(tmp_path: Path) -> None:
+    """X21(d)(4): a declaring project (D-134) is refused off-domain exactly as before."""
+    project = make_project(WritePolicy.TEST_ACCOUNT).model_copy(update={"crawl_typing": True})
+    _run, store = _crawl(tmp_path, project=project, fillable={
+        "https://app.test/trap": {"input.offdomain"}})
+    crawl_id = store.list_crawl_ids()[0]
+    assert any(e.outcome.value == "off_domain_refused" for e in store.list_edges(crawl_id))
+    assert any(i.kind.value == "navigation" for i in store.list_crawl_issues(crawl_id))
+    assert not any("evil.test" in n.url_example for n in store.list_nodes(crawl_id))
