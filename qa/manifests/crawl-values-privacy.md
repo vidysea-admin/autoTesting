@@ -1,6 +1,6 @@
 # Manifest - crawl-values-privacy (X19(g)-(l), X20(e); D-135 per-use approval and Umesh's standing rule on student data)
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 0
 **Contract:** qa/contracts/explore.md X19(g), X19(h), X19(i), X19(j), X19(k), X19(l) (added 2026-11-14) and X20(e) (restated 2026-11-14) at commit feb48d18 on master. The wording-only changes of that commit (X18(c), X18(e), X19(a), X19(b), X21(c), X22(b), X22(e), X25(d)) change no behaviour and are not claimed here.
 Criteria: `x19g-mask`, `x19h-title`, `x19i-placeholder`, `x19j-name-label`, `x19k-selects`, `x19l-limits`, `x20e-per-edge-record`
