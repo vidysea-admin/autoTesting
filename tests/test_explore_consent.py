@@ -79,10 +79,10 @@ def _declaring(project: Project) -> Project:
 
 def test_crawl_typing_defaults_false_and_a_file_without_it_loads() -> None:
     """X21(a): no existing project file changes behaviour."""
-    assert make_project().crawl_typing is False
+    assert not make_project().crawl_typing  # None: off, and never written (byte identity)
     legacy = make_project().model_dump(mode="json")
     legacy.pop("crawl_typing")
-    assert Project.model_validate(legacy).crawl_typing is False
+    assert not Project.model_validate(legacy).crawl_typing
 
 
 def test_a_production_approval_allows_typing_when_the_project_declares_it(tmp_path: Path) -> None:

@@ -178,9 +178,11 @@ def _crawl_reaching(
     crawl = Crawl(project="demo", id="crawl_demo", status=CrawlStatus.COMPLETED,
                   stop_reason="frontier empty", screens=len(urls))
 
-    def fake_run_crawl(project, session, store, observer=None, bounds=None, login_case=None,
-                       crawl_id=None):  # mirrors stages.explore.run_crawl, which the UI now
-        # hands the declared login case (X17)
+    def fake_run_crawl(project, session, store, *, observer=None, bounds=None, policy=None,
+                       login_case=None, crawl_id=None, clock=None, strategy=None,
+                       incremental=False, guide=None, values_provider=None):
+        # mirrors stages.explore.run_crawl's keyword parameters: the UI hands the declared
+        # login case (X17), the run's SafetyPolicy (X21) and the typed-value provider (X19(a))
         crawl_ = crawl.model_copy(update={"id": crawl_id or crawl.id})
         for index, url in enumerate(urls):
             store.add_node(ScreenNode(

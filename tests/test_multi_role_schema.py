@@ -202,6 +202,21 @@ def test_pre_g11_fixture_is_byte_identical_after_round_trip(tmp_path: Path) -> N
     assert not {"platforms", "platform_links", "role_accounts"} & set(written)
 
 
+@pytest.mark.parametrize("slug", ["pathlynks", "pathlynks-counsellor"])
+def test_a_declared_crawl_typing_true_loads_and_round_trips_as_true(
+    slug: str, tmp_path: Path
+) -> None:
+    """D-134: the default is never written (the byte-identity test above), but a declared
+    crawl_typing true is -- it must survive load, write and reload."""
+    project = read_json(ROOT / "projects" / slug / "project.json", Project)
+    assert project is not None and project.crawl_typing is True
+    out = tmp_path / "project.json"
+    write_json(out, project)
+    assert json.loads(out.read_text(encoding="utf-8"))["crawl_typing"] is True
+    again = read_json(out, Project)
+    assert again is not None and again.crawl_typing is True
+
+
 def test_pre_g11_project_is_one_implicit_platform() -> None:
     project = read_json(PRE_G11, Project)
     assert project is not None and project.platforms is None

@@ -149,7 +149,8 @@ def _approval_history(store: ProjectStore) -> list[RunApproval]:
 def crawl_policy(project: Project) -> SafetyPolicy:
     """X21(c): the run's policy, built the same way by the CLI and the UI. `synthetic_typing`
     comes from the project's own `crawl_typing` declaration and from nothing else."""
-    return SafetyPolicy(write_policy=project.write_policy, synthetic_typing=project.crawl_typing)
+    return SafetyPolicy(write_policy=project.write_policy,
+                        synthetic_typing=bool(project.crawl_typing))
 
 
 def require_consent(project: Project, store: ProjectStore, bounds: CrawlBounds,
