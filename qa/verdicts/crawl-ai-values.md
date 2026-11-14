@@ -1,34 +1,39 @@
-# Verdict crawl-ai-values - coordinator A - PASS
-Cycle checked: 0
+# Verdict crawl-ai-values - cycle 1 (repair) - PASS
+Cycle checked: 1
 Policy-Version: proportional-verification/2026-10-19.17
-Tier L, dual check (A of 2, blind). Head 95c307dcc3af (code d96c737e, base 52f1d54e). Contract: explore.md X19-X22, X24, X25 and the 2026-11-14 amendments to X4, X5, X10-b, X12, X18(e).
+Single checker (lead-assigned; see Security read). Bound to the wave/crawl-6c-fix worktree. Head 937764390b28 (code f0296db9, repair base 7a6f618d, verified ancestor). Failed-criteria list received: AT-1454 reds 1-3 only. The cycle-0 dual verdicts are in git history (cycle 0, not touched here).
 
 ## Check plan
-Rerun the manifest Tests[] (reuse refused: Pre-check lines hold test blobs only), one named mutant per major changed area (cap 10), sibling passes for moved helpers, protected-test ruling, X21(c) launcher read.
+Repair scope only: the 3 reds, the repair diff read in full (4c), whole-unit scope scan, one falsification per repaired criterion (x21a, x21c), protected-test ruling, one security probe. No full suite, no earlier reasoning read.
 
-## Evidence (own)
-- 12 test-pair runs, 334 tests, all green. Siblings green: approve_target_match+approve_cli 21, cli_subapp_hook+consent_followups 82. ruff clean.
-- Falsification (green before, red after, restored; copy under chk-a, failing test shown):
-  - X21 consent: M1 drop `approval.production` guard -> test_typing_is_refused_against_a_production_approval red.
-  - X21(b) CLI/UI entry: M2 `synthetic_typing=True` -> both `..sets_synthetic_typing_from_crawl_typing[False]` red.
-  - X22 saturated: M3 `>=`->`>` (4 red), M4 drop `n > 0` guard (zero-never-fires + bound-off red), M5 saturated not COMPLETED (3 red).
-  - X20 guards: M6 guard dispatch removed -> 34 red (email, phone zeros, free text).
-  - X19(c) redactor: M7 `assert_clean` removed -> 2 red.
-  - X19(a)/X20 builder: M8 `name_is_value` ignored -> test_the_form_field_is_built_from_the_element... red.
-  - X25 low_memory: M9 `<`->`<=` -> test_free_memory_equal_to_the_bound_does_not_stop red.
-  - X24 dead browser: M10 `_recover` never re-raises -> 5 red.
-- X21(c): deep_crawl.py build_policy reads project.crawl_typing; run_crawl gets no values_provider. Satisfied.
-- Protected change: tests/test_crawl_guidance_seam.py. RULING: justified. It admits explore_runtime.py as a second holder of `Provider`, pinned to the import line and the `values_provider` field, adds a `.act(`/`values_provider(` absence assertion and sorts the list; narrow and strengthening, required by X19(a). baseline_crawl.json gains `min_free_memory_mb: 0`, `stop_after_no_new: 0` (X4 amendment defaults). No other edited test was weakened.
+## Evidence (all own runs)
+- (a) `pytest tests/test_coverage_wiring.py tests/test_multi_role_schema.py tests/test_explore_consent.py` -> 85 passed (both coverage_wiring reds and test_pre_g11_fixture_is_byte_identical_after_round_trip green). Also test_explore_typing_consent + test_crawl_real_cli + test_project_schema_team -> 32 passed.
+- 4c: diff 7a6f618d..HEAD = project.py (1 line), explore_consent.py (2 lines), 4 test files, plus qa bookkeeping. All declared in the manifest's Fix cycle 1; nothing deleted or renamed; pinned fixture and tests/golden untouched.
+- (c) Both Pathlynks project files read `crawl_typing: true`; the new parametrized test loads true, writes `"crawl_typing": true`, reloads true (green). Probe: absent/null -> None -> synthetic_typing False; false -> False; true -> True; 'maybe', 2, [1] rejected.
+- (d) Same mechanism as platforms/platform_links/role_accounts: `X | None = None` plus `store/filestore.py:202` `model_dump_json(exclude_none=True)`. project.py stays 297 lines. No second concept.
+- (e) Falsification x21a (copy under chk-w9/cp, git-archive of HEAD plus scripts, overlay confirmed by autotester.__file__): green before (65 passed); field reverted to `bool = False` -> 1 failed (test_pre_g11_fixture_is_byte_identical_after_round_trip), 64 passed. x21c: the 7a6f618d version of test_coverage_wiring.py against the fixed src -> TypeError `fake_run_crawl() got an unexpected keyword argument 'policy'` (red). 2 falsifications, 0 further mutants.
 
-## Cap-driven limit (disclosed)
-31 criteria, 10 mutants. Criteria not mutated by me (X19(b) cache and one call per form, X4/X5/X12/X18(e) amendments, X10-b conditions beyond M1, X21(d), X22 summary text, X25 finish path) are evidenced by my green reruns of their tests plus the maker's recorded falsifications in the manifest, which I did not re-execute. This is a limit of the cap, not a defect found.
+## Protected-test ruling
+- tests/test_coverage_wiring.py: the fake's keyword list now mirrors stages/explore.py run_crawl; no assertion touched. Not a weakening. Accepted.
+- tests/test_explore_consent.py::test_crawl_typing_defaults_false_and_a_file_without_it_loads: `is False` -> `not ...` (two sites). This IS a weakening on a contract-judged test (X21(a)), so protected and L. Justified: the default becomes None, which must read as off and must not be serialized (MP3 byte identity cannot coexist with a serialized `False` default; falsification (e) proves it). What the assertion existed for is still pinned: a legacy file without the key loads, `crawl_policy` is off for the default project (tests/test_explore_typing_consent.py:80), and flipping the default to True fails it. `is None` would have been tighter; accepted as is.
+- New parametrized round-trip test: added, not weakened. Byte-identity test: untouched.
 
-## Findings (none blocks)
-PROPOSED-ISSUE (low): PII (names, emails) in a screen title, placeholder or option text can reach the provider; Redactor.scrub and assert_clean mask declared secrets only. X19(c) permits it as written; candidate, not a FAIL.
-PROPOSED-AMENDMENT X20(e): add "A phone field's own value is persisted only as the marker `<phone: own value never recorded>`."
-INBOX-RULING: "X21(d)(2) payment gateway stop" -> no crawler change needed; an off-domain payment gateway is refused by X7 with nothing done there, in-domain "Pay" controls follow the X5 matrix (D-053, qa/gates/write-policy-tier.md). Clarify the wording.
-INBOX-RULING: "item 11 PII scrub" -> out of scope for X19(c) as written; candidate.
-INBOX-RULING: "X21(c) launcher not tracked" -> satisfied; gitignored scratch launcher honours crawl_typing.
-INBOX-RULING: "X23 redaction", "X25 Cloud Run MemAvailable" -> open candidates, not part of this unit's criteria; remaining maker disagreement items are wording nits (low rows).
+## Security read
+The diff touches the security file explore_consent.py: `crawl_policy` lines 152-153, `synthetic_typing=bool(project.crawl_typing)`, the input of the typing gate whose rule sits at :171 (unchanged). `bool(None)` is False and `bool(True/False)` is unchanged: no behaviour change (probe above), fail-closed on unset. Product lines changed in the security file: 2 (<= 20); the area already passed a dual check at cycle 0. Rule .10-7 allows one checker, and I cite no behaviour change that would raise it back to dual. If the dispatch's "touches no security line" is read strictly, this is the disclosure: explore_consent.py:152-153. No FAIL, because there is no wrong behaviour to cite.
 
-Metrics: start=2026-11-14T05:06:57 end=2026-11-14T05:20:30 wall_min=14 agent_min=unavailable blocked_min=0 suite_runs=0 repeat_runs=0 mutations=10 cycle=0 resumes=0 tokens=unavailable policy=proportional-verification/2026-10-19.17 check_s=810 mutants=10 defects_unit=0 defects_6c=0
+## Findings (non-blocking)
+PROPOSED-ISSUE P1 (low, contract wording): qa/contracts/explore.md X21(a) says `Project.crawl_typing: bool = False`, "the default is False"; code is now `bool | None = None`, unset reads as off. Behaviour matches the criterion's intent. Contract is out of bounds this run: amend X21(a) at the next Mode B sweep as a routine amendment (record `bool | None = None`, unset = off, never serialized, MP3 byte identity).
+PROPOSED-ISSUE P2 (low, process): the manifest still says `Dual check: required`. For a single checker it needs `Dual check: no` and `dual-waiver: small-security 2 lines; prior-dual qa/verdicts/crawl-ai-values.md and .b.md` per .10-7. The maker adds it at close-out.
+PROPOSED-ISSUE P3 (low, process): the x21c Tests line cites "the existing entry-point tests" without node ids, and the fix round has no Sibling lines (the other run_crawl fakes are enumerated in prose only).
+HOLD line: NOT removed. The checker skill says a Mode A checker never edits `HOLD:` lines (only Mode B consolidation on the root tree removes them after reading the PASS). `HOLD: crawl-ai-values - AT-1454` stays in qa/QUEUE.md for that step.
+Ledger and goal: no ledger flip (AT-1454 stays open until the maker closes out), goal task untouched.
+
+VERDICT: PASS
+SCOREBOARD: 3/3 repaired reds green, x21a and x21c re-evidenced, 0 criteria failed
+TIER: L (protected test change: assertion weakening in test_explore_consent.py; security-file touch explore_consent.py:152)
+CAPABILITY-COVERAGE: 2/2 repaired rows reproduced
+LIVE-BROWSER: not-applicable (changed paths src/autotester/schema/project.py, src/autotester/stages/explore_consent.py)
+ISSUES-WRITTEN: none (P1-P3 proposed)
+EXECUTOR: claude-sonnet-subagent (checker: claude-sonnet-subagent)
+EXPLANATION: The repair is two source lines and the same None-default-plus-exclude_none mechanism the G11 fields use; all three reds pass and the falsification reproduces the byte-identity red. The only softened assertion is justified above; the contract wording gap is a low row.
+Metrics: start=2026-11-14T02:34:00Z end=2026-11-14T02:42:00Z wall_min=8 agent_min=unavailable blocked_min=0 suite_runs=0 repeat_runs=0 mutations=2 cycle=1 resumes=0 tokens=unavailable builder_min=unavailable check_min=8 maker_tokens=unavailable checker_tokens=unavailable policy=proportional-verification/2026-10-19.17 check_s=480 mutants=0 defects_unit=0 defects_6c=0
