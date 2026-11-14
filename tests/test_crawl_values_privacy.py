@@ -232,3 +232,59 @@ def test_a_record_that_cannot_be_built_is_the_same_issue_and_the_action_stands(
     found = _evidence(store, crawl.id)
     assert len(found) == 1 and "scrub broke" in found[0].detail
     assert len(page.fills) == 1 and store.list_typed_values(crawl.id) == []
+
+
+# -- review follow-ups: the mask is judged on the full text, each person word stands alone -----
+
+FILLER = "x" * 250
+
+
+def test_the_mask_is_judged_on_the_full_text_before_any_clip():
+    p = StubProvider(reply=only((0, "MIT")))
+    fields = [text("college", label="College"),
+              text("a", label=f"{FILLER} a@b.com"),
+              text("b", label="Other", placeholder=f"{FILLER} a@b.com"),
+              box("Course", [f"{'y' * 120} a@b.com", "Other"])]
+    ask(fields, p, title=f"{FILLER} a@b.com")
+    assert p.calls == 1 and indices(p) == [0, 2]
+    assert "a@b.com" not in p.prompts[0] and sent(p)["screen_title"] == ""
+    assert sent(p)["fields"][1].get("placeholder") is None
+
+
+@pytest.mark.parametrize("label", ["Lead source", "Assignment type", "User type", "Member plan"])
+def test_each_person_word_alone_keeps_its_select_out(label: str):
+    _asked_select_out(box(label, ["Aman", "Riya"]))
+
+
+@pytest.mark.parametrize("label", ["Misleading", "Superuser", "Reassign"])
+def test_a_person_word_in_the_middle_of_a_word_does_not(label: str):
+    p = StubProvider(reply=only((0, "MIT"), (1, "Riya")))
+    out = ask([text("college", label="College"), box(label, ["Aman", "Riya"])], p)
+    assert indices(p) == [0, 1] and out[1] == "Riya"
+
+
+def test_a_declared_secret_in_a_title_or_option_and_a_pii_label_together():
+    red = Redactor({"K": "hunter2"})
+    fields = [text("a", label="Reach me at a.b@gmail.com"), text("b", label="Course interest"),
+              box("Intake", ["hunter2", "Spring"], name="intake")]
+    p = StubProvider(reply=only((1, "Robotics")))
+
+    out = sv.form_values(fields, screen_title="Hello hunter2", provider=p, redactor=red)
+
+    assert p.calls == 1 and indices(p) == [1] and sent(p)["screen_title"] == ""
+    assert "hunter2" not in p.prompts[0] and "a.b@gmail.com" not in p.prompts[0]
+    assert out[1] == "Robotics" and out[2] == ""
+
+
+# -- X19(l): the stated limits are pinned as they are, so a silent widening or narrowing shows ---
+
+def test_a_name_with_no_email_phone_or_name_field_shape_is_sent_as_it_is():
+    fields = [text("Priya Sharma"), box("Advisor", ["Priya Sharma", "Aman Rao"])]
+    p = StubProvider(reply=only((0, "Hello there"), (1, "Aman Rao")))
+
+    ask(fields, p, title="Edit Priya Sharma")
+
+    assert p.calls == 1 and indices(p) == [0, 1]
+    assert sent(p)["screen_title"] == "Edit Priya Sharma"
+    assert sent(p)["fields"][0]["name"] == "Priya Sharma"
+    assert sent(p)["fields"][1]["options"] == ["Priya Sharma", "Aman Rao"]
