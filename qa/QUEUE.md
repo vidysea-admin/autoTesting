@@ -415,6 +415,30 @@ Report: `qa/verdicts/sweep-2026-10-01-bounded-goal-triage.md`. Preserve all olde
 
 AT-113 cycle3 STALLED + FAIL remains held on `qa/gates/at113-cycle3-recovery.md` (Decision pending). No additional cycle, contract weakening or release. T-165 pending makes T-176/T-166/T-168 dependent, not free. T-171 is already done with checked-PASS cycle2; missing done_check/ledger metadata is separate debt, NOT a task-resume instruction. Other independent work continues; the whole reusable platform/two-target acceptance objective is unchanged. Uncovered sweep dimensions are listed in the report.
 
+## Candidates (human picks) — 2026-11-14 crawl build D-134/D-135/D-136 close-out (maker, from the PROPOSED-ISSUE lines of the crawl-ai-values, crawl-values-privacy and crawl-memory-safety verdicts plus review findings)
+
+Never built until a human moves one out of this section with `approved: <date>`. AT-1435..AT-1453 are minted now. The PII-in-title/placeholder/option finding of crawl-ai-values is FIXED by unit crawl-values-privacy and gets no row. Security and HUMAN_GATE rows first.
+
+- AT-1435 priority: security and HUMAN_GATE — X21(d)(2): may a crawl press a same-origin Pay now or Checkout control under ALLOW_WRITES on the two Pathlynks test accounts, or must the crawler get its own stop? Umesh decides; nothing is built until answered.
+- AT-1436 priority: security — mask_pii bypasses: phone digits split 4-4-2 or 2-4-4, / or _ separators, zero-width characters, 00 prefix, "priya @ gmail.com", HTML-entity at sign.
+- AT-1437 priority: security — typed_values.jsonl stores the first option of a skipped person select without mask_pii.
+- AT-1438 priority: security — a phone number can land in BrowserSession.fill DOM evidence rows.
+- AT-1439 — crash_reason is persisted without a PII scrub.
+- AT-1440 — form_values.json caches raw pre-guard model values per form_key.
+- AT-1441 — option screening in synthetic_values is gated on role == combobox (any field with options should be screened).
+- AT-1442 — owner decision: wider person words (advisor, mentor, manager, staff, faculty, employee, agent, recruiter, coordinator, referred by) versus coverage loss from over-blocking (User type, Lead source, Student ID selects, selects over 20 options).
+- AT-1443 — X19(e) stop-asking breaker.
+- AT-1444 — send field maxlength to the model.
+- AT-1445 — queued-screens count in a saturated summary.
+- AT-1446 — probe whether /proc/meminfo MemAvailable reflects the container limit on Cloud Run (needs the deployment, not a diff).
+- AT-1447 — a MemoryError swallowed inside session.goto reads as COMPLETED.
+- AT-1448 — no test pins low_memory in terminal_status.bounded (test-gap).
+- AT-1449 — X20 guard holes need one new source file (synthetic_values.py is 299/300); needs Umesh's explicit "create a new file".
+- AT-1450 — contract wording: _STOP_TONE, X18(e) call-site wording, Frontier vs CrawlFrontier (checker amendment).
+- AT-1451 — X21(c) deep_crawl.py is gitignored scratch, unprovable in CI.
+- AT-1452 — process: mutation cap exceeded (33 vs 10) and no floor for structural criteria.
+- AT-1453 — process: crawl-values-privacy manifest lacks Test selection, Sibling and Dropped lines.
+
 ## Candidates (human picks) — 2026-10-19 crawl-redact-timestamp close-out (checker, dual-check PROPOSED-ISSUE lines)
 
 - AT-1349 priority: security — crawl.json coverage.holes persisted unscrubbed (pre-existing). Needs approval to build.
