@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING
 from autotester.browser.session import NavigationRefused, check_destination
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, FormField, ScreenEdge, TypedValueRecord
+from autotester.stages import explore_summary
 from autotester.stages.explore_safety import typing_allowed, typing_target_allowed
 from autotester.stages.synthetic_values import is_phone
 
@@ -74,15 +75,16 @@ class TypedAction:
 
 def _persist(rt: ExploreRuntime, node_id: str, element: ElementRef,
              action: Action, value: str) -> None:
-    """X20(e): write the guarded value of this typed edge to the crawl directory, scrubbed; a
-    phone field gets `PHONE_MARKER`. A failure becomes an issue, never a failed typed action."""
+    """X20(e): write the guarded value of this typed edge to the crawl directory, the whole record
+    through `explore_summary.scrubbed`; a phone field gets `PHONE_MARKER`. A failure becomes an
+    issue, never a failed typed action."""
     try:
         as_field = FormField(name=element.name, label=element.field_label or "",
                              placeholder=element.placeholder, type=element.type, role=element.role)
-        shown = PHONE_MARKER if is_phone(as_field) else rt.session.secrets.redactor().scrub(value)
-        rt.store.add_typed_value(TypedValueRecord(
+        shown = PHONE_MARKER if is_phone(as_field) else value
+        rt.store.add_typed_value(explore_summary.scrubbed(rt, TypedValueRecord(
             crawl_id=rt.crawl.id, node_id=node_id, selector=element.selector,
-            action=action, value=shown))
+            action=action, value=shown)))
     except Exception as exc:
         from autotester.stages.explore_node import add_issue
 

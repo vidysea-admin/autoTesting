@@ -144,7 +144,7 @@ def test_a_title_with_a_name_and_email_is_masked_and_the_call_still_happens():
     out = sv.form_values(basic_form(), screen_title=title, provider=p, redactor=red)
     assert out == ["MIT", "Boston"] and p.calls == 1
     assert "Ravi Kumar" not in p.prompts[0] and "ravi.kumar" not in p.prompts[0]
-    assert "Welcome back" in p.prompts[0]
+    assert '"screen_title": ""' in p.prompts[0]
 
 
 def test_a_select_whose_options_scrub_differently_is_not_asked_about():
