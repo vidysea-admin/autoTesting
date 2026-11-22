@@ -3324,3 +3324,26 @@ No enforcement path.
 **Links:** D-138, D-016, D-018, D-053
 
 **Approved-by:** Umesh (chat 2026-11-22: "hnn guard ka tareeka thik hai, bana do")
+
+## D-140 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh answered three open points of the ERP view-only guard (D-139, contract X27) with one line: "haan teeno, bana do". The three points as shown to him:
+1. Two new source files, asked by name because `browser/session.py` (298 lines), `schema/project.py` (297) and `schema/crawl.py` (299) are at the 300-line limit: `src/autotester/browser/view_only_guard.py` (puts the stops on the browser: requests, websocket, service worker, downloads; keeps the counts of what was stopped) and `src/autotester/schema/view_only_guard.py` (the project's guard declaration and the test of whether a path is inside the limit).
+2. On a project that declares the guard, ordinary test case runs are refused too. X27 as first written made only the crawl view-only, so the Run button could still write on the ERP.
+3. An Admin or Finance page is stopped at the network before it opens, in place of opening it and going straight back.
+
+**Why:** No existing module has the guard's job or the room for it. A guard that covers the crawl but not the Run button leaves the same account able to write through the other door. And when an excluded page opens, its data has already reached the browser even if no screenshot or text is kept; stopping the request keeps it out.
+
+**Result:** `/checker` amends X27 for points 2 and 3. The maker builds unit `erp-view-guard` in two stages: first the two new modules and their tests; then the wiring into `browser/session.py`, the crawl stages and the run entry points, after the `wave/d137-fixes` fix commit, because both change `browser/session.py`. Dual check as in D-139.
+
+**Changes-authorized:**
+- New files `src/autotester/browser/view_only_guard.py` and `src/autotester/schema/view_only_guard.py`, and their tests.
+- `qa/contracts/explore.md`, and the contract that governs case runs if the checker places point 2 there: amendment by `/checker`.
+- In-place edits at the case-run entry points, `src/autotester/ui/routes_runs.py` and the CLI run command, and their tests.
+- Everything D-139 authorized stands.
+
+No enforcement path.
+
+**Links:** D-138, D-139
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno, bana do")

@@ -6387,3 +6387,29 @@ Context (maker): both coordinators passed, cycle 0. Their verdicts are `qa/verdi
      - Sizes today: `browser/session.py` 298 lines, `browser/role_probe.py` 293, `schema/project.py` 297, `schema/crawl.py` 299. A new source file needs Umesh's OK by name; the maker asks him before one is created.
      - `Project.allows_domain` (`schema/project.py:294`) is a suffix match, so the ERP project will declare `www.vidysea.com` only.
 **Status:** folded 2026-11-22 by /checker (contract maintenance, D-139) -> `qa/contracts/explore.md` X27(a)-(n). The five asks: (a) the method stop -> X27(c) to (h); (b) the path limit -> X27(i) and (j); (c) the download stop -> X27(k); (d) declared refused names -> X27(l); (e) the honest record -> X27(m); the opt-in declaration (a project that does not declare it behaves as today) -> X27(a) and (b); "unchanged" -> X27(n). Rulings on the seven maker notes: (1) popup, new tab, service worker and `role_probe.py:166` hook -> accepted and tightened: X27(e) (context-wide stop, and with the `HopWatch` hook attached a top-level POST is still stopped, because its `route.fetch` would otherwise send it ahead of the guard) and X27(f) (service workers blocked, including one left in the profile by an earlier unguarded session); (2) fail closed -> accepted, X27(h), and widened to cover the login case, so nothing is sent if the guard cannot be confirmed; (3) websocket -> refusal required, not optional: the installed Playwright is 1.62.0 (`uv.lock`) and its package has `route_web_socket` on both page and context, X27(g), and the report states what is not covered, X27(m)(3); (4) path read as a plain prefix -> rejected, X27(i) is by whole segments with a normalisation list and a table that fails the prefix reading in both directions; (5) guard with `ALLOW_WRITES` -> accepted and tightened, X27(b) refuses it at load with `test_account` too and with `crawl_typing: true`; (6) file sizes and a new source file -> no contract line (the contract names no file; a new file needs Umesh's OK by name, asked by the maker); (7) `allows_domain` is a suffix match -> no amendment to it (X7, unchanged); X27(i) applies the path limit on every host the project allows, and the ERP project declaring `www.vidysea.com` only is a project-file matter.
+
+## 2026-11-22 — ERP view-only guard, follow-up (D-140): case runs refused on a guarded project; out-of-limit pages stopped at the network
+
+The maker put three points to Umesh, verbatim:
+> "1. **Do nayi code files banau?** Purani files 300-line ki had par hain (`session.py` 298, `project.py` 297, `crawl.py` 299).
+>    - src/autotester/browser/view_only_guard.py: browser par rok lagana (requests, websocket, service worker, downloads) aur roki gayi cheezon ki ginti.
+>    - src/autotester/schema/view_only_guard.py: project ka guard declaration aur "ye path andar hai ya bahar" ka test."
+> "2. **Guard wale project par normal test case runs bhi band karu?** X27 sirf crawl ko view-only banata hai; UI ka Run button ERP par ab bhi likh sakta hai. Meri salah: haan, band."
+> "3. **Admin / Finance page ko khulne se pehle hi network par rok du?** Abhi ka rule: page khul jaaye to turant wapas, bina screenshot ya text ke. Meri salah: haan, pehle hi rok do, taaki wo data browser tak aaye hi nahi."
+
+Umesh, verbatim:
+> "haan teeno, bana do"
+
+- Maker ask: amend X27 for points 2 and 3, each falsifiable in both directions:
+  - (a) on a project that declares the guard, an ordinary case run is refused at every entry point before a browser starts, with a named reason, and the refusal is recorded as neither a product failure nor a tool failure;
+  - (b) a request for a path outside the limit is stopped at the network, so the excluded page's content never reaches the browser.
+  - The no-fire entry "case runs on a guarded project are not made view-only" no longer holds.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - The crawl signs in by running the project's login case. A refusal of case runs must not stop that.
+  - The ERP project's four public-page cases live in the same project, so they are refused too. Umesh's words were "normal test case runs bhi band".
+  - The refusal is lifted only by removing the guard declaration from the project file. No flag was asked for or approved.
+  - Entry points the maker knows of: `src/autotester/ui/routes_runs.py::trigger_run` and the CLI run command. The cross-role runner (`stages/cross_role_runner.py::run_scenario`) has no caller today. The checker may know more.
+  - The ERP is a Next.js App Router app. A click on an in-app link changes the address without a document request and fetches the page's data by GET on the same path (`?_rsc=`). A stop on document requests alone would not keep an excluded page's data out, and the existing rule for landing outside the limit (X27(j): recorded, returned from, no node, no screenshot, no page text) is still needed as the second layer.
+  - Whether the network stop also covers API paths that serve an excluded page (for example a GET under `/erp/api/` used only by Finance) was not asked of Umesh. The declared excluded paths are `/erp/admin` and `/erp/finance`.
+  - Same-host requests outside `/erp` (a site logo, a favicon) are not excluded pages. Stopping them is safe but can change how a page looks.
