@@ -3244,3 +3244,32 @@ No ARCHITECTURE.md prose changes, and no enforcement path.
 **Links:** D-134, D-135, D-040, qa/contracts/explore.md, projects/pathlynks-counsellor/crawl/crawl_01M7AATSQ41082NK2JXF8WK2KT, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-13, verbatim quote above; plan approved 2026-11-14)
+
+## D-137 | 2026-11-14 | type: decision | status: ACTIVE
+
+**What:** Umesh answered the open decisions of the crawl build and approved the report-build plan (Group 12) in chat on 2026-11-14. His answers, each quoting the option he picked:
+1. **Same-origin Pay now / Checkout (X21(d)(2), AT-1435):** "Option A, dabane do: checkout ka pura flow test hoga, gateway page tak." On the two Pathlynks test demo accounts a crawl may press a same-origin Pay now or Checkout control under ALLOW_WRITES; an off-domain payment gateway stays refused by X7 (F-108 unchanged). Anything the site itself records on the test account is accepted.
+2. **Crawl summaries with logged-in route names:** "Option A, haan: crawl history repo mein rahegi". They may be committed to the public repo after a scan for secrets and personal data.
+3. **Counsellor typed crawl values:** "Option A, AI values". The counsellor crawl uses model-written values under X19 as built; the stated X19(l) limit (a person name with no email, phone or name-field shape in a title can reach the model) is accepted.
+4. **One new source file for the extra value guards:** approved ("haan, ek file, stages/synthetic_guards.py jaisi kuch"). It holds the X20 guard holes (AT-1449, AT-1436) and the per-record-title rule (option C of decision 3).
+5. **VS Code memory incident:** "Option A: sirf is workspace mein ye extension disable kar do." Python Environments (`ms-python.vscode-python-envs`) is disabled for this workspace only; Umesh does it in the editor (Disable (Workspace)).
+6. **Report build (Group 12):** "yes for all". The plan section "Report build" is approved with all six of its decisions: AI-written title, suggestion and severity on test demo accounts; quoting on-screen text up to 300 characters, scrubbed; re-checks written from the team's issues, labelled and kept out of recall; the accounts list; vidysea.com Further Studies as its own project; the new files the spec lists.
+7. **Environment label:** "dev is preprod". dev-new.vidysea.com is pre-production, so the project `pathlynks-counsellor`, labelled production, carries the wrong label; `pathlynks-prepod` is right.
+8. **Swallowed MemoryError inside session.goto (AT-1447):** "hnnn". Fix it.
+
+**Why:** These were the human gates and choices left open by the crawl build (D-134, D-135, D-136) and by the report-build plan. The checker raised item 1 as a HUMAN_GATE; items 3 and 4 decide how much student data may leave in the typed-value payload; item 6 is the plan approval the maker plan gate needs before any Group 12 code.
+
+**Result:** Items 1, 4, 7 and 8 become maker units after the current push: `/checker` amends X21(d)(2) first, then the builds. Item 2 is applied with the push of the crawl build. Item 5 is Umesh's editor action. Item 6 starts the Group 12 plan gate: intent, spec, plan, `qa/gates/plan-approved-g12.md`, then the `/checker` contract `qa/contracts/report-parity.md`. The backlog pause in `qa/.paused` stays; these are approved scoped work.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md` X21(d)(2), by `/checker`.
+- New file `src/autotester/stages/synthetic_guards.py` (approved by Umesh 2026-11-14).
+- `projects/pathlynks-counsellor/project.json` environment label.
+- The explore stage module that holds `session.goto` handling, edited in place.
+- `docs/ARCHITECTURE.md` line 66 (Group 11 is built, not planned), and the Group 12 docs and new files named by the report-build plan, each listed again in its spec before it is created.
+
+No enforcement path.
+
+**Links:** D-134, D-135, D-136, D-094, D-106, D-128, AT-1435, AT-1436, AT-1447, AT-1449, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-14, verbatim quotes above)
