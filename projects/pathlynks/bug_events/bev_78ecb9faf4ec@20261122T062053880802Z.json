@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "event_id": "bev_78ecb9faf4ec",
+  "bug_key": "bug_29300dd5e43d",
+  "kind": "case_changed",
+  "ref": "case/case_efaed2c0eb91/deleted",
+  "at": "2026-11-22T06:20:53.880802Z",
+  "actor": "system:bug-loop",
+  "run_id": "run-01M80YJE1JVPQ65HM1WDRNTRSR"
+}
