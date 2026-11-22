@@ -6456,3 +6456,29 @@ Source: read-only reviews by `senior-software-engineer` and `ai-engineer` of `wa
 8. AMEND: X27(i) now reads the path as a series of decodings to a fixed point (at most 5; no fixed point is outside) and drops trailing dots and spaces for the excluded test only. The two tests now differ in that one respect. The checker also applies the allowed test to every reading (beyond the ask), or `/erp/%252e%252e/finance` would pass. Table rows added both ways.
 9. AMEND: X27(i) says the path test never raises and an unparsable string reads as outside; X27(j)(2) says an unparsable `href` is not pressed.
 10. AMEND: X27(i) says any string that is not an absolute `http(s)` URL or a single-slash path reads as outside (not allowed, excluded); X27(p)(1) says the network stop asks only absolute `http(s)` request URLs, so `data:`, `blob:`, `about:` still load; X27(j)(2) keeps `javascript:`, `mailto:` and similar hrefs pressed as before.
+
+## 2026-11-22 — Three crawler fixes for depth (D-141): shared controls once, submit after typing, overlay closed on return
+
+The maker put three points to Umesh, verbatim:
+> "1. **Har screen par sirf 25 actions ki had.** Ye code mein fixed hai, command se badli nahi ja sakti (crawl.py:70). Har page ke header aur sidebar ke hi ~25 button hain, to had wahin khatam ho jaati hai. Page ke apne button zyadatar dabte hi nahi."
+> "2. **"Bharo, phir submit karo" wala step hai hi nahi.** Fields bhar jaate hain, par submit button line mein peeche reh jaata hai. `/settings` ka "Save Changes" aur `/resource-library` ka "Find Best Matches" kabhi dabe hi nahi. Submit / Send naam ke button crawl ke aakhir ke liye rakh diye jaate hain, aur wo aakhir aaya hi nahi."
+> "3. **"Take a tour" dabate hi screen chhoot jaati hai.** Tour ka overlay khulta hai, tool use nayi screen samajh leta hai, wapas nahi aa pata aur poori screen chhod deta hai. Isi wajah se "40 screens" asal mein lagbhag 16 pages hain; baaki overlay aur dialog ki ginti hai."
+> "**Had:** header/sidebar ke button poore crawl mein ek baar dabein, har screen par nahi. Tab 25 ki had page ke apne button par lagegi."
+> "**Submit:** fields bharne ke turant baad usi form ka submit dabe. Iske saath ek sawaal: demo account par Submit / Send naam ke button bhi turant dabne du? Pay, Delete, Logout pehle jaise ruke rahenge."
+> "**Tour:** wapas aate waqt overlay ek baar band kare (Skip / Close), phir aage badhe."
+
+Umesh, verbatim:
+> "haan teeno theek karo"
+
+- Maker ask: criteria for the three fixes, each falsifiable in both directions:
+  - (a) a control that belongs to the shared header or sidebar is tried once in the whole crawl and does not use up another screen's per-screen limit; a control that only looks alike but leads elsewhere on another screen is still tried there;
+  - (b) on a project with typing on, after a form's fields are filled its submit control is pressed in the same visit, with the typed values still in the fields; the stops that exist today still hold (never-click names such as Logout, the destructive list, payment stopping at the gateway, the host re-check after a typed action); a form whose submit is stopped is recorded as filled and not submitted, with the reason;
+  - (c) when a return lands on the same page with an overlay open, the overlay is closed once and the screen's remaining controls are tried; a return that lands on a different page still ends as it does today; no screen is accepted as "the same" on a partial match.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - Umesh's line did not separately answer the question about controls named Submit or Send. The maker reads D-134 ("type and submit allowed" on the test demo accounts) as covering it. Today `defer_destructive` parks such names until the end of the crawl.
+  - Facts from the 22 Nov crawl `crawl_01M81MVR3DS8CDGH8MKD8854TF` (read-only digs): 24 values typed on 13 screens, no submit control pressed; "Save Changes" and "Find Best Matches" have no edge and carry the hole reason `bound:per_node_action_cap`; all six `aborted_error` nodes follow a "Take a tour" press or a press made inside the tour; 40 node ids are 16 URL templates.
+  - The data has no mark for a submit: no edge kind and no link from a network row to a press. A report can say "no submit control has an edge", not "no data was sent". A criterion that a submit press is recorded as such would close that.
+  - `return_to` writes only "a different screen" when it fails, without the id or template it landed on. Recording both would make the next failure readable.
+  - The per-screen limit has no command-line switch. Umesh's earlier rule (D-134) is no fixed cap while screens remain; whether the per-screen limit should also be settable was not asked.
+  - The saturation stop counts node ids. With overlay states counted as screens it never fires (longest gap 32 actions on 22 Nov), which is why the runs use `--stop-after-no-new 0`.

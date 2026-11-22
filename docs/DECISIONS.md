@@ -3347,3 +3347,27 @@ No enforcement path.
 **Links:** D-138, D-139
 
 **Approved-by:** Umesh (chat 2026-11-22: "haan teeno, bana do")
+
+## D-141 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved three crawler fixes with one line: "haan teeno theek karo". The three points as shown to him:
+1. A fixed limit of 25 actions per screen (`schema/crawl.py:70` `per_node_action_cap`, no command-line switch). The header and sidebar controls of every page use it up, so a page's own controls are mostly never pressed. Fix shown: header and sidebar controls are pressed once in the whole crawl, not on every screen, so the limit goes to the page's own controls.
+2. No "fill, then submit" step. Fields are filled, the form's submit control waits in line behind the other controls and is not reached ("Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` were never pressed on 22 Nov). Controls named Submit or Send are parked until the end of the crawl. Fix shown: right after the fields are filled, the same form's submit is pressed.
+3. "Take a tour" opens an overlay that the crawler counts as a new screen. It cannot return and abandons the screen: all six abandoned screens of the 22 Nov crawl, and its 40 recorded screens are about 16 pages. Fix shown: on return, close the overlay once (Skip or Close), then continue.
+
+In the same message the maker asked whether controls named Submit or Send may be pressed at once on the demo account, with Pay, Delete and Logout staying stopped. Umesh's line did not answer that separately. The maker reads D-134 (type and submit allowed on the test demo accounts) as covering it; `/checker` rules on that reading.
+
+**Why:** The 22 Nov uncapped, typed crawl of production Pathlynks typed 24 values, submitted no form, and explored 10 of the 39 known student screens. Read-only digs traced that to these three code limits, not to the product or to the time given.
+
+**Result:** `/checker` writes the criteria in `qa/contracts/explore.md`. The maker builds one unit, `crawl-depth`, with tests first; then review, check, merge, and a fresh crawl under a new one-day approval. Test runs wait until no crawl is running, because a crawl runs alone on this machine.
+
+**Changes-authorized:**
+- In-place edits in `src/autotester/stages/explore_return.py`, `explore_typing.py`, `explore_node.py` and `explore_traversal.py`; where the limit itself is touched, `src/autotester/schema/crawl.py` and `src/autotester/cli_crawl.py`; their existing test files.
+- `qa/contracts/explore.md`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-134, D-137
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno theek karo")
