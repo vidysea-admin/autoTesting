@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import is_resource_exhaustion
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, FormField, ScreenEdge, TypedValueRecord
 from autotester.stages import explore_summary
@@ -177,6 +178,8 @@ def replay_fills(rt: ExploreRuntime, node_id: str, *, skip: str | None = None) -
         except NavigationRefused as exc:  # X7: the guard refused the fill itself
             return _refusal_of(rt, node_id, typed.element, typed.action, exc)
         except Exception as exc:
+            if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+                raise
             return (f"re-issuing the recorded value for {typed.element.selector!r} raised "
                     f"{type(exc).__name__}: {exc}")
         # X7 after EVERY action: a fill whose `onchange` auto-submits can leave
@@ -231,6 +234,8 @@ def perform(rt: ExploreRuntime, edge: ScreenEdge) -> str | None:
         except NavigationRefused as exc:
             return _refusal_of(rt, edge.from_node, typed.element, edge.action, exc)
         except Exception as exc:
+            if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+                raise
             return (f"re-issuing {edge.name or edge.target!r} raised "
                     f"{type(exc).__name__}: {exc}")
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
@@ -245,6 +250,8 @@ def perform(rt: ExploreRuntime, edge: ScreenEdge) -> str | None:
     except NavigationRefused as exc:
         return _refusal_of(rt, edge.from_node, element, edge.action, exc)
     except Exception as exc:
+        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+            raise
         return (f"re-performing {edge.name or edge.target!r} raised "
                 f"{type(exc).__name__}: {exc}")
     rt.session.settle(timeout_ms=rt.bounds.settle_ms)

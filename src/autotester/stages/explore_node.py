@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 from autotester.browser.observe import observe
 from autotester.browser.secrets import host_of
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import is_resource_exhaustion
 from autotester.schema.crawl import CrawlIssue
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind, NodeStatus
 from autotester.schema.screen_graph import ElementRef, ScreenEdge, ScreenNode
@@ -111,8 +112,7 @@ def _enqueue(rt: ExploreRuntime, new: ScreenNode, edge: ScreenEdge) -> None:
         return
     if rt.frontier.screens_found >= rt.bounds.max_screens:
         return
-    new = new.model_copy(update={"discovered_by": edge.id,
-                                 "screenshot_ref": capture(rt, new)})
+    new = new.model_copy(update={"discovered_by": edge.id, "screenshot_ref": capture(rt, new)})
     rt.nodes[new.id] = new
     rt.discovery[new.id] = edge
     rt.store.add_node(persisted.scrubbed(rt, new))
@@ -159,6 +159,8 @@ def try_action(rt: ExploreRuntime, node: ScreenNode, el: ElementRef) -> ScreenEd
     except NavigationRefused as exc:
         return record_edge(rt, node, el, action, EdgeOutcome.OFF_DOMAIN_REFUSED, str(exc))
     except Exception as exc:
+        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+            raise
         return record_edge(rt, node, el, action, EdgeOutcome.ERRORED,
                            f"{type(exc).__name__}: {exc}", error_class=type(exc).__name__)
     if drain(rt, node.id):

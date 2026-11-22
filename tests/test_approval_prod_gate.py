@@ -25,12 +25,13 @@ from autotester.core.consent import ApprovalRequired
 from autotester.core.paths import ProjectPaths
 from autotester.schema.approval import RunApproval
 from autotester.schema.crawl import CrawlBounds
-from autotester.schema.enums import ApprovalKind
+from autotester.schema.enums import ApprovalKind, WritePolicy
 from autotester.schema.project import Project, SecretRef
 from autotester.schema.screen_graph import ElementRef, ScreenNode
 from autotester.stages import explore_summary
 from autotester.stages.explore import run_crawl
 from autotester.stages.explore_consent import covering_approval
+from autotester.store.filestore import read_json
 from autotester.store.project_store import ProjectStore
 
 BOUNDS = CrawlBounds()
@@ -102,6 +103,22 @@ def test_pathlynks_declares_production_and_prepod_does_not() -> None:
     pre = json.loads((root / "pathlynks-prepod" / "project.json").read_text(encoding="utf-8"))
     assert live["production"] is True
     assert pre.get("production", False) is False
+
+
+def test_dev_new_counsellor_project_is_labelled_pre_production() -> None:
+    """D-137 item 7 (Umesh 2026-11-14: "dev is preprod"): dev-new.vidysea.com is pre-production,
+    so the counsellor project carries `production: false`, like `pathlynks-prepod`. Its write
+    policy and crawl_typing declaration are separate decisions and do not move."""
+    root = Path(__file__).resolve().parents[1] / "projects"
+    counsellor = read_json(root / "pathlynks-counsellor" / "project.json", Project)
+    prepod = read_json(root / "pathlynks-prepod" / "project.json", Project)
+    assert counsellor is not None and prepod is not None
+    assert counsellor.production is False
+    assert prepod.production is False
+    assert counsellor.base_url == prepod.base_url
+    assert counsellor.write_policy is WritePolicy.ALLOW_WRITES
+    assert counsellor.crawl_typing is True
+    assert "PRODUCTION" not in counsellor.description
 
 
 def _crawl(tmp_path: Path, project: Project, store: ProjectStore):

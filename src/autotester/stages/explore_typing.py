@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 from autotester.browser.observe import observe
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import is_resource_exhaustion
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import (
     ElementRef,
@@ -53,7 +54,9 @@ def _own_value(rt: ExploreRuntime, selector: str) -> str:
     sent to the model, cached, or recorded by this module."""
     try:
         return rt.session.field_value(selector)
-    except Exception:
+    except Exception as exc:
+        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+            raise
         return ""
 
 
@@ -138,6 +141,8 @@ def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object,
     except NavigationRefused as exc:
         return record_edge(rt, node, el, action, EdgeOutcome.OFF_DOMAIN_REFUSED, str(exc))
     except Exception as exc:
+        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+            raise
         return record_edge(rt, node, el, action, EdgeOutcome.ERRORED,
                            f"{type(exc).__name__}: {exc}")
     rt.session.settle(timeout_ms=rt.bounds.settle_ms)
@@ -163,6 +168,8 @@ def _attempt(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, planned: str 
     try:
         _type_one(rt, node, el, planned)
     except Exception as exc:
+        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
+            raise
         record_edge(rt, node, el, Action.SELECT if el.role == "combobox" else Action.FILL,
                     EdgeOutcome.ERRORED, f"{type(exc).__name__}: {exc}")
 
