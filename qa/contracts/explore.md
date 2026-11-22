@@ -13,7 +13,10 @@ declared test accounts X21, AI-written typed values X19-X20, the saturated stop 
 X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place), and D-137 (2026-11-22 fold: X21(a) and
 (d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26), and D-138 and D-139 (2026-11-22: X27, the opt-in
 view-only guard), and D-140 (2026-11-22: X27(o) case runs refused on a guarded project, X27(p)
-out-of-limit requests stopped at the network; X27(a), (d), (h), (i), (j), (m), (n) amended in place).
+out-of-limit requests stopped at the network; X27(a), (d), (h), (i), (j), (m), (n) amended in place),
+and D-141 (2026-11-22: X28, the three crawl-depth fixes: shared page chrome pressed once, a filled form's
+submit pressed right after its fields, an overlay met on return closed once; X10-b's last paragraph
+amended; one point held for Umesh in X28(b)(5)).
 
 ## Purpose
 
@@ -159,7 +162,9 @@ when ALL FOUR hold, each alone being a refusal:
 Typed actions are first-class crawl actions: each records an edge (`FILL`/`SELECT`,
 `SAME_SCREEN` or `NAVIGATED`) and counts toward `max_actions` and the per-node cap (X4 binds
 typing exactly as it binds clicks). The click loop still runs after the pre-pass, so a filled
-form's submit is exercised under the same X5 matrix as before. The verify grep's exception is
+form's submit is exercised under the same X5 matrix as before. **Amended 2026-11-22 (D-141):** a
+filled form's submit is no longer left to the click loop: it is pressed right after the form's fields
+(X28(b)), under the same X5 matrix and the same typing gate. The verify grep's exception is
 exactly `explore_typing.py` — no other module may import or re-implement the typing behaviour
 (one concept, one place).
 
@@ -1302,6 +1307,223 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
      criterion; (p) stops what the declaration names, and the report line of (m)(3) says a GET not
      under an excluded path is not stopped.
 
+### X28 — Depth: the per-screen limit goes to a page's own controls, a filled form is submitted, an overlay met on return is closed once
+(D-141, Approved-by Umesh 2026-11-22: "haan teeno theek karo"; unit `crawl-depth`; `serves:` O4, an
+honest and complete crawl, and D-134 rule 2, explore the whole portal. Why: the 22 Nov typed crawl of
+Pathlynks, `crawl_01M81MVR3DS8CDGH8MKD8854TF`, typed 24 values on 13 screens, pressed no submit
+control, carried 168 holes `bound:per_node_action_cap` (the header and sidebar use the 25 up on every
+screen), left "Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` with no
+edge, abandoned its six `aborted_error` screens after a "Take a tour" press, and its 40 recorded
+screens were 16 page routes.) Three fixes, each judged on its own, then the records and what must not
+move. **Criticality: HIGH.** (b) makes the crawler press submit controls on production test accounts,
+which no earlier criterion let it do; removing or weakening (e) is a CRITICAL amendment (a human
+decides), never routine.
+**How it is judged.** (a)-(c) and (e) with a stubbed session for the logic, and each at least once with
+a local fixture site driven by a real Chromium through `BrowserSession` (X3's precedent). **The fixture
+server's own record of the requests it received, with the field values each carried, is the ground
+truth for (b)**; the crawl's own counters alone prove nothing. Every sub-criterion is falsifiable both
+ways: the thing happens, and the neighbouring thing that must not happen does not. Sabotage per part:
+turning the part off (or widening it) must fail a named assertion. No model is involved in any of it
+(X12, X19(f)): none of the three decisions reads a model reply.
+- **(a) Shared page chrome is pressed once in the whole crawl and never spends a screen's limit.**
+  1. **Words.** A control is **chrome** when it sits inside a page header, navigation or sidebar: a
+     `<header>`, `<nav>` or `<aside>` element, or an element with role `banner`, `navigation` or
+     `complementary`, or inside one. Two controls are **the same control** when role, accessible name
+     and, for a link, resolved target are equal (the selector is not part of it: it carries
+     positions). A chrome control is **tried** when it was pressed or typed with an outcome other than
+     `errored`. A chrome control the crawl has already tried is **shared**. (The chrome test and the
+     identity are the checker's choice, so that "looks alike but leads elsewhere" can be falsified;
+     the maker may contest them by feedback.)
+  2. **Once.** Over the whole crawl, a chrome control has at most one press edge whose outcome is
+     not `errored`. **Falsifiable (fixture):** four pages each with the same header (links Home and
+     Help, a button Notifications) and the same sidebar (a link to each page): `edges.jsonl` holds
+     one such edge per control, not four, and every screen the pressed links reach is still found
+     exactly once. A crawl whose pages repeat their chrome ends with fewer actions than the
+     pre-amendment crawl of the same fixture; every action counts toward `max_actions` as before.
+  3. **The limit is the page's own.** A press or a typed field of a chrome control, including the one
+     that is the first of its kind, counts toward no screen's `per_node_action_cap` and is not
+     counted in the number coverage reads as tried on the screen (`bound:per_node_action_cap` appears
+     on a screen only when the crawl really stopped for the limit there). **Falsifiable:** limit 3, a
+     screen with 5 controls of its own and 6 chrome controls: 3 of its own controls are tried on
+     the first screen visited and on every later one; limit 25 and a screen whose 10 own controls are
+     all tried: it carries no `bound:per_node_action_cap` hole, although chrome presses were made
+     from it. The old behaviour (chrome first, own controls cut off) fails both.
+  4. **Not the same control, still tried.** (i) A control outside chrome (page body) with the same
+     role and name on three screens, leading to three different pages, is pressed on each of the
+     three. (ii) A chrome link with the same name as another screen's but a different target is
+     pressed on the screen where its target differs. (iii) A control that is in the header on one
+     screen and in the body of another is pressed on the screen where it is in the body. **Known
+     limit, stated not hidden:** a chrome button with an unchanged name whose effect depends on the
+     screen is pressed once only; chrome links are told apart by target.
+  5. **A refusal is never a skip.** A chrome control the deny rules refuse (never-click such as
+     Logout, account destroy, the destructive list under `TEST_ACCOUNT`, an off-domain link) is
+     recorded refused on every screen where it appears, exactly as today, and never as shared. One
+     that the destructive list only reorders (`ALLOW_WRITES`, PS2) is parked once in the whole crawl
+     and pressed once at the end, not once per screen. A try that ended `errored` does not make
+     the control shared: it is tried again on the next screen it appears on.
+  6. **Typing.** A typeable chrome field (a header search box) is typed once, with its form's submit
+     pressed in that visit (b); on later screens it is skipped as shared.
+  7. **Records.** (i) Every skipped appearance is a row in a list of its own in the coverage record
+     (outside `holes`): the screen id, the selector, the name and the screen id on which the control
+     was pressed. None carries a reason beginning `bound:`. (ii) A chrome control counts once in
+     `controls_discovered` and once in `controls_exercised`, at the screen where it was pressed; its
+     skipped appearances are in neither, so V7(c)'s books still balance and the percentage never
+     counts a press that was not made. (iii) `crawl.json` carries the number of skipped
+     appearances as `shared_skipped` (the name is the checker's choice). This reads
+     `coverage.md` V7(a)'s "every distinct candidate control on every screen reached" as
+     "every distinct control, a shared one once"; V7 needs a pointer line (a checker follow-up).
+  8. **No chrome, no change.** A fixture with no header, nav or aside produces the same
+     `nodes.jsonl` and `edges.jsonl` as before this amendment.
+- **(b) On a project with typing on, a form's submit is pressed right after its fields are filled,
+  with the typed values still in them.** (Applies where X10-b types: `crawl_typing`, not `READ_ONLY`.
+  With typing off nothing is "right after" anything and the click loop treats every control exactly
+  as before.)
+  1. **Which control.** A form's submit control is the submit button of the HTML form that holds the
+     fields the crawl typed (a `button` of type submit, one with no type, or an `input` of type
+     submit, inside that form), looked up on the page as it is after the typing, so one that was
+     disabled or absent until the form was valid counts. A button outside every form is not one: it
+     stays in the click loop. Two forms on one screen: each form whose fields were typed gets its own
+     submit; a form none of whose fields was typed is left to the click loop.
+  2. **When, and with what in the fields.** The press comes after the last field of that form is
+     typed and before any other press on that screen. **Falsifiable (fixture):** a form with two
+     text fields and a select, a submit button and, beside it, three other buttons: the fixture
+     server receives the form exactly once, carrying each typed value (the post-guard value
+     in `typed_values.jsonl`, X20(e)), and in `edges.jsonl` the submit edge comes after the form's
+     `fill`/`select` edges and before any other `click` edge from that screen. The same with a field
+     whose accessible name is its own value (an unlabelled text input, so typing changes the screen's
+     signature): the request still carries every value, so the typing may not reload the page
+     between a field and the submit. A page that clears its fields on a reload shows it.
+  3. **It counts and it is bounded.** The press spends one action (`max_actions`) and one of the
+     screen's own limit (it is the page's own control, (a)(3)); a bound that latched before it (X4)
+     stops it, and the form is recorded not submitted with reason `bound:<name>`. A press that
+     lands off-domain is `OFF_DOMAIN_REFUSED` with a `NAVIGATION` issue, then recovery, no node
+     (X7); one that navigates to a new screen enqueues that screen like any press.
+  4. **Recorded as a submit.** The edge of this press carries a mark of its own, a field and not a
+     phrase in free text, saying it is a submit (`is_submit`, the name is the checker's choice);
+     it is absent or false on every other edge, a graph written before loads, and the same mark sits
+     on a submit pressed by any other path. A report can therefore state how many submits were
+     pressed without parsing words.
+  5. **A submit the destructive list names is not pressed at once. HUMAN_GATE.** If the submit
+     control's name matches the destructive list (X5; today `submit` and `send` are on it, as are
+     `pay`, `approve`, `publish`, `delete`), it is **not** pressed right after the typing: it takes
+     the path it has today (parked, pressed once at the end of the crawl under `ALLOW_WRITES`; refused
+     under `TEST_ACCOUNT`; never under `READ_ONLY`) and its form is recorded `not submitted` with
+     reason `deferred_destructive`. This holds until Umesh answers the question below; a "Save
+     Changes", "Find Best Matches", "Search", "Apply" or "Update" is not on the list and is pressed
+     at once. **Why held.** PS2 (`permission-surface.md`, D-040 verbatim) says every destructive
+     action comes after every non-destructive one and "a unit may not re-scope or soften it; changing
+     it needs a superseding decision"; D-134 allows submitting but lists the deny-list as unchanged;
+     D-141 records that Umesh's line did not answer the question. **The question for Umesh:** *Demo
+     account par jis button ka naam Submit ya Send hai, kya wo form bharte hi turant dabaye? Abhi ye
+     crawl ke aakhir mein dabte hain (D-040, "destructive last"). Turant dabane ke liye D-040 ko
+     supersede karna padega. Option A: haan, sirf Submit aur Send, aur sirf us form ka jo abhi bhara
+     gaya; Pay, Delete, Approve, Publish, Logout pehle jaise. Option B: nahi, Submit/Send aakhir mein
+     hi. Dhyan: counsellor ya student account par /messages ka "Send" bhara hua synthetic message us
+     insaan ko bhejega jo conversation mein dusri taraf hai.* If A, the checker writes the amendment
+     (a one-line change here and in PS2's amendment log, under a superseding decision); if B, this
+     part stays as written. **Falsifiable (both directions):** a form whose submit is "Save changes"
+     is pressed at once; the same form with the submit named "Submit", and again "Send", is not
+     pressed at once, is recorded `deferred_destructive`, and is pressed (as today) only after every
+     non-destructive control of the crawl; "Pay now" and "Delete" as a form's submit behave as
+     "Submit" does.
+  6. **A form filled and not submitted says why.** For every form with at least one typed field the
+     crawl keeps one record of its own in the crawl directory (one JSON line per form, `forms.jsonl`;
+     the name is the checker's choice) carrying the crawl id, the screen id, the number of fields
+     typed, whether it was submitted, the id of the submit edge when it was, and, when it was not,
+     exactly one reason from this closed set: `no_submit_control` (the form has none, or the typed
+     fields sit in no form); `submit_unavailable` (not visible, disabled or covered when its turn
+     came); `refused:<rule>` (never-click, account destroy or the deny list refused it, the rule named
+     as the refusing edge names it); `deferred_destructive` (5); `bound:<name>` (3); `lost_screen`
+     (the crawl could not return to the screen before the press); `off_domain` (a typed action of the
+     form ended off-domain, X7, so the form is not submitted). **Falsifiable, one fixture per reason,
+     and the books:** `forms_filled == forms_submitted + forms_not_submitted` on a fixture where at
+     least four reasons occur; a record with no reason, or one outside the set, fails.
+- **(c) A return that lands on the same page with an overlay open closes the overlay once, and the
+  screen's remaining controls are tried.** (The "Take a tour" case: the press opens a tour layer, the
+  crawl records it as a new screen, and its return then went back off the page and abandoned the
+  screen.)
+  1. **When.** Only when the return lands on a page whose templated URL path equals the screen's
+     (X3's `url_template`) and the page shows an overlay (an element with role `dialog` or
+     `alertdialog`, or `aria-modal="true"`, or a full-page veil that covers the screen's own
+     controls, the state `_report_overlay` already reports as AT-227) and the screen's own signature
+     does not match. A landing on a different `url_template` closes nothing and ends as today.
+  2. **What is pressed.** One control inside the overlay, visible, enabled and not covered, whose
+     accessible name, folded as the deny-list folds names, equals one of: `skip`, `skip tour`, `skip
+     the tour`, `close`, `close tour`, `close dialog`, `dismiss`, `dismiss tour`, or whose
+     `aria-label` is `Close` (the set is the checker's choice; Umesh named "Skip / Close"). The whole
+     name must equal one of them: "Skip to main content" and "Close account" are not. If several,
+     the first in page order. If none, nothing is pressed and the return ends as today.
+  3. **Once.** At most one close press per return, whatever rung of the return it falls on (before
+     the back step, after it, or after the reload). **Falsifiable:** an overlay that comes back at
+     once (and one that a reload of the page shows again) is closed once per return, the return
+     then ends as today, and the close control is pressed at most once for that return (fixture
+     count). It is an action under X4: checked before the press and counted toward `max_actions`; it
+     spends none of the screen's own limit.
+  4. **The screen is the screen only on a full match.** After the close the browser is on the screen
+     only when its structural signature equals the screen's id, X3 whole, with no tolerance for a
+     near match. **Falsifiable:** a fixture whose page, after the overlay is closed, differs from
+     the recorded screen by one control: the return does not accept it, the press is still recorded,
+     and the screen ends as lost (5). The tour overlay's own state (what "Take a tour" opened) stays
+     a screen of its own as X3 says; returning to it with its overlay open closes nothing.
+  5. **When it works.** **Falsifiable (fixture):** a page with controls A (opens a tour overlay with
+     Next and Skip, which a reload shows again), B and C: after A the overlay is closed once, B and C
+     are pressed, the screen ends `explored` (not `aborted_error`), no "lost this screen"
+     `NAVIGATION` issue is filed, and the closing press is an edge from the screen whose reason
+     says `overlay closed on return` (the text is the checker's choice) and which `crawl.json` counts as
+     `overlays_closed`. The old behaviour (back, reload, replay, abandon) fails it.
+  6. **When it does not.** A return that lands on a different page, or on the right page whose overlay
+     has no control (2) or whose only dismiss control is refused by the safety rules (never-click,
+     account destroy, the destructive list: a control named "Delete tour"; and a "Close" that is
+     behind the veil), ends as it does today: the screen is `aborted_error`, a `NAVIGATION` issue
+     is filed, no close is pressed.
+  7. **A failed return says where it landed.** The text a failed return records (the `ReturnLost`
+     edge's reason, the `NAVIGATION` issue, and the cause kept for the crawl's own use) names the
+     templated URL path and the screen id of the page it landed on, the id the crawl's own identity
+     function gives that page (X3), after the last rung tried. **Falsifiable:** a return whose back
+     step lands on an already crawled page Q: the reason contains Q's `url_template` and Q's node
+     id; one that lands on an unknown page contains its template and the id it would be given. On a
+     project with the X27 guard declared the record holds nothing that X27(j)(3) withholds (a
+     template and an id, no page text).
+- **(d) The three fixes show in the crawl's own records.** `crawl.json` and the crawl summary written
+  at the end (`explore_summary.write`) carry these whole numbers, and each equals what the graph
+  holds: `shared_skipped` (a), `forms_filled`, `forms_submitted`, `forms_not_submitted` (b), and
+  `overlays_closed` (c). **Falsifiable:** each number on the (a), (b) and (c) fixtures equals a count
+  made from `edges.jsonl`, the form records and the coverage record; a crawl written before them
+  loads with `0`, which is not a measurement (the same limit X16 records as AT-124).
+  Not required: the UI crawl page and the workbook (X16's surfaces) showing them; they read
+  `crawl.json` and may show them later.
+- **(e) Every safety rule still holds, one test each, both directions.** (1) **Never-click** names
+  (X6): a shared control named Logout, a form's submit named "Log out" and an overlay's close control
+  named "Sign out" are not pressed; the first is refused on every screen (a)(5), the second records
+  the form `refused:never-click pattern (logout/sign-out)`, the third leaves the return as in (c)(6).
+  (2) **The destructive list** (X5) is unchanged: (b)(5) holds, `TEST_ACCOUNT` still refuses a
+  control the list names and `ALLOW_WRITES` still parks it last. (3) **Payment** (F-108, X21(d)(2)):
+  a form's submit that sends the browser to an off-domain gateway is `OFF_DOMAIN_REFUSED`, no node,
+  recovery; a same-origin "Pay now" as a form's submit is parked by (b)(5) like any name on the list;
+  a same-origin "Pay now" outside a form is as X21(d)(2)(i) says. (4) **The host is re-checked** after
+  a typed action, after the submit press and after the close press (X7). (5) **Typing only where the
+  project allows it** (X10-b, X21): a project without `crawl_typing` types nothing, and then no
+  form is "submitted right after typing": the same fixture gives the same fields, edges and requests as
+  before this amendment; `READ_ONLY` with `crawl_typing` true types nothing and still refuses a
+  form submit (X5); a project with the X27 guard cannot have typing on (X27(a)), so (b) cannot
+  apply there, while (a) and (c) apply and every X27 stop holds (a close press or a chrome press
+  that issues a POST is stopped at the network). (6) **The signed approval** (D-018) is checked
+  before the first press of any kind, and an unsigned or invalid one is refused whether or not (a)-(c)
+  would apply. (7) **No screen is "the same" on a partial match** (X3): (c)(4). (8) **Typed values** are
+  the guarded values of X19 and X20 and nothing else; a submit carries no raw secret and no address
+  off `autotester.invalid`. (9) **Every bound** (X4, X22, X25) fires at the same points, and a press made
+  by (a), (b) or (c) is an action for them.
+- **(f) Defaults, determinism, and what is not claimed.** (a) and (c) are on for every crawl and (b)
+  is on for every crawl that types; none is opt-in. **Falsifiable:** a fixture with no chrome
+  landmark, no typed form and no overlay gives the same `nodes.jsonl` and `edges.jsonl` as before
+  this amendment, and two crawls of any of the fixtures above give the same edges in the same order
+  (X12). **Not claimed:** that a pressed submit sent no data that matters (a typed synthetic value
+  that is saved changes the demo account's own data, which D-134 accepts: "jo user hai vo test demo
+  user hi hai"); that a skipped shared control would behave the same on every screen (a)(4); that
+  the saturation stop (X22) now fires, since an overlay state is still a screen of its own; or that
+  the per-screen limit is settable from the command line, which was not asked and is not part of the
+  three fixes.
+
 ## No-fire list (do not raise these as findings)
 
 - Filling forms with synthetic data, and vision-guided action choice — both rejected by D-015/X10.
@@ -1320,6 +1542,11 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
   API prefix missing from a project's `excluded_paths` is the project file's matter (X27(p)(5)), not a
   defect of the guard. *(Removed 2026-11-22, D-140: "a case run on a guarded project is not made
   view-only by X27". A case run on a guarded project is now refused, so that entry no longer holds.)*
+- Under X28: a skipped shared control (X28(a)) is not a hole of the per-screen limit and not a missed
+  control; a form whose submit is named on the destructive list and was not pressed at once
+  (`deferred_destructive`, X28(b)(5)) is held for Umesh's answer, not a finding; an overlay closed on
+  return (X28(c)) is the crawler's own press, not a product issue; a chrome button whose effect varies
+  by screen being pressed once is the stated limit of X28(a)(4).
 - A stop with `saturated` leaving screens queued is not a "bound hidden as completion" (X22): it is
   Umesh's rule 2, and the queued nodes stay recorded.
 - Resuming an interrupted crawl, parallel tabs, and CI triggers — not built, not claimed.
@@ -1816,3 +2043,64 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
   rule, the 5-decoding bound and the clock-time exception are the checker's choices, written so the
   maker builds to them or contests them by feedback. Units not yet re-checked: `synthetic-guards` and
   `erp-view-guard` stage 1a build to this text.
+
+- 2026-11-22 · routine for (a) and (c) (they add presses the crawler makes inside what is already
+  allowed and relax no guard); **(b) is gated** (one sub-part held for a human decision because it
+  would re-scope D-040/PS2) · /checker (contract maintenance, **under D-141**; inbox section
+  "2026-11-22 — Three crawler fixes for depth (D-141): shared controls once, submit after typing,
+  overlay closed on return"; Approved-by Umesh 2026-11-22 "haan teeno theek karo", D-141) · **X28
+  added** (unit `crawl-depth`), with **X10-b's last paragraph amended** to point at X28(b) (the submit
+  is no longer left to the click loop; the X5 matrix and the typing gate are unchanged) and one
+  no-fire line. The facts the maker quoted were re-read from the crawl files of
+  `crawl_01M81MVR3DS8CDGH8MKD8854TF` (24 typed values on 13 screens, no edge for "Save Changes" or
+  "Find Best Matches", 168 `bound:per_node_action_cap` holes, six `aborted_error` screens, four
+  "Take a tour" presses each followed by a failed return, 40 nodes on 16 url templates, 25
+  controls present on all 40 screens) and the three code limits were confirmed in
+  `explore_node.py` (one shared per-screen budget, `tried + typed`), `explore_typing.py` (typing
+  ends before the click loop, nothing presses a submit), `explore_traversal.py`
+  (`defer_destructive` parks any name on the deny list, `submit` and `send` among them) and
+  `explore_return.py` (`return_to` goes back and reloads before it ever looks at an overlay, and
+  records only "a different screen"). **Rulings on the six maker notes:** (1) Submit/Send at once:
+  HUMAN_GATE, not covered by D-134 or D-141 (D-134 allows submitting but lists the deny-list as
+  unchanged, D-141 records that the question was not answered, and PS2 is `[D-040 verbatim]` and
+  needs a superseding decision), so X28(b)(5) is written to be buildable and safe until he
+  answers: a submit whose name is on the destructive list takes today's path and its form is
+  recorded `deferred_destructive`; any other name is pressed at once; the exact question is in
+  X28(b)(5). (2) The 22 Nov facts: COVERED, verified as above, used as the regression anchors in
+  the header of X28. (3) No mark for a submit: AMEND, X28(b)(4) (a mark of its own on the edge) and
+  X28(b)(6) (one record per filled form, submitted or with exactly one reason, and the books
+  `forms_filled == forms_submitted + forms_not_submitted`); the other half of the note, a link from
+  a network row to the press, is not written (the mark plus the per-form record say which form was
+  submitted and when; "no data was sent" cannot be claimed from either and the criterion does not
+  claim it, X28(f)). (4) `return_to` records only "a different screen": AMEND, X28(c)(7), the
+  templated path and the screen id of the landing. (5) The per-screen limit has no command-line
+  switch: DECLINED for this unit (not one of the three approved fixes, D-141 allows `cli_crawl.py`
+  only where the limit itself is touched, the default stays 25, nothing waits on it); an optional
+  question for Umesh when he next looks at the crawl flags. (6) The saturation stop counts node
+  ids and never fires with overlay states counted as screens: DECLINED for this unit (X22 is not
+  touched by D-141; counting only new page routes would change what D-134 rule 2 means by "same thing
+  repeating" and is Umesh's call if he wants it; X28(f) says it is not claimed). **Choices beyond
+  the inbox item, written so the maker builds to them or contests them by feedback:** the chrome
+  test (header, nav, aside, or role banner, navigation, complementary) and the control identity
+  (role, name, link target, no selector) in X28(a)(1); that a chrome control never spends any screen's
+  limit, the screen of its first press included (Umesh's second sentence, "tab 25 ki had page ke apne
+  button par lagegi", read in full, wider than the maker's "another screen's"); that a try that
+  ended `errored` does not make a control shared; that a shared control is counted once in
+  `controls_discovered` and `controls_exercised` (this reads `coverage.md` V7(a) for chrome; the
+  V7 pointer line is a follow-up, this fold being limited to `explore.md`); the closed reason set
+  of X28(b)(6); that a form with no submit control, or whose typed fields sit in no form, is
+  recorded `no_submit_control`; the overlay test and the close-control name set (skip, skip tour, skip
+  the tour, close, close tour, close dialog, dismiss, dismiss tour, aria-label Close, whole-name
+  match) in X28(c); that the close press is an action under X4 and costs none of the screen's
+  limit; at most one close press per return; the record names (`is_submit`, `forms.jsonl`,
+  `forms_filled`, `forms_submitted`, `forms_not_submitted`, `shared_skipped`, `overlays_closed`,
+  the reason text `overlay closed on return`). **Left open:** the HUMAN_GATE above; whether the
+  UI crawl page and the workbook should show the new numbers (not required, X28(d)). **Scope
+  note for the maker:** D-141 `Changes-authorized` names `explore_return.py`, `explore_typing.py`,
+  `explore_node.py`, `explore_traversal.py`, and `schema/crawl.py` and `cli_crawl.py` only where
+  the limit is touched; X28 also needs an edge mark (`schema/screen_graph.py`), the crawl counts
+  (`schema/crawl.py`), the shared list in the coverage record (`stages/crawl_coverage.py`), a
+  header/nav/aside signal from the page (`browser/enumerate.js` and `ElementRef`), and a store write
+  for `forms.jsonl`: none is named by D-141, so the maker asks Umesh to widen it by a DECISIONS
+  entry before editing them, or builds to a narrower reading and files it. Unit not yet built;
+  this amendment authorizes it to PASS only with its own checker verdict.
