@@ -1,5 +1,4 @@
-"""The host's resources: the free-memory reading the crawl's low-memory stop compares against, and
-the one test for "this error means the host ran out of resources".
+"""The host's resources: the free-memory reading for the low-memory stop, and the exhaustion test.
 
 Windows reports free commit (`ullAvailPageFile`, the figure that ran out on 2026-11-13), Linux
 `MemAvailable`. Anything else, or any error, is `None`, and `None` switches the guard off: this
