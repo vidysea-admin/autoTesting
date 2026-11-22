@@ -3273,3 +3273,54 @@ No enforcement path.
 **Links:** D-134, D-135, D-136, D-094, D-106, D-128, AT-1435, AT-1436, AT-1447, AT-1449, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-14, verbatim quotes above)
+
+## D-138 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh added the centre ERP (https://www.vidysea.com/erp, project `erp`) as a second AutoTester target and chose where its first crawl runs. Asked "ERP crawl kahan chalana hai?" with four options, he picked "Live, login ke saath". That option was described to him as: he supplies a separate test login (Center Manager, one empty test centre); view only, no typing and no form submit; the Admin and Finance pages stay out; the guard code is changed first so buttons such as Start/Close Batch, Mark Paid and Notify are not pressed. Earlier the same day he said: "even add the new tool named ERP ... cross validate bhi kar sakte hain. Along with path links."
+This lifts the ERP park of D-052 for this one scope only (a view-only width crawl). The rest of D-052 stands.
+
+**Why:** The width question Umesh asked for Pathlynks (how many screens the crawler really covers) can be cross-checked on the ERP, because its code is on this machine (`D:/erp/center-erp`): 31 routes, of which a Center Manager reaches 15. AutoTester knows 5 of the 31 today. The live ERP has real staff, cost approvals and real mail. A review agent read the guard on 2026-11-22 (`src/autotester/schema/crawl.py:30`): under `read_only` it refuses real form submits and controls matching 19 destructive words, and most ERP write buttons are plain click buttons whose names match none of them. A click-everything crawl would press lifecycle, money and notify buttons, so the guard changes before any crawl.
+
+**Result:** Order of work. None of it has started.
+1. Umesh creates the test login and enters it under the key names `ERP_EMAIL` and `ERP_PASSWORD`, and states its role and centre. No agent types or prints the values.
+2. A guard unit through maker-checker, edited in place. The mechanism is shown to Umesh first and no code is written before his yes. Proposed: after login the crawl session refuses every request to the product host that is not GET or HEAD (all 116 write calls found in the ERP code are POST, PATCH, PUT or DELETE); a path scope keeps the crawl inside `/erp` and out of `/erp/admin` and `/erp/finance`; downloads are refused; more refused button words are a second layer.
+3. `projects/erp/project.json`: `allowed_domains` only `www.vidysea.com`, `production: true`, `write_policy` stays `read_only`, typing stays off, and a human-authored login case.
+4. A one-day signed crawl approval granted by Umesh in chat, then the crawl through `autotester explore erp`, never alongside another crawl.
+5. After the run the result is compared with the route list read from the ERP code. That list is never fed into the crawl.
+The backlog pause in `qa/.paused` stays; this is approved scoped work. Project `vidysea-erp` is a stale duplicate; retiring it is asked separately.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`, new criteria for the view-only guard, by `/checker`.
+- `projects/erp/project.json` (the fields in Result 3) and a login case for project `erp`.
+- The existing crawl guard modules, edited in place, only after Umesh approves the mechanism: `src/autotester/schema/crawl.py` (deny patterns), `src/autotester/schema/project.py` (a path scope or deny field), and the browser session module that owns request handling.
+
+No new source file. No enforcement path.
+
+**Links:** D-052, D-018, D-053, D-134, D-137, `qa/gates/erp-credentials.md`, `qa/gates/write-policy-tier.md`
+
+**Approved-by:** Umesh (chat 2026-11-22, option "Live, login ke saath")
+
+## D-139 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved the mechanism of the ERP view-only guard that D-138 left open. Shown the four parts in chat, he answered: "hnn guard ka tareeka thik hai, bana do". The four parts as shown to him:
+1. Network stop: after login, every POST, PUT, PATCH or DELETE request the browser sends to the ERP is stopped before it leaves.
+2. Path limit: the crawl stays inside `/erp`; `/erp/admin` and `/erp/finance` are out.
+3. Downloads off.
+4. A longer list of refused button names (Start / Close Batch, Mark Paid, Notify, Sync Now and the like) as a second layer.
+He was also told the side effect: a page that loads its data by POST can show empty or an error, and the report says "stopped by the guard", not a bug.
+
+**Why:** A refused-word list alone guesses which buttons write, and the ERP's write buttons have names no list holds in full. All 116 write calls found in the ERP code use POST, PATCH, PUT or DELETE and none uses GET, so stopping those methods at the browser keeps a crawl view-only even when a button is pressed. The word list, the path limit and the download stop cover what the method stop does not: pages that should not be opened, and files that hold personal data.
+
+**Result:** One maker unit, `erp-view-guard`, with a dual check because it is a safety guard on a production target (`dual-trigger: security`). `/checker` writes the criteria first. The guard is opt-in per project, so no existing project changes behaviour; `projects/erp/project.json` then declares it. The session and schema modules are at the 300-line cap, so a new source file is likely; it is asked of Umesh by name before it is created.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`: new criteria for the view-only guard, by `/checker`.
+- In-place edits on the crawl guard path: `src/autotester/schema/project.py`, `src/autotester/schema/crawl.py`, `src/autotester/stages/explore_consent.py`, `src/autotester/browser/session.py`, the explore stage modules that decide whether a control is pressed and that write the crawl summary, and their tests.
+- `projects/erp/project.json`: the guard declaration, `allowed_domains` only `www.vidysea.com`, `production: true`.
+- `docs/ARCHITECTURE.md`, the execution and security model section: one paragraph naming the guard.
+
+No enforcement path.
+
+**Links:** D-138, D-016, D-018, D-053
+
+**Approved-by:** Umesh (chat 2026-11-22: "hnn guard ka tareeka thik hai, bana do")

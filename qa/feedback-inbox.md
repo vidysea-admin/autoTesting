@@ -6355,3 +6355,34 @@ Context (maker): both coordinators passed, cycle 0. Their verdicts are `qa/verdi
    - Maker note on item 1(c), added before the fold (the maker's own reading, not a review quote): a placeholder that shows an example email or phone number (for example "name@example.com" or "+91 98765 43210") is common on sign-up and profile forms. Under (c) as asked, every such form would fall to rule values, which undoes D-135 for those forms. The ai-engineer review also said of today's whole-form fallback: "Dropping just that field from `asked`, as already done for selects, keeps the other values." Two narrower readings that send no more than (c) does: a placeholder that changes under (a) is sent as an empty string and the field is still asked; a name or label that changes under (a) drops only that field from the ask. The checker decides which reading the criterion requires.
 
 **Status:** folded 2026-11-14 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(g)-(l) (item 1, with the placeholder note ruled: a changed placeholder is sent empty and its field still asked; a changed name or label drops that field only; the whole-form fallback for a declared secret is kept) and X20(e) (item 2: scrub path, EVIDENCE issue on a failed write, phone marker). Item 3 (digit rule, ISO-date exemption, URL rewrite, encoded markup, `providers/anthropic.py` timeout) written as no criterion: candidates for Umesh, and a new module for the guard items needs his OK.
+
+## 2026-11-22 — ERP view-only guard (D-138, D-139): Umesh's choice and the mechanism he approved, for a criterion in `qa/contracts/explore.md`
+
+1. **Where the ERP crawl runs.** Asked "ERP crawl kahan chalana hai?" with four options, Umesh, verbatim:
+   > "Live, login ke saath"
+   The option he picked read, verbatim: "Tum ek alag test login doge (Center Manager, ek khaali test centre). Sirf dekhna, type/submit nahi; Admin aur Finance pages bahar. Pehle guard ka code badalna padega taaki Start/Close Batch, Mark Paid, Notify jaise buttons na dabein."
+
+2. **The guard mechanism.** The maker showed him these four parts, verbatim:
+   > "1. Network par rok. Login ke baad browser se ERP ko jaane wali har POST / PUT / PATCH / DELETE request wahin rok di jaayegi. ERP ke code mein saare 116 write calls inhi chaar type ke hain, GET se ek bhi write nahi hota. Yaani galti se koi button dab bhi jaaye to server tak kuch nahi pahunchega."
+   > "2. Path ki had. Crawl sirf `/erp` ke andar rahega; `/erp/admin` aur `/erp/finance` bahar."
+   > "3. Downloads band. Excel / CSV export mein logon ka data hota hai."
+   > "4. Button ke naam ki list badi hogi (Start / Close Batch, Mark Paid, Notify, Sync Now jaise), doosri parat ke roop mein."
+   > "Iska ek asar: jo page apna data POST se laata hai wo khaali ya error dikha sakta hai. Report mein use "guard ne roka" likha jaayega, bug nahi gina jaayega."
+   Umesh, verbatim:
+   > "hnn guard ka tareeka thik hai, bana do"
+
+   - Maker ask: criteria for a view-only guard that a project declares (opt-in, so a project that does not declare it behaves exactly as today), each falsifiable in both directions:
+     - (a) the method stop of part 1, armed once the login case has finished (from the start when there is no login case), so the login's own POST still works;
+     - (b) the path limit of part 2, with declared excluded paths;
+     - (c) the download stop of part 3;
+     - (d) project-declared refused names on top of the default deny-list, part 4;
+     - (e) the honest record: what the guard stopped is counted and named in the crawl summary and report, and is neither a product issue nor a tool failure.
+
+   - Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+     - A method stop that only covers one page would miss a popup or a new tab, and a service worker can send a request the page-level hook never sees. `src/autotester/browser/role_probe.py:166` already hooks requests with `page.route("**/*", ...)` for role probes.
+     - If the guard is declared and cannot be installed, the safe outcome is that the crawl does not take its first action.
+     - A websocket can carry a write that has no HTTP method. Whether the ERP uses one was not checked.
+     - A path limit read as a plain string prefix would let `/erp/financials` through or keep `/erp/finance-help` out; the two excluded paths are whole path segments.
+     - Declaring the guard together with `ALLOW_WRITES` contradicts itself.
+     - Sizes today: `browser/session.py` 298 lines, `browser/role_probe.py` 293, `schema/project.py` 297, `schema/crawl.py` 299. A new source file needs Umesh's OK by name; the maker asks him before one is created.
+     - `Project.allows_domain` (`schema/project.py:294`) is a suffix match, so the ERP project will declare `www.vidysea.com` only.
