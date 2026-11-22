@@ -519,7 +519,11 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   item 4. *Re-derive:* for each form below, one regression test over `outbound(t)` of (g) with a
   stub redactor that has no declared secrets, asserting `outbound(t) != t` (the text "changes",
   so (h)-(k) apply to it) and that the digits or address do not survive in what the stub provider
-  receives; one mutation per form (remove its pattern, the test goes red). The check lives in
+  receives; one mutation per form (remove its pattern, the test goes red). **The mutation deletes that form's
+  pattern or branch from `stages/synthetic_guards.py` alone, with `core.redact.mask_pii` as shipped;
+  a test that stays green with that code removed does not count for the form, and the form then has
+  no (m) test** (clarified 2026-11-22, review point 7: the address-variant tests passed with
+  `_strip_format` removed because `mask_pii` already masked those variants). The check lives in
   `stages/synthetic_guards.py` and runs in the outbound mask after `mask_pii`: (g)'s
   `outbound(t)` becomes `extra_mask(core.redact.mask_pii(redactor.scrub(t)))`, where `extra_mask`
   is the function in that module that masks the forms below (the maker names it), and a text
@@ -543,21 +547,34 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   rule". This criterion is written to the meaning in the amendment brief, not to the text of the
   option. Umesh or the maker may contest it by feedback, and the checker re-reads it if the option
   text turns up.]** A *per-record screen* is one record page (one student profile, one lead, one
-  application), recognised by EITHER (1) a record id in the screen's URL path, which in this
+  application), recognised by ANY of (1) a record id in the screen's URL path, which in this
   system is a `{id}` segment in the node's `url_template` (X3: `/students/42` is
-  `/students/{id}`), OR (2) a person-name-shaped title: two or more words, each starting with a
+  `/students/{id}`), (2) a person-name-shaped title: two or more words, each starting with a
   capital letter and containing only letters, apostrophes or hyphens, optionally led by one of
-  `Edit`, `View`, `Profile`, `Details`, `Update` (`Priya Sharma`, `Edit Priya Sharma`). On such a
+  `Edit`, `View`, `Profile`, `Details`, `Update`, or by one capitalised word and a `:`, `-`, `–` or
+  `|` (`Priya Sharma`, `Edit Priya Sharma`, `Student: Priya Sharma`), OR (3) a person in the path:
+  the last segment of the screen's URL path is a slug of two or more words joined by `-` or `_`
+  (letters and digits only) and every one of its words occurs in the title, case-insensitively and
+  as a whole word (`/students/priya-sharma` with `Student: Priya Sharma`; (2)'s prefix and (3) added
+  2026-11-22, review point 6, D-135 and D-137: never a person's name). On such a
   screen the title is not sent to the model, not even when (g) leaves it unchanged, and the
   screen's route pattern (the node's `url_template`, for example `/students/{id}`) is sent in its
-  place, passed through the same `outbound` mask; the call still happens and every other part of
+  place, passed through the same `outbound` mask (for (3), the path with its slug segment replaced by
+  `{slug}`, so the name does not travel in the route either); the call still happens and every other part of
   the payload is as before. On every other screen (h) applies unchanged. **Falsifiable (stub
   provider):** a form on `/students/42` titled `Priya Sharma` sends a prompt that contains
   `/students/{id}` and not `Priya Sharma`; the same form on `/students/42` titled `Student profile`
   also omits that title (the URL alone is enough); the same form on `/profile` titled `Priya Sharma`
   omits the title and sends `/profile` (the name shape alone is enough); a form on `/students`
   titled `Students` still sends `Students` (the other direction); a form on `/students/{id}` whose
-  route pattern itself changes under (g) sends neither. This replaces the accepted-limit sentence
+  route pattern itself changes under (g) sends neither. **Added 2026-11-22 (review point 6):** a form
+  on `/students/priya-sharma` titled `Student: Priya Sharma` sends `/students/{slug}` and neither
+  `priya-sharma` nor `Priya Sharma`; the same title on `/profile` is omitted and `/profile` is sent
+  (the prefix does not hide the name shape); **the other direction:** a form on `/students` titled
+  `Students`, and one on `/students/new` titled `New student` (one-word slug, no whole-word match
+  for a name), still send their titles. A slug page that is not a person, `/courses/data-science`
+  titled `Data Science Courses`, also loses its title: the cost of a rule that cannot tell a course
+  from a person, accepted because a withheld title is not a leak. This replaces the accepted-limit sentence
   of (l) for per-record screens only: a name in an aria-derived label, or in a short select's
   options, is still not covered.
 - **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
@@ -571,15 +588,34 @@ reaches a field. Judged with stubs.
   field, ends up on `autotester.invalid` (case-insensitive; the local part is kept). **Falsifiable:**
   a stub reply `jane@gmail.com` is typed as `jane@autotester.invalid`; a non-address value in an
   email-type field is typed as an address on `autotester.invalid`; no typed string anywhere in the
-  crawl's edges contains an address on another domain.
+  crawl's edges contains an address on another domain. **Encoded forms (amended 2026-11-22,
+  review point 3; `serves:` O7, D-135, D-137 item 4).** A value is judged on its decoded text as well,
+  decoded as (j) decodes (HTML entities, percent-encoding, `\xNN` and `\uXXXX` escapes, at most 3
+  rounds), with the full-width at sign `＠` (U+FF20) read as `@`. When the decoded text holds an
+  address that is not on `autotester.invalid`, the typed value is the decoded text with every
+  address rewritten (the encoded real address is never typed); when no address appears after
+  decoding, the value is typed as it is. **Falsifiable, one test each:** `jane%40gmail.com`,
+  `jane\x40gmail.com`, `jane@gmail.com`, `jane&#64;gmail.com`, `jane&#x40;gmail.com`,
+  `jane&commat;gmail.com` and `jane＠gmail.com` are each typed as `jane@autotester.invalid` with no
+  `gmail.com` anywhere in the string; **the other direction:** `R&D`, `Tom &amp; Jerry`, `100%` and
+  `50%25 off` are typed unchanged.
 - **(b) Phone.** A phone field (type `tel`, or a name/label naming phone or mobile) is typed with
   the field's own existing value when it has one, else `0000000000` — never a model value and never
   any other number. The existing value is the account's own data (D-134) and is NOT sent to the model
   (X19(c)). **Falsifiable:** a stub reply `9876543210` for an empty phone field is typed
   `0000000000`; a field holding `9123456789` is typed `9123456789`.
-- **(c) Length.** Every typed value is at most the field's declared `maxlength`. The cap never
+- **(c) Length.** Every typed value is at most the field's declared `maxlength`, and at most **200
+  characters** when the field declares no `maxlength` or declares a larger one (amended 2026-11-22,
+  review point 4: the prompt asks for under 80 characters and nothing enforced it; "over-long value"
+  is what this criterion's own opening says a provider may never get into a field). The cap never
   breaks (a): a capped email still ends on `autotester.invalid` (the local part is shortened), and
   if the cap leaves no room for one the field is skipped rather than typed with another domain.
+  **Falsifiable:** a stub reply of 500 characters for a field with no `maxlength` is typed at 200
+  characters or fewer; with `maxlength` 1000 also at 200 or fewer; with `maxlength` 50 at 50 or
+  fewer; **the other direction:** a 150-character reply for a field with no `maxlength` is typed
+  whole. The non-ASCII half of the same review point is declined: (g)-(j) already catch the Unicode
+  forms that matter (digits, hosts, markup), and stripping non-ASCII would corrupt legitimate
+  names and a value a form accepts, which D-135 did not ask for.
 - **(d) Cache.** Values are cached per form, keyed by a hash of the field set (the same fields X19(c)
   sends, not the values), in the crawl directory under `projects/<slug>/crawl/<crawl_id>/`. The
   second occurrence of the same form in one crawl types identical values and makes no provider call.
@@ -625,12 +661,33 @@ reaches a field. Judged with stubs.
   `98765​43210`, `98765–43210` and `９８７６５４３２１０` typed into a free-text field are each
   typed with no digit other than `0`. **The other direction:** `Grade 9`, `Room 4 / Floor 2` and
   `Q4 2026` are typed unchanged (fewer than 8 digits).
+  **More separators (amended 2026-11-22, review point 3; D-137 item 4).** `,`, `;`, `|`, `*`, `\`
+  and the letter `x` or `X` also separate the digit groups of a run, with one condition that the
+  older separators do not have: the groups on **both sides** of such a character must each hold at
+  least 2 digits (so a list of single digits or a size such as `3x4` is not a run). **Falsifiable,
+  one test per character:** `98765,43210`, `98765;43210`, `98765|43210`, `98765*43210`,
+  `98765\43210`, `98765x43210` and `98765X43210` typed into a free-text field are each typed with no
+  digit other than `0`. **The other direction:** `1,2,3,4,5,6,7,8`, `Grade 9, Room 4`, `10,000`,
+  `5,00,000` and `3x4` are typed unchanged. `:` is **not** added (clock times and ratios such as
+  `10:30:45:12` would be zeroed): a stated limit, not covered, so `98765:43210` is typed as it is.
+  An accepted cost: `1920x1080` and `10,00,00,000` read as numbers of 8 or more digits and are zeroed.
 - **(h) The ISO-date exemption is for real dates only (AT-1449).** `serves:` O7. A value of the
   shape `dddd-dd-dd` is left alone only when it is a valid calendar date (year 1900 to 2100, month
   01 to 12, a day that exists in that month); `9123-45-67` and `1234-56-78` (8 digits, dialable in
   SG and HK) are zeroed by (g)'s rule like any other 8-digit run. **Falsifiable:** `2026-11-14`
   and `2024-02-29` stay; `2026-13-40`, `2025-02-29`, `9123-45-67` and `1234-56-78` become eight
-  zeros with their separators handled as (g).
+  zeros with their separators handled as (g). **A date stands alone (amended 2026-11-22, review point
+  2: confirmed as inside (g) and (h) as written, which say "a value of the shape" and "like any other
+  8-digit run", and now made unambiguous).** The exemption holds only when the date is not joined, by
+  the separators of (g), to another digit group; joined, the whole run is judged by (g). Two groups
+  may sit beside a date without joining it: another valid ISO date (`2026-11-14 2026-12-01`) and a
+  clock time of the form `HH:MM` or `HH:MM:SS`, hours 00-23, minutes and seconds 00-59
+  (`2026-11-14 09:30`, `2026-11-14 09:30:15`). **Falsifiable:** `9876-2026-11-14`,
+  `98765 2026-11-14`, `+91 2026-11-14`, `2026-11-14 98765` and `2026-11-14/98765` are each typed with
+  no digit other than `0` (the `+` may stay or go); `2026-11-14`, `2026-11-14 2026-12-01`,
+  `2026-11-14 09:30` and `DOB 2026-11-14, Grade 9` are typed unchanged. **Not decided here:** a
+  valid date written `15/08/2005`, `15.08.2005`, `15-08-2005` or `08/15/2005` stays zeroed as (g)
+  says; whether to exempt it is a HUMAN_GATE (inbox 2026-11-22, review point 5).
 - **(i) URL forms (AT-1449).** `serves:` O7. Today a URL is rewritten onto `autotester.invalid` only
   when it has `scheme://` or a leading `www.`. After this, in every typed free-text value, a host
   in each of these forms is rewritten onto `autotester.invalid` (the path may stay) and no real host
@@ -642,7 +699,13 @@ reaches a field. Judged with stubs.
   (`example%2Ecom`, `example&#46;com`) counts as its decoded self. **Falsifiable:** each form above
   is typed with no host other than `autotester.invalid`; **other direction:** `v1.2.3`, `3.5 GPA`,
   `e.g.`, `Dr. Singh` and a file name with a common document or image extension (`resume.pdf`,
-  `photo.png`, `notes.txt`, `data.csv`) are not rewritten.
+  `photo.png`, `notes.txt`, `data.csv`) are not rewritten. **International hosts (amended 2026-11-22,
+  review point 3):** a label may be Unicode letters or digits and hyphens (an IDN), the TLD may be
+  Unicode letters or an `xn--` punycode label, and the dot may be `.`, `。` (U+3002), `．` (U+FF0E)
+  or `｡` (U+FF61), so a host that is not ASCII is no way round. **Falsifiable:** `bücher.de/pay`,
+  `пример.рф`, `xn--bcher-kva.de`, `example。com` and `еxample.com` (Cyrillic `е`) are each typed
+  with no host other than `autotester.invalid`; **other direction:** `Dr. Müller`, `résumé.pdf` and
+  `v1.2.3` are not rewritten.
 - **(j) Encoded markup (AT-1449).** `serves:` O7. Today the `<`/`>` guard sees the raw characters
   only. After this, a value is guarded (X20's existing outcome for markup: the field's rule value
   instead) when, after decoding HTML entities (named, decimal and hex, applied until stable, at
@@ -657,8 +720,30 @@ reaches a field. Judged with stubs.
   `stages/synthetic_values.py` calls it from `guard_value` and stays at or below 300 lines; `doctor`
   (design rules) passes; X20(a)-(f) and every X19 criterion hold unchanged (the earlier tests stay
   green).
+- **(l) No typed value is a secret placeholder (amended 2026-11-22, review point 1; C5 in
+  `qa/contracts/core-invariants.md` and the Credentials section of `CLAUDE.md`: a secret is
+  substituted only from a stored step, never from text a model wrote).** `serves:` O7. A value
+  that the crawl's typing path would pass to `session.fill`, whatever its source (a model reply, the
+  per-crawl cache of (d), a replay or re-issue of a recorded value, or the rule table), is checked
+  **last, on the final string after every other guard and the cap**, and when it contains `{{` it is
+  not typed: the field takes its rule value (the outcome (j) gives markup), and the placeholder
+  resolver is never reached for it. The test is on the two characters, not on the exact placeholder
+  shape, so a near miss that a looser resolver might one day accept stops too. A cache row that holds
+  `{{` counts as a cache miss (the form is asked again or takes the rule values, X19(b), (e)), and a
+  recorded value that holds `{{` is not re-issued. The guard may live in `synthetic_values.py`,
+  `synthetic_guards.py` or at the typing seam in `explore_typing.py`; the criterion is judged on
+  what reaches `session.fill`. **Falsifiable (stub provider, stub session whose `fill` records its
+  argument, stub secrets whose `resolve` counts its calls):** a reply `{{SECRET:PATHLYNKS_USER_PASSWORD}}`
+  for a free-text field, a reply `Use {{SECRET:K}} here`, `{{secret:k}}` and a bare `{{` are each not
+  typed and `resolve` is called 0 times for them; a cache file seeded with `{{SECRET:K}}` for a form
+  types no `{{` and calls `resolve` 0 times; a recorded value `{{SECRET:K}}` is not replayed (`fill`
+  never receives it); a test that puts the check ahead of a later rewrite (so a rewrite could still
+  leave a `{{`) fails by mutation: the check is the last step before the value leaves the guard.
+  **The other direction, in the same test file:** the project's login case, run through `run_case`,
+  still fills `{{SECRET:PATHLYNKS_USER_PASSWORD}}` and `resolve` is called for it (X10-b(4), (f));
+  and `{ }`, `{x}`, `{"a": 1}` and `}}` typed as values are unchanged.
 **Verify (grep over a stubbed crawl's typed edges):** no email outside `autotester.invalid`, no
-dialable number, no value longer than its field's `maxlength`.
+dialable number, no value longer than its field's `maxlength` or 200 characters, no `{{`.
 
 ### X21 — Typing under a production approval needs the project's `crawl_typing` declaration
 (D-134 rule 1, Approved-by Umesh 2026-11-13. This amends D-029's dev-only condition and the last
@@ -937,9 +1022,10 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
   raise on one POST, that POST is at 0; with a healthy install the same crawl runs to its normal stop.
 - **(i) The path limit is by whole path segments.** A path is **inside** when, after normalisation, it
   equals or lies below one `allowed_paths` entry and does not equal or lie below any `excluded_paths`
-  entry. Normalisation: the query string and fragment are ignored; the path is percent-decoded once;
-  dot segments are resolved; repeated slashes collapse; a `;parameter` suffix on a segment is dropped;
-  a trailing slash does not matter. Excluded paths are compared case-insensitively (a server may
+  entry, **at every reading of the path** (readings: below; amended 2026-11-22). Normalisation of one
+  reading: the query string and fragment are ignored; a backslash reads as a slash (what a browser
+  sends); dot segments are resolved; repeated slashes collapse; a `;parameter` suffix on a segment is
+  dropped; a trailing slash does not matter. Excluded paths are compared case-insensitively (a server may
   ignore case), allowed paths case-sensitively, so a case variant is never read as inside by accident.
   The limit applies by the same rule on every host the project allows. It is the one test that (j) and
   (p) both use. **Falsifiable (table-driven,
@@ -947,13 +1033,51 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
   `/erp/`, `/erp/staff/list`, `/erp/financials`, `/erp/finance-help`, `/erp/adminx`; outside: `/erpx`,
   `/other`, `/ERP/x`, `/erp/admin`, `/erp/finance`, `/erp/finance/pnl`, `/erp/FINANCE/pnl`,
   `/erp/./finance`, `/erp/a/../finance`, `/erp/%66inance`, `/erp//finance`, `/erp/finance;x=1`,
-  `/erp/finance?next=/erp/ok`. A plain string-prefix reading fails it in both directions. **What the
+  `/erp/finance?next=/erp/ok`, and, added 2026-11-22 (review point 8), `/erp/%2566inance`,
+  `/erp/%252566inance`, `/erp/%252525252566inance` (needs six decodings to settle),
+  `/erp/%252e%252e/finance` (a second decoding reads it as `/finance`, outside the allowed path),
+  `/erp/admin.`, `/erp/admin..`, `/erp/admin%20`, `/erp/finance%2e`, `/erp\finance`, `/erp.`; and
+  inside, added with them as the other direction: `/erp/staff%2520list`, `/erp/a.b`, `/erp/admin.x`,
+  `/erp/100%25`. A plain string-prefix reading fails it in both directions. **What the
   limit does not do:** it does not stop a page's own background GET requests (an image, script,
   stylesheet, font, or a plain `fetch`/XHR that is not a page-data request) unless their path lies
   under an excluded path; (p) is the full rule (an inside page whose script GETs `/api/x`, outside the
   allowed paths but under no excluded path, still loads and the GET is received). It cannot see a
   fragment, so a product that routes by fragment (`/#/admin`) cannot be limited by path and a
   project must not rely on it for that.
+  **Readings (amended 2026-11-22, inbox review point 8; D-139, D-140 point 3; this departs from
+  "percent-decoded once" and says so).** The ERP's server stack is not known, and a proxy and an
+  app that each decode would serve `/erp/finance` for `/erp/%2566inance`; so one decoding is not
+  enough to keep an excluded page out. A path is read as a series: **reading 1** is the path
+  percent-decoded once (the old rule, unchanged); each next reading decodes the previous one once
+  more, until a decoding leaves the text unchanged (the fixed point), **after at most 5 decodings**;
+  a path that is still changing after the 5th (a 6th would change it again, no fixed point) is
+  **outside**. Every reading is normalised as above. A path is inside only when **every reading** is
+  allowed and **no reading** is excluded. For the excluded test only, each segment of a reading
+  also loses its trailing dots and spaces (a segment left empty is dropped), because a server may
+  drop them: `admin.`, `admin..` and `admin ` (from `%20`) read as `admin`. **So the two tests now
+  differ, and this says how:** both are applied to every reading; only the excluded test strips
+  trailing dots and spaces (the allowed test does not, so `/erp.` is outside and is never read as
+  `/erp`). The maker asked that the allowed test stay at one decoding; applied to reading 1 alone it
+  would let `/erp/%252e%252e/finance` through (a double-decoding server reads it as `/finance`), so
+  it is applied to each reading, and reading 1 alone is as before. Every added reading can only add
+  a reason to stop, never remove one: a path that reading 1 calls outside stays outside. The
+  fixture server of the table's judging decodes each path to a fixed point and drops trailing dots
+  and spaces before it routes, the stack the rows suppose, so each outside row reaches the Finance
+  page (marker included) if it is let through.
+  **What is not a path (amended 2026-11-22, inbox review points 9 and 10).** The test takes a
+  string. A string that starts with exactly one `/` is a path. An absolute `http` or `https` URL
+  (the scheme in any case) is judged by its path; its host is X7's. **Any other string is not
+  judged and reads as outside the limit, not allowed and excluded**: a protocol-relative
+  `//h/erp/admin`, `blob:https://h/erp/admin`, a `data:`, `javascript:`, `file:`, `ftp:` or `ws:`
+  URL, a relative `erp/staff`, the empty string, and a string that cannot be parsed
+  (`http://[bad/erp/admin`). The test **never raises**: the `ValueError` that parsing a malformed URL
+  raises is an answer ("outside"), not an exception out of the walk or out of a link check; the
+  request handler's stop-on-raise of (h) stays as the second line. **Falsifiable (unit table, no
+  browser):** `is_inside`, `is_allowed` and `is_excluded` answer False, False, True for each string
+  above and raise for none; for `http://h/erp/staff` and `HTTPS://h/erp/staff/list` they answer True,
+  True, False; for `//h/erp/staff` they answer False, False, True (a caller that holds such a link
+  resolves it against the page first, (j)(2)).
 - **(j) The seed, the controls and the landing.**
   1. **A seed outside the limit refuses to start.** A `base_url` (seed) whose path is not inside the
      limit takes no action: `view_only_guard` stop reason naming the seed and the limit, as (h), zero
@@ -963,7 +1087,17 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
      outside the limit means zero click calls and zero requests for it; it is recorded as a refused
      control with the reason "outside the path limit" and counted (m). A control whose target is not
      known (a button, a script) is pressed as before and the next item covers it. An off-domain target
-     stays X7's, unchanged.
+     stays X7's, unchanged. **Which `href` is judged (amended 2026-11-22, review points 9 and 10):**
+     the `href` is resolved against the page first, so `//h/erp/admin` is judged as the
+     `https://h/erp/admin` it is. A resolved absolute `http` or `https` target is judged by (i). An
+     `href` that cannot be parsed or resolved (`http://[bad/erp/admin`) counts as outside: zero click
+     calls, recorded as a refused control with the reason "outside the path limit", counted, and no
+     exception out of the walk. An `href` that resolves to another scheme (`javascript:`, `mailto:`,
+     `tel:`, `data:`, `blob:`) is a script or a non-navigation, its target is not known, and it is
+     pressed as before, so a `javascript:void(0)` menu toggle still opens. **Falsifiable (fixture):**
+     `<a href="http://[bad/erp/admin">` and `<a href="//www.fixture.test/erp/finance/pnl">` get zero
+     click calls and the fixture count for that path is 0; `<a href="javascript:void(0)">` and
+     `<a href="//www.fixture.test/erp/financials">` are pressed.
   3. **A landing outside the limit is recorded, returned from, and read for nothing.** This is the
      second layer behind (p): (p) keeps the request for an excluded page from leaving, and this rule
      still holds for what (p) cannot see (a client-side route change that makes no request, a page
@@ -1132,12 +1266,22 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
      paths and under no excluded path, because stopping them changes how an allowed page looks and
      they hold no excluded page. A host the project does not allow is not governed by the path limit
      (X7 and (c) as before). A request is counted once, under its method if (c) already stops it.
+     **Only absolute http(s) request URLs are judged (amended 2026-11-22, review point 10).** (p)
+     asks (i)'s test only for an absolute `http` or `https` request URL. A request with another
+     scheme (`data:`, `blob:`, `about:`) is not judged by (p), is not stopped by it and is not
+     counted (a `data:` image still loads; a `blob:` built in the page makes no network request);
+     `ws:` and `wss:` are (g)'s. Because (i) reads every non-path form as outside, this sentence is
+     what keeps those requests passing. **Falsifiable:** a stub request for
+     `data:image/png;base64,AAAA`, `blob:https://www.fixture.test/1` and `about:blank` is
+     continued, not aborted, and no counter moves; in the fixture a page with a `data:` image and a
+     `blob:` image loads both.
   2. **Redirects.** A redirect hop is a request. An inside request answered with a redirect to an
      excluded or outside path has the follow-up request stopped before it leaves; the fixture's count
      for the target path is 0. If the browser layer cannot stop a hop before it is sent, (p) is unmet
      for that case and the unit says so; it is never relaxed to "recorded after".
   3. **The ground truth is the fixture server's own count per path**, not the guard's counter.
-     **Falsifiable:** for each outside row of (i)'s table, sent as a document request (as the browser
+     **Falsifiable:** for each outside row of (i)'s path table (the non-path strings of (i) are no
+     request), sent as a document request (as the browser
      sends the URL; a row the browser rewrites before sending is judged by the request it really
      makes), the count is 0 and the marker `STAFF-SALARY-MARKER`, which the fixture serves on those
      paths, appears in nothing the crawl wrote; for each inside row the count is at least 1 and the
@@ -1638,3 +1782,37 @@ runs and are unchanged by X27; (o)'s caller inventory pins that.
   whether the four public-page cases should have a way to run on the ERP project (today they are
   refused with the rest, as his words say). Rulings on the seven maker notes are in the inbox
   section's Status line. Units not yet built.
+
+- 2026-11-22 · routine (adds to what is stopped and withheld; weakens no guard, enables no
+  outward-facing action; one point left HUMAN_GATE because it would relax a guard) · /checker
+  (contract maintenance; inbox section "2026-11-22 — Review findings on `synthetic-guards` and on
+  `erp-view-guard` stage 1a", ten points, the maker's asks; no words of Umesh in it) · authority per
+  change: **X20(l) added** (point 1: C5 in `core-invariants.md`, the Credentials section of
+  `CLAUDE.md`, X10-b(4); a value a model wrote, a cache row or a replay is never resolved as a
+  secret; the maker's ask adopted with two additions, the check is last on the final string and a
+  cache row holding `{{` is a miss). **X20(h) clarified** (point 2: the maker's reading confirmed, a
+  date is exempt only when not joined to another digit group, with a date range and a clock time
+  allowed beside it). **X20(a), (g), (i) tightened** (point 3, D-137 item 4: encoded addresses
+  decoded as (j) decodes; `, ; | * \ x X` join digit groups when both groups hold 2 or more digits,
+  `:` left out and stated; IDN hosts and the other dots). **X20(c) tightened** (point 4, D-135's
+  "over-long value": 200 characters when no `maxlength`; the non-ASCII half declined with its
+  reason). **Point 5 HUMAN_GATE, not decided** (exempting a valid `15/08/2005`-style date relaxes
+  a guard D-137 approved; X20(g) as written keeps zeroing it). **X19(n) widened** (point 6, D-135 and
+  D-137, the standing rule that a person's name is never sent: a `Label:` prefix on a name-shaped
+  title, and a slug segment whose words are all in the title; the route is sent with the slug
+  as `{slug}`). **X19(m) clarified** (point 7: the contract already asked for a mutation per form,
+  now says the mutation removes the module's own code with `mask_pii` as shipped). **X27(i)
+  amended** (point 8, D-139 and D-140 point 3: "percent-decoded once" is replaced by a series of
+  readings to a fixed point, at most 5 decodings, no fixed point is outside; trailing dots and
+  spaces dropped for the excluded test only; the allowed test is applied to every reading too, a
+  step beyond the maker's ask because `/erp/%252e%252e/finance` would otherwise pass; table rows
+  added both ways, and the fixture is stated to decode and strip like the stack the rows suppose).
+  **X27(i), (j)(2) amended** (points 9 and 10: the path test never raises; a string that is not an
+  absolute `http(s)` URL or a single-slash path reads as outside, not allowed and excluded; an
+  unparsable `href` is not pressed; a `javascript:`, `mailto:`, `tel:`, `data:` or `blob:` `href`
+  is not a known target and is pressed as before). **X27(p)(1) amended** (point 10: the network
+  stop asks only absolute `http(s)` request URLs, so `data:`, `blob:` and `about:` keep loading).
+  X27(a)-(h), (k)-(o) are byte-unchanged. The 200-character figure, the separator set, the slug
+  rule, the 5-decoding bound and the clock-time exception are the checker's choices, written so the
+  maker builds to them or contests them by feedback. Units not yet re-checked: `synthetic-guards` and
+  `erp-view-guard` stage 1a build to this text.
