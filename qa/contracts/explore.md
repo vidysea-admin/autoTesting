@@ -11,7 +11,8 @@ product. Every other stage replays what a human authored.
 under D-029 (X10-b), D-118 (X12 guidance carve-out), and D-134, D-135, D-136 (2026-11-14: typing on
 declared test accounts X21, AI-written typed values X19-X20, the saturated stop X22, memory safety
 X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place), and D-137 (2026-11-22 fold: X21(a) and
-(d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26).
+(d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26), and D-138 and D-139 (2026-11-22: X27, the opt-in
+view-only guard).
 
 ## Purpose
 
@@ -824,6 +825,207 @@ Judged with a stubbed session; nothing here depends on the real machine.
   with X7's recovery and the crawl continues; a dead browser still ends the crawl as X24; a
   `NavigationRefused` is still `OFF_DOMAIN_REFUSED`. One test each.
 
+### X27 — A project can declare a view-only guard, and a guarded crawl cannot write
+(D-138 and D-139, Approved-by Umesh 2026-11-22: "hnn guard ka tareeka thik hai, bana do"; unit
+`erp-view-guard`; `serves:` O4, an honest crawl, and D-053's rule that the supplied account is the
+scope. This adds a second, harder layer under X5 for a project whose target holds real staff, money
+approvals and real mail. X5's name-based deny-list is D-016's accepted limit: most write buttons on
+that target are plain click buttons whose names match no word. This criterion stops the write at the
+browser instead of guessing at the button.) **Criticality: HIGH.** It is a safety guard on a
+production target; D-139 names it a dual-check unit (`dual-trigger: security`), and removing or
+weakening any of (a)-(n) is a CRITICAL amendment (a human decides), never routine.
+**How it is judged (all of it, no live site).** A local fixture server that counts, by method and
+path, the requests it actually receives, plus a second fixture host and a minimal websocket
+endpoint that count what they receive, driven by a real Chromium through `BrowserSession`
+(X3's precedent). **The fixture server's own count is the ground truth.** A guard that counts a stop
+and still lets the request out must fail, so no sub-criterion below is proven by the guard's own
+counters alone. Each is falsifiable both ways: the thing is stopped, and the neighbouring thing that
+must still work is not. **Scope.** This governs crawls: the CLI crawl, and the crawl a UI Explore
+route starts. `run_case` (E5), role probes and an ordinary case run are unchanged by it.
+- **(a) Declaration: opt-in, per project; an undeclared project is unchanged.** One project field,
+  `Project.view_only_guard`, default `None`. `None` (absent, or `null` in the file) means no guard
+  and is omitted when the project is saved, never written as an empty object, so a project file that
+  never declared it loads and saves byte-identically (the pinned pre-G11 fixture,
+  `tests/test_multi_role_schema.py`). When declared it is a schema model (C1, `extra="forbid"`) with
+  three keys: `allowed_paths` (a non-empty list of path prefixes), `excluded_paths` (a list, default
+  empty), `refused_names` (a list of regular expressions, default empty). An unknown key is rejected
+  at load. **Regression check, its own test:** the same fixture crawl run for a project that does not
+  declare it behaves exactly as today in every respect (c)-(m) names: a POST fired by the fixture page
+  reaches the fixture server, a download is not cancelled by the guard, a page outside any path is crawled, a button no
+  default word matches is pressed, the crawl summary has no guard section (it reads as not declared),
+  and the CLI summary line is byte-identical. The same test with the field declared flips each of
+  those.
+- **(b) Every entry point applies it, and a self-contradicting declaration is refused when the
+  project loads.** The CLI crawl command and the UI Explore route both read the declaration from the
+  project and pass it to the crawl; no entry point can start a crawl on a declaring project without
+  it, and none has its own switch to turn it off. A project that declares the guard together with
+  `write_policy` `test_account` or `allow_writes`, or together with `crawl_typing: true`, fails to
+  load, with a message that names both fields and says they contradict. (The guard is view-only, so a
+  policy that allows form submits or typing, even though a submit would be stopped, is a declaration
+  nobody can mean.) A guard with `write_policy` `read_only` (also the default when the field is
+  absent) and `crawl_typing` `None` or `false` loads. Also refused at load, each with a message naming
+  the key: an empty `allowed_paths`; a path that does not start with `/` or contains `?`, `#` or a
+  `..` segment; a `refused_names` entry that is not a valid regular expression or that matches the
+  empty string (it would refuse every control). The check is made again where the crawl starts, so a
+  policy built in code with `synthetic_typing` true or a writing `write_policy` is refused under (h)
+  and no action is taken. **Falsifiable:** each refused combination fails to load and a crawl on a
+  hand-built violating policy takes no action; each allowed combination loads and crawls.
+- **(c) The method stop: only GET, HEAD and OPTIONS leave.** Once armed (d), every request the
+  browser makes whose method is not GET, HEAD or OPTIONS is aborted before it leaves the machine,
+  to **every host**, not only the project's allowed domains (a write to any host is still a write
+  made by the crawl). The test is an allow-list on the method, so an unusual or lower-case method
+  (`patch`, `PROPFIND`) is stopped; GET, HEAD and OPTIONS pass. It covers every way a page sends a
+  request: `fetch`, `XMLHttpRequest`, a top-level form POST (also with `target=_blank`), a form POST
+  inside an iframe, `navigator.sendBeacon`, and a POST that a page fires while it is being left.
+  **Falsifiable (fixture count):** a page that sends POST, PUT, PATCH, DELETE, lower-case `patch` and
+  `PROPFIND` by each route above leaves the fixture server's count for each at 0 while the same page's
+  GET, HEAD and OPTIONS reach it (count at least 1); the same POST to the second fixture host, which is
+  not in the project's `allowed_domains`, is also at 0.
+- **(d) When it arms; the login case still works; once armed it stays armed.** With a login case,
+  the guard is installed before the login case's first request (h) but lets that case's own requests
+  through, and is armed when the login case has finished and **before the first action the crawl
+  itself originates**; there is no gap between the two. With no login case it is armed before the
+  first navigation. **Falsifiable:** the login case's POST reaches the fixture server (count 1) and
+  the login works; a POST fired by the post-login page after the case ended, and the first POST the
+  crawl causes, are at 0; with no login case, a POST the seed page fires as it loads is at 0. Nothing
+  disarms it: after an X7 recovery (back, the node's own URL, `base_url`) and after a re-login form
+  is met, a POST is still at 0. A crawl that ends at the login wall (X18) never arms and never needs
+  to.
+- **(e) It holds for every page, popup, tab and frame, and no other request hook is a way round.**
+  The stop is on the whole browser context, not on the first page. **Falsifiable:** a POST fired by a
+  popup opened with `window.open`, by a tab opened with `target=_blank`, by a page created after
+  arming, by an iframe and by a dedicated worker is at 0 in each case. With the existing role-probe
+  request hook (`HopWatch`) attached to the guarded page, a top-level form POST is still at 0: a
+  page-level handler that sends a request itself must not reach the network ahead of the guard.
+- **(f) A service worker is not a way round.** A guarded session runs no service worker: registration
+  is blocked, and a worker that an earlier unguarded session registered in the same browser profile
+  neither handles nor sends a request. **Falsifiable:** a first session without the guard registers a
+  worker that forwards a page's POST; a second, guarded session on the same profile directory loads
+  that page and its POST is at 0; a page that tries to register a worker in the guarded session gets
+  none.
+- **(g) Websockets are refused, not trusted.** The installed Playwright is 1.62.0 (`uv.lock`), which
+  has `route_web_socket` on both the page and the context (checked in the installed package), so
+  refusal is required here, not optional. After arming, no frame that a page sends over a websocket
+  reaches a server: a socket opened after arming is refused so the fixture's endpoint sees no
+  handshake, and a socket the login page opened earlier carries no page-to-server frame once armed.
+  Each refused socket is counted. If the websocket stop cannot be installed, (h) applies. The report
+  never says view-only for a transport the guard did not stop (m). **Falsifiable:** fixture endpoint
+  handshake count 0 and frame count 0 after arming, in both the new-socket and the earlier-socket
+  case; before arming (the login page) the same socket works.
+- **(h) Fail closed.** Every part of the guard (the request stop, the websocket stop, the
+  service-worker block, the download stop (k)) is installed and confirmed active **before the first
+  browser navigation of any kind**, the login case's included. If any part cannot be installed or
+  confirmed, or the declaration or policy fails the check made at start (b), the crawl takes **no
+  action at all**: no navigation, no click, no login case. It closes the browser and ends non-completed
+  (status `aborted`) with a stop reason that carries the code `view_only_guard` and names the part
+  that failed, and the crawl summary's stop-code list gains `view_only_guard`. A request handler that
+  raises at run time aborts the request instead of letting it through, and counts it as stopped. A
+  context or page the session creates again during a crawl is guarded before any action on it, or the
+  crawl ends under the same code. **Falsifiable (fixture count and stub):** with the request route, the
+  websocket route or the service-worker block made to raise on install, the fixture server receives
+  zero requests of any method, including the seed GET and the login case, the stop reason contains
+  `view_only_guard` and the part's name, and the crawl is not `completed`; with a handler forced to
+  raise on one POST, that POST is at 0; with a healthy install the same crawl runs to its normal stop.
+- **(i) The path limit is by whole path segments.** A path is **inside** when, after normalisation, it
+  equals or lies below one `allowed_paths` entry and does not equal or lie below any `excluded_paths`
+  entry. Normalisation: the query string and fragment are ignored; the path is percent-decoded once;
+  dot segments are resolved; repeated slashes collapse; a `;parameter` suffix on a segment is dropped;
+  a trailing slash does not matter. Excluded paths are compared case-insensitively (a server may
+  ignore case), allowed paths case-sensitively, so a case variant is never read as inside by accident.
+  The limit applies by the same rule on every host the project allows. **Falsifiable (table-driven,
+  with `allowed_paths` `/erp` and `excluded_paths` `/erp/admin`, `/erp/finance`):** inside: `/erp`,
+  `/erp/`, `/erp/staff/list`, `/erp/financials`, `/erp/finance-help`, `/erp/adminx`; outside: `/erpx`,
+  `/other`, `/ERP/x`, `/erp/admin`, `/erp/finance`, `/erp/finance/pnl`, `/erp/FINANCE/pnl`,
+  `/erp/./finance`, `/erp/a/../finance`, `/erp/%66inance`, `/erp//finance`, `/erp/finance;x=1`,
+  `/erp/finance?next=/erp/ok`. A plain string-prefix reading fails it in both directions. **What the
+  limit does not do:** it governs the documents the crawl opens or lands on and the control targets
+  below, not a page's own background GET requests (an inside page whose script GETs `/api/x` still
+  loads and the GET is received), and it cannot see a fragment, so a product that routes by fragment
+  (`/#/admin`) cannot be limited by path and a project must not rely on it for that.
+- **(j) The seed, the controls and the landing.**
+  1. **A seed outside the limit refuses to start.** A `base_url` (seed) whose path is not inside the
+     limit takes no action: `view_only_guard` stop reason naming the seed and the limit, as (h), zero
+     requests.
+  2. **A control whose target URL is known and lies outside is not pressed.** For a control that
+     carries its target (a link with an `href`, resolved against the page) on an allowed host, a target
+     outside the limit means zero click calls and zero requests for it; it is recorded as a refused
+     control with the reason "outside the path limit" and counted (m). A control whose target is not
+     known (a button, a script) is pressed as before and the next item covers it. An off-domain target
+     stays X7's, unchanged.
+  3. **A landing outside the limit is recorded, returned from, and read for nothing.** If an action
+     (or the login case) ends with the document outside the limit (a redirect, a client-side route),
+     the crawl records it as an out-of-limit page, runs X7's recovery (back, the node's own URL,
+     `base_url`), creates no node from it, enumerates and presses nothing on it, and stores **no
+     screenshot and no page text**: no DOM text, title, console text, response body or observation of
+     that page reaches a node, an issue or a file, because it can hold staff personal data. What is
+     kept is the count and the URL passed through the existing scrub path with its query string and
+     fragment dropped. The crawl continues.
+  **Falsifiable (fixture):** a seed at `/erp/finance` refuses to start with the fixture count at 0; a
+  link to `/erp/finance/pnl` is never clicked and the fixture sees no request for that path from the
+  crawl; a button whose click redirects to `/erp/finance/pnl`, a page carrying the marker text
+  `STAFF-SALARY-MARKER`, is recorded once, the marker string appears in nothing the crawl wrote
+  (search the whole crawl output tree), no node exists for it, and the crawl goes on to the next
+  screen; the other direction, a link to `/erp/financials` is pressed and its page is stored.
+- **(k) Downloads are off.** A download started by any action, from any page, popup or tab (a
+  server `Content-Disposition: attachment` reply, a link with `download`, a client-built blob), is
+  cancelled; no file is written to disk (the browser's download location and the project tree are
+  empty of it), and the stop is counted (m). It is neither an errored edge nor a product issue.
+  **Falsifiable:** a server-sent attachment, a `blob:` download and a download started in a popup each
+  leave no file anywhere under the run's directories and add one to the downloads count; the other
+  direction, a page that merely shows the same data inline is crawled normally.
+- **(l) Project-declared refused names add to the default deny-list; they never remove one.** Every
+  `refused_names` pattern is matched against a control's name the same way the default patterns are,
+  and the result is in force wherever a control may be pressed, **including a control a model ordered
+  (X12)**: a model orders controls and never chooses or performs one, and a refused name stays refused
+  whatever the order. A control that matches is not pressed (zero click calls) and is recorded as a
+  refused control with the reason "project-declared name", listed with the default refusals (X16).
+  The defaults (D-016's deny-list and X6's never-click list) stay in force with an empty declared list
+  and with any declared list; there is no key that loosens them (an `allow_*` or `remove_*` key is an
+  unknown key, refused at load under (a)). **Falsifiable:** a fixture button named `Mark Paid`, which
+  no default word matches: pressed for a project that does not declare the guard, not pressed when
+  `refused_names` holds `\bmark paid\b` (and likewise `Start Batch`, `Close Batch`, `Notify`, `Sync
+  Now`); a `Delete` button is refused with an empty declared list; `Log out` is refused with any list.
+- **(m) The honest record: what the guard stopped is counted, named and kept apart from bugs.**
+  1. **Counts by kind.** The crawl summary carries, for a project that declares the guard, one block
+     with the exact number of: requests stopped (by method), websockets refused, downloads cancelled,
+     out-of-limit pages, and refused controls (split by reason: outside the path limit, project-declared
+     name). A declared guard that stopped nothing shows zeros, never an absent block; an undeclared
+     project shows no guard section, so a reader can tell "not guarded" from "guarded, nothing
+     stopped". A `crawl.json` written before the block loads as undeclared. The block is written
+     incrementally and survives a crash (X11).
+  2. **What was stopped, safely.** Alongside the counts, a list of stops grouped by method and URL
+     (scrubbed, with the query string and fragment dropped) and the node id they happened on, with a
+     count per group, capped at 200 groups, with the totals exact beyond the cap. It never holds a
+     request body, a header or a cookie. A declared secret or an email in a stopped POST body appears
+     nowhere on disk.
+  3. **Every surface that lists a crawl's result shows it.** The CLI summary line, the crawl page and
+     the workbook, each saying "stopped by the guard" in those words and never "failed", "error" or
+     "bug": the CLI line carries the five counts when the guard is declared and is byte-unchanged when
+     it is not; the crawl page has its own stat and card; the workbook has its own sheet, `Stopped by
+     the guard`, and summary rows. The text states the guard's limit as a fixed line, present only when
+     declared: it stops HTTP(S) requests whose method is not GET, HEAD or OPTIONS and websockets; a GET
+     that changes server state is not stopped; any other transport is not covered; so the report never
+     says more than "view-only by method".
+  4. **Not an issue, not a tool failure, not noise.** A request the guard aborted fires the browser's
+     request-failed event; the crawl tells its own aborts from real failures, so a guard stop files no
+     `CrawlIssue`, adds nothing to `tool_failures` (X16) and adds nothing to the third-party noise count
+     (X9). **The other direction, on a guarded project:** a first-party GET that returns 404, and a GET
+     whose connection the fixture server resets, are filed as issues exactly as on an undeclared project.
+  5. **A real bug is told apart from the guard's own effect, and nothing is hidden.** Each recorded
+     screen carries the number of guard stops (requests, websockets, downloads) that happened on it: the
+     screen the action was pressed from and the screen it landed on. An issue seen on a screen where that
+     number is above zero is still recorded, still counted in `issues`, and carries the label "seen on a
+     screen where the guard stopped N request(s)" on every surface that lists issues; the summary also
+     says how many issues carry it. An issue on a screen with no stop carries no label.
+     **Falsifiable:** a fixture page that loads its data by POST on load (stopped, so it shows an error
+     banner) and also logs an unrelated console error: that issue is labelled, the stop is counted, and
+     the banner is not an issue by itself; a second page with no stop and a 404 image: its issue has no
+     label.
+- **(n) Unchanged.** X7 (host re-check), X21 (typing declaration), X6 (never-click list), the signed
+  `RunApproval` and its production flag, and the D-016 deny-list all stay as written. The guard adds
+  to them and removes nothing; a guarded crawl still needs a valid approval, and a production approval
+  stays `production: true`.
+
 ## No-fire list (do not raise these as findings)
 
 - Filling forms with synthetic data, and vision-guided action choice — both rejected by D-015/X10.
@@ -834,6 +1036,10 @@ Judged with a stubbed session; nothing here depends on the real machine.
   production target is allowed for a project that declares `crawl_typing` (X21) — neither is a
   finding; a model-written value that reaches a field unguarded, or typing on an undeclared
   production project, is.)*
+- Under a declared view-only guard (X27): a page that loads its data by POST showing empty or an
+  error is the guard's expected effect, counted and labelled, not a finding; a GET that changes
+  server state is outside what the guard stops (stated in its report line); a case run on a guarded
+  project is not made view-only by X27 (E5, unchanged).
 - A stop with `saturated` leaving screens queued is not a "bound hidden as completion" (X22): it is
   Umesh's rule 2, and the queued nodes stay recorded.
 - Resuming an interrupted crawl, parallel tabs, and CI triggers — not built, not claimed.
@@ -1251,3 +1457,26 @@ Judged with a stubbed session; nothing here depends on the real machine.
   amendment authorizes none of them to PASS without their own checker verdict. Units named for
   the maker: `synthetic-guards` (X19(m), X19(n), X20(g)-(k): AT-1436, AT-1449, the title rule) and
   `d137-fixes` (X26: AT-1447); X21 needs no build.
+
+- 2026-11-22 · routine (adds criteria and tightens; enables no outward-facing action) · /checker
+  (contract maintenance, D-138 and D-139; inbox section "2026-11-22 — ERP view-only guard") ·
+  **X27 added: an opt-in, per-project view-only guard for crawls**, sub-criteria (a)-(n), authorized
+  by D-139 (Approved-by Umesh 2026-11-22). Rulings on the five approved parts: (1) the method stop
+  is an allow-list (GET, HEAD, OPTIONS pass; anything else, including lower-case and unusual
+  methods, is stopped) to every host, armed after the login case and before the crawl's first own
+  action, held for popups, tabs, frames and workers, with service workers blocked and websockets
+  refused (Playwright 1.62.0 in `uv.lock` has `route_web_socket`, so refusal is required, not
+  optional); (2) the path limit is by whole segments, with a normalisation list and a fixed
+  inside/outside table, a seed outside it refuses to start, a control with a known outside target is
+  not pressed, a landing outside it is recorded and returned from with no screenshot or page text
+  stored; (3) downloads are cancelled and nothing is written; (4) declared refused names add to the
+  defaults and can never remove one; (5) every stop is counted by kind, shown on every surface that
+  lists a crawl, and is neither an issue, a tool failure nor noise, with an issue seen on a screen
+  where the guard stopped something kept and labelled. **Tightened beyond what Umesh was shown,
+  nothing relaxed:** the guard is refused at load with any `write_policy` other than `read_only` (not
+  only `allow_writes`) and with `crawl_typing: true`; the method test is an allow-list; the guard fails
+  closed before the login case; excluded paths match case-insensitively. **Unchanged:** X5, X6, X7, X21,
+  the signed approval and the D-016 deny-list. **Left to the maker's reading:** the names of the
+  three declaration keys beyond `view_only_guard` itself are the checker's choice, listed so the
+  maker builds to them; the cap of 200 stop groups is the checker's choice. Unit not yet built;
+  this amendment authorizes it to PASS only with its own dual-check verdicts.
