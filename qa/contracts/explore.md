@@ -10,7 +10,8 @@ product. Every other stage replays what a human authored.
 **Authorized by:** D-015 (the stage and its file layout) and D-016 (the safety matrix). Amended
 under D-029 (X10-b), D-118 (X12 guidance carve-out), and D-134, D-135, D-136 (2026-11-14: typing on
 declared test accounts X21, AI-written typed values X19-X20, the saturated stop X22, memory safety
-X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place).
+X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place), and D-137 (2026-11-22 fold: X21(a) and
+(d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26).
 
 ## Purpose
 
@@ -508,7 +509,55 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   phone or name-field shape: in a screen title, in an aria-derived name or label, or in the options
   of a short select whose label is not a person word. Those are sent as they are. The criterion
   makes no claim about them; `Redactor.scrub` plus `mask_pii` is the whole mask, with no new
-  dependency.
+  dependency. **Amended 2026-11-22 (D-137 items 3 and 4):** the limit is accepted (item 3) except
+  for a screen title on a per-record screen, which (n) now keeps off the wire, and the mask gains
+  the extra forms of (m), held in `stages/synthetic_guards.py` (no new dependency, `mask_pii` in
+  `core/redact.py` is byte-unchanged so every other caller behaves as before).
+- **(m) The mask also catches these forms (AT-1436; unit `synthetic-guards`).** `serves:` O7, D-137
+  item 4. *Re-derive:* for each form below, one regression test over `outbound(t)` of (g) with a
+  stub redactor that has no declared secrets, asserting `outbound(t) != t` (the text "changes",
+  so (h)-(k) apply to it) and that the digits or address do not survive in what the stub provider
+  receives; one mutation per form (remove its pattern, the test goes red). The check lives in
+  `stages/synthetic_guards.py` and runs in the outbound mask after `mask_pii`: (g)'s
+  `outbound(t)` becomes `extra_mask(core.redact.mask_pii(redactor.scrub(t)))`, where `extra_mask`
+  is the function in that module that masks the forms below (the maker names it), and a text
+  *changes* when `outbound(t) != t` as before. The forms, each its own test (a form fixed by
+  extending another is not a pass):
+  1. a phone number whose digits are split 4-4-2 or 2-4-4 (`9876 5432 10`, `98 7654 3210`);
+  2. a phone number with `/` or `_` between digit groups (`98765/43210`, `98765_43210`);
+  3. a phone number or address with zero-width or other format characters inside it (U+200B, U+200C,
+     U+200D, U+2060, U+FEFF between digits, or inside `priya@gmail.com`);
+  4. a phone number with a `00` international prefix (`0091 98765 43210`, `00919876543210`);
+  5. an address with spaces around the at sign (`priya @ gmail.com`, `priya@ gmail . com`);
+  6. an address whose at sign is an HTML entity (`priya&#64;gmail.com`, `priya&#x40;gmail.com`,
+     `priya&commat;gmail.com`).
+  **The other direction:** `Grade 9`, `2026-11-14`, `Room 4 / Floor 2`, `Q4 2026` and `Step 2 of 10`
+  are not changed by (m) (a short digit run is not a phone number; a calendar date is not one).
+- **(n) A per-record screen's title is never sent; its route pattern is (the per-record title rule;
+  unit `synthetic-guards`).** `serves:` O7, D-137 item 3 (accepted limit) and item 4 ("option C of
+  decision 3"). **[ASSUMPTION: the text of "decision 3, option C" is in none of the repo files the
+  fold searched (qa/QUEUE.md, qa/feedback-inbox.md, the crawl-values-privacy and crawl-ai-values
+  verdicts and manifests, and the plan file); D-137 item 4 names it only as "the per-record-title
+  rule". This criterion is written to the meaning in the amendment brief, not to the text of the
+  option. Umesh or the maker may contest it by feedback, and the checker re-reads it if the option
+  text turns up.]** A *per-record screen* is one record page (one student profile, one lead, one
+  application), recognised by EITHER (1) a record id in the screen's URL path, which in this
+  system is a `{id}` segment in the node's `url_template` (X3: `/students/42` is
+  `/students/{id}`), OR (2) a person-name-shaped title: two or more words, each starting with a
+  capital letter and containing only letters, apostrophes or hyphens, optionally led by one of
+  `Edit`, `View`, `Profile`, `Details`, `Update` (`Priya Sharma`, `Edit Priya Sharma`). On such a
+  screen the title is not sent to the model, not even when (g) leaves it unchanged, and the
+  screen's route pattern (the node's `url_template`, for example `/students/{id}`) is sent in its
+  place, passed through the same `outbound` mask; the call still happens and every other part of
+  the payload is as before. On every other screen (h) applies unchanged. **Falsifiable (stub
+  provider):** a form on `/students/42` titled `Priya Sharma` sends a prompt that contains
+  `/students/{id}` and not `Priya Sharma`; the same form on `/students/42` titled `Student profile`
+  also omits that title (the URL alone is enough); the same form on `/profile` titled `Priya Sharma`
+  omits the title and sends `/profile` (the name shape alone is enough); a form on `/students`
+  titled `Students` still sends `Students` (the other direction); a form on `/students/{id}` whose
+  route pattern itself changes under (g) sends neither. This replaces the accepted-limit sentence
+  of (l) for per-record screens only: a name in an aria-derived label, or in a short select's
+  options, is still not covered.
 - **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
   not widen it and each run uses its own provider chain.
 
@@ -562,6 +611,50 @@ reaches a field. Judged with stubs.
     phone field's own number can appear there. This criterion speaks only of `typed_values.jsonl`.
 - **(f) Unchanged.** Password-named fields are still never typed, uploads never performed, and
   secrets are filled only through `{{SECRET:KEY}}` at `fill` time (X10-b condition 4).
+- **(g) Digit runs: separators and look-alikes (AT-1449; unit `synthetic-guards`).** `serves:` O7,
+  D-137 item 4. Today only whitespace, `-`, `(` and `)` may sit between the 8 or more digits of
+  a run that is zeroed. A typed free-text value is zeroed (as many `0` as digits, the separators
+  dropped or kept, the value still at most `maxlength`) when a run of 8 or more digits is
+  separated by any of: `.`, `/`, `_`, `·`, a non-breaking or other Unicode space, an en or em dash
+  or the minus sign, or a zero-width or other format character (Unicode category Cf), and when the
+  digits are any Unicode decimal digits (category Nd: full-width `９８７６５４３２１０`,
+  Arabic-Indic). Digit groups of any split count (`9876 5432 10`, `98 7654 3210`). **Falsifiable,
+  one test per separator family:** a stub reply `98765.43210`, `98765/43210`, `98765_43210`,
+  `98765​43210`, `98765–43210` and `９８７６５４３２１０` typed into a free-text field are each
+  typed with no digit other than `0`. **The other direction:** `Grade 9`, `Room 4 / Floor 2` and
+  `Q4 2026` are typed unchanged (fewer than 8 digits).
+- **(h) The ISO-date exemption is for real dates only (AT-1449).** `serves:` O7. A value of the
+  shape `dddd-dd-dd` is left alone only when it is a valid calendar date (year 1900 to 2100, month
+  01 to 12, a day that exists in that month); `9123-45-67` and `1234-56-78` (8 digits, dialable in
+  SG and HK) are zeroed by (g)'s rule like any other 8-digit run. **Falsifiable:** `2026-11-14`
+  and `2024-02-29` stay; `2026-13-40`, `2025-02-29`, `9123-45-67` and `1234-56-78` become eight
+  zeros with their separators handled as (g).
+- **(i) URL forms (AT-1449).** `serves:` O7. Today a URL is rewritten onto `autotester.invalid` only
+  when it has `scheme://` or a leading `www.`. After this, in every typed free-text value, a host
+  in each of these forms is rewritten onto `autotester.invalid` (the path may stay) and no real host
+  survives: a scheme-less domain, meaning two or more dot-separated labels ending in an alphabetic
+  TLD of 2 or more letters and followed by the end of the token or by `/`, `?`, `#` or `:`
+  (`example.com/pay`, `evil.io`); a protocol-relative `//example.com/x`; a `mailto:`, `javascript:` or `data:` URL
+  (the scheme is kept or the value is cut, never a working link); userinfo (`http://u:p@example.com`,
+  where both the credentials and the host go); an IPv4 or bracketed IPv6 host. A decoded form
+  (`example%2Ecom`, `example&#46;com`) counts as its decoded self. **Falsifiable:** each form above
+  is typed with no host other than `autotester.invalid`; **other direction:** `v1.2.3`, `3.5 GPA`,
+  `e.g.`, `Dr. Singh` and a file name with a common document or image extension (`resume.pdf`,
+  `photo.png`, `notes.txt`, `data.csv`) are not rewritten.
+- **(j) Encoded markup (AT-1449).** `serves:` O7. Today the `<`/`>` guard sees the raw characters
+  only. After this, a value is guarded (X20's existing outcome for markup: the field's rule value
+  instead) when, after decoding HTML entities (named, decimal and hex, applied until stable, at
+  most 3 rounds), percent-encoding and `\uXXXX` / `\xNN` escapes, it contains `<`, `>` or their
+  full-width forms `＜`, `＞`. **Falsifiable:** `&lt;script&gt;alert(1)&lt;/script&gt;`,
+  `&#60;img src=x&#62;`, `&#x3c;b&#x3e;`, `%3Cscript%3E`, `<script>` and
+  `&amp;lt;b&amp;gt;` (double-encoded) each yield the rule value. **Other direction:** `R&D`,
+  `Tom & Jerry` and `100%` (an ampersand or percent sign that is not part of an encoding) are
+  typed unchanged; a raw `<` or `>` is guarded as before.
+- **(k) Where (g)-(j) live.** `stages/synthetic_guards.py` (D-137 item 4, approved by Umesh
+  2026-11-14, new file, one job named in its docstring, at most 300 lines, functions at most 50).
+  `stages/synthetic_values.py` calls it from `guard_value` and stays at or below 300 lines; `doctor`
+  (design rules) passes; X20(a)-(f) and every X19 criterion hold unchanged (the earlier tests stay
+  green).
 **Verify (grep over a stubbed crawl's typed edges):** no email outside `autotester.invalid`, no
 dialable number, no value longer than its field's `maxlength`.
 
@@ -570,8 +663,15 @@ dialable number, no value longer than its field's `maxlength`.
 sentence of D-088 item 3 for the projects that declare it — today `pathlynks` and
 `pathlynks-counsellor`, whose demo accounts Umesh provisioned; D-053: the supplied account is the
 scope.) Judged by `tests/test_explore_consent.py` and the entry-point tests, no live browser.
-- **(a) The declaration.** `Project.crawl_typing: bool = False`, one field, in
-  `schema/project.py`. The default is `False`; no existing project file changes behaviour.
+- **(a) The declaration.** `Project.crawl_typing: bool | None = None`, one field, in
+  `schema/project.py`. `None` (absent or `null` in the file) reads as off and is omitted when the
+  project is saved, never written as `false`, so a project file that never declared it loads and
+  saves byte-identically (the pinned pre-G11 fixture, `tests/test_multi_role_schema.py`); `false`
+  also reads as off; only `true` declares. A non-boolean value (`'maybe'`, `2`, `[1]`) is
+  rejected. No existing project file changes behaviour. *(Reworded 2026-11-22 to the tree: the
+  field was first written as `bool = False`; fix cycle 1 of `crawl-ai-values` made it
+  `bool | None = None` so the saved file stays unchanged. Behaviour of every reader is the same:
+  `None` and `false` both mean typing is off.)*
 - **(b) The consent rule.** `explore_consent.require_consent` refuses a typing crawl
   (`synthetic_typing` true) under a `RunApproval` with `production: true` unless
   `project.crawl_typing` is true; with it true, that crawl is NOT refused on this ground. A
@@ -588,8 +688,25 @@ scope.) Judged by `tests/test_explore_consent.py` and the entry-point tests, no 
   these is its own test and each stays required:
   1. the destructive-action deny-list (D-016, D-029) stays ON under `TEST_ACCOUNT` and its
      matching behaviour is byte-unchanged;
-  2. a payment path stops at the gateway (F-108): a control leading to a payment gateway is not
-     submitted past it;
+  2. a payment path stops at the gateway (F-108), **amended 2026-11-22 (D-137 item 1, Approved-by
+     Umesh; answers AT-1435): the crawler has no stop of its own for a same-origin payment
+     control.** Two halves, each its own test. (i) **Pressed.** On a project that declares
+     `crawl_typing` (today the two Pathlynks test demo accounts, `pathlynks` and
+     `pathlynks-counsellor`), under `ALLOW_WRITES`, a crawl MAY press a same-origin control named
+     Pay now or Checkout (and Pay, Proceed to payment, Place order), and the flow runs up to the
+     gateway page; no crawler rule refuses or skips such a control, and none is added (it is
+     attempted in the order X5 and D-040 already give it). Whatever the site
+     itself records on the test account is accepted (D-137). Under `TEST_ACCOUNT` the deny-list
+     stays ON exactly as item 1 says: this half widens nothing there. (ii) **Never past the
+     gateway.** A press whose destination is off the project's allowed hosts, which is what an
+     external payment gateway is, is refused by X7 (F-108 unchanged, its existing test stays and
+     stays required): `OFF_DOMAIN_REFUSED` and a `NAVIGATION` issue, then the walk recovers and no
+     node is created from the gateway page. **Falsifiable (both directions, stubbed session):** a
+     same-origin `Pay now` button on a `crawl_typing` project under `ALLOW_WRITES` receives a click
+     (the old reading, a crawler-side stop, fails it); the same button whose click lands on
+     `https://pay.example-gateway.test/` files `OFF_DOMAIN_REFUSED`, one `NAVIGATION` issue, creates
+     no node and the crawl continues; a project that does NOT declare `crawl_typing` is unchanged
+     (this half does not apply to it);
   3. the signed `RunApproval` is still required and checked (D-018): an unsigned or invalid
      approval is refused whether or not `crawl_typing` is set, and a production approval stays
      `production: true` (D-088) — `crawl_typing` never flips an approval to non-production;
@@ -632,8 +749,9 @@ nothing sleeps.
 (D-136.) `explore_status.crash_reason` returns the error type, its message and the last traceback
 frame (file, line, function), not just the type's repr. **Falsifiable:** a stubbed session call
 that raises `MemoryError()` (empty message) uncaught mid-walk (the post-action `explore_node.observe`
-is the one session call the walk does not catch; a `session.goto` that raises is caught and recorded
-as an errored edge, X7, and never reaches `crash_reason`) ends the crawl `aborted` with a `stop_reason`
+is the one session call the walk does not catch; a `session.goto` that raises an ORDINARY error is
+caught and recorded as an errored edge, X7, and never reaches `crash_reason`; a resource-exhaustion
+error from any session call is not ordinary and does reach it, X26, amended 2026-11-22) ends the crawl `aborted` with a `stop_reason`
 containing `MemoryError`, a file name, a line number and a function name; an exception with a
 message carries the message too. A bare `"MemoryError"` stop reason fails this criterion. The
 reason is persisted in `crawl.json` and reaches every surface X16 lists.
@@ -676,6 +794,35 @@ the real machine.
   the stop is lost (X11).
 - **(e) Model-free** (X19(f)), and no number is pinned by this contract: 3000 MB in the Pathlynks
   runs is provisional until a measured crawl names the process that grows (D-136).
+
+### X26 — A resource-exhaustion error inside the walk is a crash, never an errored edge
+(D-137 item 8, Approved-by Umesh 2026-11-14: "hnnn", fix it; AT-1447; unit `d137-fixes`.) `serves:`
+O4 (an honest stop: a crawl that died of memory is never reported as complete), D-136, X23-X25.
+Judged with a stubbed session; nothing here depends on the real machine.
+- **(a) Which errors.** A *resource-exhaustion error* is `MemoryError`, `RecursionError`, or an
+  `OSError` whose `errno` is `ENOMEM`, `ENOSPC`, `EMFILE` or `ENFILE`. (The set is the checker's
+  choice, listed so the maker builds to it; Umesh may widen it by feedback.)
+- **(b) Not swallowed.** When a session call made by the walk or by its recovery (X7) raises one,
+  whether it is `session.goto`, `click`, `fill`, `settle`, `back` or the post-action `observe`,
+  `explore_node.try_action` and `explore_return._recover` do not catch it as an errored edge or as
+  a recoverable failure: it propagates to the crawl's top-level handler, exactly as X23's
+  uncaught `observe` already does. The edge is not recorded `errored`, the node is not marked
+  abandoned, visited or explored, and no later navigation or action call is made.
+- **(c) What the crawl reports.** The crawl ends non-completed: status `aborted`,
+  `stop_reason` from `explore_status.crash_reason` naming the error type, its message when it has
+  one, and the last traceback frame as file, line and function (X23 verbatim). **Falsifiable
+  (stubbed session, call-counted):** a `session.goto` that raises `MemoryError()` on node 2 of 5
+  (the case probed in `qa/verdicts/crawl-memory-safety.md`, P3, which today gives `completed` and
+  `frontier empty`) ends the crawl `aborted` with a `stop_reason` containing `MemoryError`, a file
+  name, a line number and a function name, and the session receives no navigation or action call
+  for nodes 3 to 5. Repeat for `click` raising `MemoryError()`, for `RecursionError()` and for
+  `OSError(errno.ENOSPC, "No space left on device")`; for the last, the message is in the reason.
+- **(d) Screens left queued.** The screens never reached stay `queued` on disk and are named in the
+  stop reason or summary (D-040, as X24); everything written before the abort loads (X11).
+- **(e) The other direction.** An ordinary `Exception` from `goto` or a click (a timeout, a
+  navigation failure, an `OSError` with another errno such as `ECONNRESET`) is still an errored edge
+  with X7's recovery and the crawl continues; a dead browser still ends the crawl as X24; a
+  `NavigationRefused` is still `OFF_DOMAIN_REFUSED`. One test each.
 
 ## No-fire list (do not raise these as findings)
 
@@ -1066,3 +1213,41 @@ the real machine.
   a same-origin "Pay" or "Checkout" control under `ALLOW_WRITES`; both coordinators ruled that the
   criterion is met as written (X7 refuses an off-domain gateway) but rewording a safety line that
   D-134 lists as "unchanged" is not the checker's call.
+
+- 2026-11-22 · CRITICAL amendment (X21(d)(2) is a safety line) · /checker (contract maintenance, no
+  verdict, no code judged) · **X21(a) and X21(d)(2) amended; X19(l) amended, X19(m)-(n) added; X20(g)-(k)
+  added; X23 note; X26 added**, under D-137 (`Approved-by: Umesh`, chat 2026-11-14, verbatim quotes in
+  the entry; it names `qa/contracts/explore.md` X21(d)(2) under `Changes-authorized`, by `/checker`,
+  and the new file `src/autotester/stages/synthetic_guards.py`). The amendment brief was written
+  by the workflow that asked for this fold; Umesh's words are D-137's.
+  **What is relaxed, and only that:** X21(d)(2), item 1 of D-137 ("Option A, dabane do: checkout ka
+  pura flow test hoga, gateway page tak"): on the two Pathlynks test demo accounts (`crawl_typing`
+  true), under `ALLOW_WRITES`, a crawl may press a same-origin Pay now / Checkout control; the
+  crawler gets no stop of its own for it (this answers the HUMAN_GATE the 2026-11-14 fold held, and
+  AT-1435). **What is NOT relaxed:** an off-domain payment gateway is still refused by X7 (F-108
+  unchanged, its test stays required), `TEST_ACCOUNT` keeps the deny-list ON (X21(d)(1)), and the signed
+  `RunApproval`, the host re-check, password and upload refusals are untouched.
+  **Wording to the tree (policy .4, behaviour unchanged):** X21(a) now says
+  `crawl_typing: bool | None = None`, `None` reads as off and is omitted on save (fix cycle 1 of
+  `crawl-ai-values`; the pinned pre-G11 fixture).
+  **Tightening, nothing relaxed:** (1) X19(m) the six `mask_pii` bypass forms of AT-1436, one test
+  each, in `stages/synthetic_guards.py`; (2) X19(n) the per-record title rule: on a per-record
+  screen the title is not sent and the route pattern is, and X19(l)'s accepted limit is narrowed to
+  match; (3) X20(g)-(k) the X20 guard holes of AT-1449 (digit separators and look-alikes, the
+  ISO-date exemption restricted to real dates, scheme-less and other URL forms, encoded markup),
+  held in the same new module; (4) X26 a resource-exhaustion error raised inside the walk
+  (AT-1447) is a crash like X23's, not an errored edge; X23's parenthetical says so.
+  **Assumptions and choices the decision leaves open, written as contract for the maker to follow or
+  contest by feedback:** (i) **[ASSUMPTION]** the text of "decision 3, option C" was not found in any
+  repo file searched (`qa/QUEUE.md`, `qa/feedback-inbox.md`, the crawl-values-privacy and
+  crawl-ai-values verdicts and manifests, the plan file), so X19(n) is written to the amendment
+  brief's meaning: a record id in the URL path (a `{id}` segment of the `url_template`) or a
+  person-name-shaped title marks a per-record screen; the exact name shape (two or more capitalised
+  words, an optional leading Edit/View/Profile/Details/Update) is the checker's choice; (ii) the set
+  of resource-exhaustion errors in X26(a) (`MemoryError`, `RecursionError`, `OSError` with errno
+  `ENOMEM`/`ENOSPC`/`EMFILE`/`ENFILE`) is the checker's choice; (iii) the URL and encoded-markup
+  forms of X20(i)/(j) are the checker's reading of "URL forms, encoded markup" in AT-1449 and the
+  ai-engineer review quoted in `qa/feedback-inbox.md` wave 6 item 3. Units not yet built; this
+  amendment authorizes none of them to PASS without their own checker verdict. Units named for
+  the maker: `synthetic-guards` (X19(m), X19(n), X20(g)-(k): AT-1436, AT-1449, the title rule) and
+  `d137-fixes` (X26: AT-1447); X21 needs no build.
