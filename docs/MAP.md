@@ -402,6 +402,7 @@
 | `stages/sheet_write.py` | SHEET WRITE: the sheet client interface, the dry run, and the guarded write of a confirmed plan. |
 | `stages/similarity_score.py` | How two bug reports are compared for `stages/score.py`'s T-136 scorer. |
 | `stages/source_material.py` | Resolve registered teaching content locally, retaining extraction failures and locators. |
+| `stages/synthetic_guards.py` | The extra typed-value and outbound guards (X19(m)-(n), X20(g)-(j); D-137 item 4). |
 | `stages/synthetic_values.py` | The synthetic value generator (X10-b D-029; X19/X20 D-135): what the crawler types. |
 | `stages/teach_sources.py` | Teach every registered source through one snapshotted, resumable proposal stage. |
 | `stages/teach_text.py` | Turn guarded extracted teaching sections into a locator-cited DRAFT proposal. |

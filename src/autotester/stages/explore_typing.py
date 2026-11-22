@@ -98,7 +98,7 @@ def _form_plan(rt: ExploreRuntime, node: ScreenNode) -> dict[int, str | None]:
     key = form_key(fields)
     fresh = key not in rt.value_cache
     red = _redactor(rt)
-    values = form_values(fields, screen_title=node.title,
+    values = form_values(fields, screen_title=node.title, url_template=node.url_template,
                          provider=rt.values_provider if red is not None else None,
                          redactor=red, cache=rt.value_cache, budget_s=_budget_s(rt))
     if fresh and key in rt.value_cache and red is not None:

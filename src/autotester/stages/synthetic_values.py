@@ -14,15 +14,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from autotester.core.redact import Redactor, mask_name_value, mask_pii
+from autotester.core.redact import Redactor, mask_name_value
 from autotester.providers.attempts import attempt_budget
 from autotester.schema.screen_graph import FormField, SyntheticFormValues
+from autotester.stages import synthetic_guards as guards
 
 if TYPE_CHECKING:
     from autotester.providers.base import Provider
     from autotester.schema.project import Project
 
-_FAKE_DOMAIN = "autotester.invalid"
+_FAKE_DOMAIN = guards.FAKE_DOMAIN
 _WORD = "AutoTester"
 _PROMPT = Path(__file__).parents[1] / "prompts" / "synthetic_form_values_v1.md"
 _ZERO_PHONE = "0000000000"
@@ -31,8 +32,6 @@ _ADDRESSY = re.compile(r"[^\s@]+@[^\s@]*")
 _PASSWORDY = re.compile(r"passw|pwd", re.IGNORECASE)
 _PHONEY = re.compile(r"phone|mobile|whatsapp|\btel\b|\bcell\b|contact[\s_.\-]*(?:no|number)\b",
                      re.IGNORECASE)
-_URL = re.compile(r"(?:(\b[a-z][a-z0-9+.\-]*://)|\bwww\.)[^\s/?#]*", re.IGNORECASE)
-_DIGITS = re.compile(r"(\b\d{4}-\d{2}-\d{2}\b)|\+?\d(?:[\s\-()]*\d){7,}")  # a date, or 8+ digits
 _PERSON = re.compile(r"(?<![a-z0-9])(?:student|counsell?or|applicant|candidate|parent|guardian|"
                      r"teacher|user|member|lead|assign|owner)", re.IGNORECASE)
 ASK_BUDGET_S = 20.0
@@ -108,10 +107,11 @@ def _sendable(f: FormField, scrub: Callable[[str], str]) -> bool:
     or label that `scrub` itself changes stays: `_payload` then refuses the whole form."""
     try:
         own = (f.name, f.label)
-        if any(scrub(t) == t and mask_pii(t) != t for t in own):
+        if any(scrub(t) == t and guards.mask_outbound(t) != t for t in own):
             return False
         return f.role != "combobox" or (
-            len(f.options) <= MAX_OPTIONS and all(mask_pii(scrub(o)) == o for o in f.options)
+            len(f.options) <= MAX_OPTIONS
+            and all(guards.mask_outbound(scrub(o)) == o for o in f.options)
             and not any(_PERSON.search(t) or mask_name_value(t, "Aa") == "<name>" for t in own))
     except Exception:
         return False
@@ -136,16 +136,10 @@ def _cut_foreign_address(text: str) -> str:
     return text
 
 
-def _zeros(m: re.Match[str]) -> str:
-    """A run of 8+ digits becomes as many zeros; an ISO date (group 1) stays."""
-    return m.group(1) or "0" * sum(c.isdigit() for c in m.group())
-
-
 def _guard_text(f: FormField, value: str, cap: int | None) -> str | None:
-    if "<" in value or ">" in value:  # markup is never typed: the field's rule value instead
+    if guards.has_markup(value):  # markup, raw or encoded, is never typed: the field's rule value
         value = synthetic_value(f.name, f.selector, f.role)
-    out = _URL.sub(lambda m: (m.group(1) or "") + _FAKE_DOMAIN, value)
-    out = _rewrite_emails(_DIGITS.sub(_zeros, out))
+    out = _rewrite_emails(guards.zero_digits(guards.rewrite_hosts(value)))  # hosts, then digits
     if cap is not None:
         out = out[:cap]
     out = _cut_foreign_address(out)
@@ -187,7 +181,7 @@ def _clip(text: str, n: int = 200) -> str:
 
 
 def _payload(fields: list[FormField], asked: list[int], title: str,
-             scrub: Callable[[str], str]) -> str | None:
+             scrub: Callable[[str], str], url_template: str = "") -> str | None:
     """The JSON the model sees; None when a field's own text carries a secret. A title or
     placeholder the mask would change goes as empty (X19(h)/(i))."""
     rows: list[dict[str, object]] = []
@@ -198,12 +192,12 @@ def _payload(fields: list[FormField], asked: list[int], title: str,
             if text := getattr(f, key):
                 if scrub(text) != text:
                     return None
-                if mask_pii(text) == text:
+                if guards.mask_outbound(text) == text:
                     row[key] = _clip(text)
         if f.options:
             row["options"] = [_clip(o, 100) for o in f.options]
         rows.append(row)
-    body = {"screen_title": _clip(title if mask_pii(scrub(title)) == title else ""), "fields": rows}
+    body = {"screen_title": _clip(guards.screen_label(title, url_template, scrub)), "fields": rows}
     return json.dumps(body, ensure_ascii=True)
 
 
@@ -233,11 +227,11 @@ def _checked(reply: SyntheticFormValues, fields: list[FormField],
 
 
 def _ask(provider: Provider, redactor: Redactor | None, fields: list[FormField],
-         asked: list[int], title: str, budget_s: float) -> dict[int, str] | None:
+         asked: list[int], title: str, route: str, budget_s: float) -> dict[int, str] | None:
     """One provider.act for the form in a time budget; None on a trip, error or invalid reply."""
     try:
         red = redactor or Redactor({})
-        payload = _payload(fields, asked, title, _scrubber(redactor))
+        payload = _payload(fields, asked, title, _scrubber(redactor), route)
         if payload is None:
             return None
         prompt = _PROMPT.read_text(encoding="utf-8") + "\nFORM_JSON\n" + payload
@@ -263,7 +257,7 @@ def _cached(cache: dict[str, list[str]] | None, key: str, fields: list[FormField
     return {i: _pick(fields[i], row[i]) if fields[i].role == "combobox" else row[i] for i in asked}
 
 
-def form_values(fields: list[FormField], *, screen_title: str = "",
+def form_values(fields: list[FormField], *, screen_title: str = "", url_template: str = "",
                 provider: Provider | None = None, redactor: Redactor | None = None,
                 cache: dict[str, list[str]] | None = None,
                 budget_s: float = ASK_BUDGET_S) -> list[str | None]:
@@ -271,7 +265,9 @@ def form_values(fields: list[FormField], *, screen_title: str = "",
 
     At most one `provider.act` call per form, within `budget_s` (none with no provider, nothing
     to ask, or a cache hit); any failure gives the rule values for the whole form. `cache` maps
-    `form_key` to the RAW values; the guards always run again; a failed call is never cached."""
+    `form_key` to the RAW values; the guards always run again; a failed call is never cached.
+    `url_template` is the screen's route pattern: sent in place of the title on a per-record screen
+    (X19(n))."""
     raw = [synthetic_value(f.name, f.selector, f.role) for f in fields]
     scrub = _scrubber(redactor)
     asked = [i for i, f in enumerate(fields) if _askable(f) and _sendable(f, scrub)]
@@ -279,7 +275,7 @@ def form_values(fields: list[FormField], *, screen_title: str = "",
         key = form_key(fields)
         got = _cached(cache, key, fields, asked)
         if got is None:
-            got = _ask(provider, redactor, fields, asked, screen_title, budget_s)
+            got = _ask(provider, redactor, fields, asked, screen_title, url_template, budget_s)
             if got is not None and cache is not None:
                 cache[key] = [got.get(i, "") for i in range(len(fields))]
         for i, v in (got or {}).items():

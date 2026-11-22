@@ -285,6 +285,6 @@ def test_a_name_with_no_email_phone_or_name_field_shape_is_sent_as_it_is():
     ask(fields, p, title="Edit Priya Sharma")
 
     assert p.calls == 1 and indices(p) == [0, 1]
-    assert sent(p)["screen_title"] == "Edit Priya Sharma"
+    assert sent(p)["screen_title"] == ""  # X19(n) (D-137): a name-shaped title is not sent
     assert sent(p)["fields"][0]["name"] == "Priya Sharma"
     assert sent(p)["fields"][1]["options"] == ["Priya Sharma", "Aman Rao"]
