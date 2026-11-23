@@ -416,6 +416,12 @@ Report: `qa/verdicts/sweep-2026-10-01-bounded-goal-triage.md`. Preserve all olde
 
 AT-113 cycle3 STALLED + FAIL remains held on `qa/gates/at113-cycle3-recovery.md` (Decision pending). No additional cycle, contract weakening or release. T-165 pending makes T-176/T-166/T-168 dependent, not free. T-171 is already done with checked-PASS cycle2; missing done_check/ledger metadata is separate debt, NOT a task-resume instruction. Other independent work continues; the whole reusable platform/two-target acceptance objective is unchanged. Uncovered sweep dimensions are listed in the report.
 
+## Candidates (human picks) — 2026-11-23 store-public-keys close-out (maker, from the dual-check PROPOSED-ISSUE lines; AT-1463..AT-1467 are filed in `qa/issues.jsonl`)
+
+Never built until a human moves one out of this section with `approved: <date>`.
+
+- (no AT id yet; mint one when picked) — `autotester store migrate` prints only "refused" for a document the secret gate rejects (`store/migrate_state.py:146-155`, `_write` returns "refused" for `StoreSecretRefused`); name the cause: which gate (document or blob), and which key NAME, never the value. Source: D-142 diagnosis, 23 Nov 2026. Not asked for by the owner.
+
 ## Candidates (human picks) — 2026-11-23 synthetic-guards review (checker, from the inbox item on code `38818873`)
 
 Never built until a human moves one out of this section with `approved: <date>`.
