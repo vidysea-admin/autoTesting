@@ -1,9 +1,9 @@
 # Manifest - synthetic-guards (D-137 item 4)
 
 **Status:** ready-for-check
-**Fix cycle:** 0
-**Contract:** qa/contracts/explore.md (X19(l), X19(m), X19(n), X20(g), X20(h), X20(i), X20(j), X20(k))
-**Criteria:** X19(l), X19(m), X19(n), X20(g), X20(h), X20(i), X20(j), X20(k)
+**Fix cycle:** 1
+**Contract:** qa/contracts/explore.md (X19(l), X19(m), X19(n), X20(a), X20(c), X20(g), X20(h), X20(i), X20(j), X20(k), X20(l))
+**Criteria:** X19(l), X19(m), X19(n), X20(a), X20(c), X20(g), X20(h), X20(i), X20(j), X20(k), X20(l)
 **Goal task:** none (unit named by D-137 item 4)
 **Date:** 2026-11-22
 **Authority:** D-137 item 4 (Umesh 2026-11-14 answers; `stages/synthetic_guards.py` is the one approved new source file)
@@ -14,7 +14,7 @@ dual-trigger: security src/autotester/stages/synthetic_values.py:195 (the outbou
 **Executor:** claude-sonnet-subagent
 **Executor rationale:** one coupled guard module with its call sites; nothing external was worthy
 **Base SHA:** a480abbc1f025c0d7e5b975c02bc9594a5e1edb2 (branch wave/synthetic-guards)
-**Code SHA:** 1c6a2159
+**Code SHA:** 38818873
 
 ## Criteria (quoted verbatim from the contract)
 - **(l) Stated limits, not covered.** A pattern cannot find a person's name that has no email,
@@ -127,12 +127,14 @@ dual-trigger: security src/autotester/stages/synthetic_values.py:195 (the outbou
 dialable number, no value longer than its field's `maxlength`.
 
 ## What changed
-- `src/autotester/stages/synthetic_guards.py` (new, 246 lines): `extra_mask` / `mask_outbound` (six AT-1436 forms), `is_name_shaped` / `is_per_record` / `screen_label` (X19(n)), `zero_digits`, `rewrite_hosts`, `has_markup`, `decode_all` (AT-1449). Pure functions; imports `core.redact.mask_pii`, never edits it.
-- `src/autotester/stages/synthetic_values.py` (295 lines, was 297): drops `_URL`, `_DIGITS`, `_zeros` and the `mask_pii` import; `_sendable` and `_payload` judge by `guards.mask_outbound`; `_payload` sends `guards.screen_label(title, url_template, scrub)`; `form_values` takes `url_template`; `_guard_text` runs `has_markup`, then `rewrite_hosts`, `zero_digits`.
-- `src/autotester/stages/explore_typing.py` (1 line, `_form_plan`): passes `node.url_template` to `form_values`.
-- `tests/test_crawl_values_privacy.py` (1 line): the pinned X19(l) test now expects the name-shaped title not to be sent (`screen_title == ""`, X19(n)), which is the contract's amended X19(l).
+- `src/autotester/stages/synthetic_guards.py` (new, 299 lines): `extra_mask` / `mask_outbound` (six AT-1436 forms), `is_name_shaped` / `is_per_record` / `screen_label` (X19(n)), `zero_digits`, `rewrite_hosts`, `has_markup`, `decode_all` (AT-1449). Pure functions; imports `core.redact.mask_pii`, never edits it.
+- `src/autotester/stages/synthetic_values.py` (298 lines, was 297): drops `_URL`, `_DIGITS`, `_zeros` and the `mask_pii` import; `_sendable` and `_payload` judge by `guards.mask_outbound`; `_payload` sends `guards.screen_label(title, url_template, scrub)`; `form_values` takes `url_template`; `_guard_text` runs `has_markup`, then `rewrite_hosts`, `zero_digits`.
+- `src/autotester/stages/explore_typing.py` (246 lines): `_form_plan` passes `node.url_template` to `form_values`; fix cycle 1 (X20(l)): the FILL path replaces a planned value holding `{{` with `synthetic_value(...)`.
+- `src/autotester/stages/explore_replay.py` (255 lines, fix cycle 1, X20(l)): `_issue` refuses to re-issue a recorded value holding `{{`.
+- fix cycle 1 (D-137 amendments): `synthetic_guards.py` gains the ISO-date join rule (X20(h)), the extra separators `, ; | * \ x X` (X20(g)), decoded address forms `%40`, `\x40`, `&#64;`, full-width at sign (X20(a)), the 200-character cap `MAX_TYPED`/`cap_for` (X20(c)), IDN hosts and the ideographic full stop (X20(i)), the `Label: Name` title and the `{slug}` route (X19(n)); `synthetic_values.py::guard_value` has a last-step `{{` gate and `_cached` treats a row holding `{{` as a miss (X20(l)).
+- `tests/test_crawl_values_privacy.py` (1 line; fix cycle 1 renames the test to `test_a_name_shaped_title_is_withheld_but_a_name_in_a_field_name_or_select_option_is_sent`, it never said what it asserted): the pinned X19(l) test now expects the name-shaped title not to be sent (`screen_title == ""`, X19(n)), which is the contract's amended X19(l).
 - `tests/test_explore_ai_values_hardening.py` (1 line, 1c6a2159): the `SimpleNamespace` stand-in node gains `url_template=""` (it lacked the field the call site now reads; the real node has it).
-- tests (new): `tests/test_synthetic_guards_mask.py` (198 lines, 49 tests: X19(m), X19(n), wiring), `tests/test_synthetic_guards_values.py` (177 lines, 95 tests: X20(g)-(k)).
+- tests (new): `tests/test_synthetic_guards_mask.py` (257 lines: X19(m) with exact expected outputs, X19(n) label/slug/whole-word, wiring), `tests/test_synthetic_guards_values.py` (280 lines: X20(a), (c), (g)-(k)), `tests/test_synthetic_guards_secret.py` (166 lines, new in cycle 1: X20(l)).
 - `docs/MAP.md`: regenerated by `autotester map` (one row for the new module).
 - falsified (unchanged): `src/autotester/core/redact.py` (X19(l): the mutation lives in a copy; the file is not in this diff)
 
@@ -151,6 +153,9 @@ Tests[X20(g)]: tests/test_synthetic_guards_values.py::test_g_* (every separator 
 Tests[X20(h)]: tests/test_synthetic_guards_values.py::test_h_* (valid calendar dates stay, impossible or out-of-range ones are zeroed)
 Tests[X20(i)]: tests/test_synthetic_guards_values.py::test_i_* (15 URL forms, mailto/javascript/data, the not-rewritten list)
 Tests[X20(j)]: tests/test_synthetic_guards_values.py::test_j_* (12 encoded forms to the rule value, bare & and % unchanged, other guards after)
+Tests[X20(a)]: tests/test_synthetic_guards_values.py::test_a_* (encoded address forms `%40`, `\x40`, `&#64;`, full-width at sign are rewritten onto autotester.invalid)
+Tests[X20(c)]: tests/test_synthetic_guards_values.py::test_c_* (200-character cap when no maxlength or a larger one)
+Tests[X20(l)]: tests/test_synthetic_guards_secret.py::* (model reply, per-form cache, replay and the typing seam never carry `{{`; a cache row with `{{` is a miss; the login case still fills its own secrets)
 Tests[X20(k)]: tests/test_synthetic_guards_values.py::test_k_* (module size, one-job docstring, guard_value uses the module) and the wiring tests ::test_x20_* in the mask file
 Sibling: src/autotester/core/redact.py:mask_pii - not affected because the extra forms live in synthetic_guards.py and the file is byte-unchanged (guarded by the X19(l) test)
 Falsification[X19(l)]: copy-mutant in scratchpad/fals (outside the worktree), same node(s) before and after - core/redact.py::mask_pii gains `re.sub(r"\d{5}/\d{5}", "<phone>", text)` (a mask_pii edit): green 1 passed -> red 1 failed -> restored green 1 passed
@@ -161,16 +166,25 @@ Falsification[X20(h)]: copy-mutant in scratchpad/fals (outside the worktree), sa
 Falsification[X20(i)]: copy-mutant in scratchpad/fals (outside the worktree), same node(s) before and after - `_rewrite` drops the `_DOMAIN.sub` step (bare hosts stay): green 15 passed -> red 7 failed -> restored green 15 passed
 Falsification[X20(j)]: copy-mutant in scratchpad/fals (outside the worktree), same node(s) before and after - `has_markup` checks only raw `<`/`>` (decoding removed): green 12 passed -> red 10 failed -> restored green 12 passed
 Falsification[X20(k)]: copy-mutant in scratchpad/fals (outside the worktree), same node(s) before and after - `_guard_text` stops calling `guards.zero_digits` (the guard no longer runs where it is wired): green 1 passed -> red 1 failed -> restored green 1 passed
-Pre-check[X19(l)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_mask.py::test_m_mask_pii_itself_is_byte_unchanged_for_these_forms tests/test_crawl_values_privacy.py::test_a_name_with_no_email_phone_or_name_field_shape_is_sent_as_it_is -> 2 passed, 1 warning t=179 blobs=tests/test_synthetic_guards_mask.py:f1409cd,tests/test_crawl_values_privacy.py:824dd9e
-Pre-check[X19(m)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_mask.py -k test_m1 or test_m2 or test_m3 or test_m4 or test_m5 or test_m6 or test_m_ -> 33 passed, 16 deselected, 1 warning t=71 blobs=tests/test_synthetic_guards_mask.py:f1409cd
-Pre-check[X19(n)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_mask.py -k test_n_ -> 14 passed, 35 deselected, 1 warning t=201 blobs=tests/test_synthetic_guards_mask.py:f1409cd
-Pre-check[X20(g)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_values.py -k test_g_ -> 34 passed, 61 deselected, 1 warning t=185 blobs=tests/test_synthetic_guards_values.py:f3a872d
-Pre-check[X20(h)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_values.py -k test_h_ -> 10 passed, 85 deselected, 1 warning t=201 blobs=tests/test_synthetic_guards_values.py:f3a872d
-Pre-check[X20(i)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_values.py -k test_i_ -> 30 passed, 65 deselected, 1 warning t=234 blobs=tests/test_synthetic_guards_values.py:f3a872d
-Pre-check[X20(j)]: 7b9d41b2 uv run pytest tests/test_synthetic_guards_values.py -k test_j_ -> 19 passed, 76 deselected, 1 warning t=210 blobs=tests/test_synthetic_guards_values.py:f3a872d
-Pre-check[X20(k)]: 1c6a2159 uv run pytest tests/test_synthetic_guards_values.py tests/test_synthetic_guards_mask.py tests/test_crawl_values_privacy.py tests/test_synthetic_form_guards.py tests/test_synthetic_form_hardening.py tests/test_synthetic_form_values.py tests/test_explore_ai_values.py tests/test_explore_ai_values_hardening.py tests/test_explore_ai_values_store.py tests/test_explore_typing.py tests/test_explore_typing_guards.py tests/test_explore_replay.py tests/test_crawl_entry_values.py -> 350 passed (13 files, one pytest process per file, run in parallel) t=326 blobs=tests/test_synthetic_guards_values.py:f3a872d,tests/test_synthetic_guards_mask.py:f1409cd,tests/test_crawl_values_privacy.py:824dd9e,tests/test_synthetic_form_guards.py:0801b05,tests/test_synthetic_form_hardening.py:c587328,tests/test_synthetic_form_values.py:c47c622,tests/test_explore_ai_values.py:180141a,tests/test_explore_ai_values_hardening.py:37ec584,tests/test_explore_ai_values_store.py:0cf63a9,tests/test_explore_typing.py:0c2240c,tests/test_explore_typing_guards.py:be23104,tests/test_explore_replay.py:754116b,tests/test_crawl_entry_values.py:b261370
+Pre-check[X19(l)]: 38818873 uv run pytest tests/test_synthetic_guards_mask.py::test_m_mask_pii_itself_is_byte_unchanged_for_these_forms tests/test_crawl_values_privacy.py -> 300 passed (values, secret, mask, privacy files in one process) blobs=tests/test_synthetic_guards_mask.py:1d81e54,tests/test_crawl_values_privacy.py:5a0f6c8
+Pre-check[X19(m)]: 38818873 uv run pytest tests/test_synthetic_guards_mask.py -k test_m -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_mask.py:1d81e54
+Pre-check[X19(n)]: 38818873 uv run pytest tests/test_synthetic_guards_mask.py -k test_n_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_mask.py:1d81e54
+Pre-check[X20(a)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_a_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(c)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_c_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(g)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_g_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(h)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_h_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(i)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_i_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(j)]: 38818873 uv run pytest tests/test_synthetic_guards_values.py -k test_j_ -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_values.py:3a0cde7
+Pre-check[X20(l)]: 38818873 uv run pytest tests/test_synthetic_guards_secret.py -> passed within 300 passed (same process) blobs=tests/test_synthetic_guards_secret.py:3cf5e69
+Pre-check[X20(k)]: 38818873 uv run pytest <values, secret, mask, privacy files> -> 300 passed; then tests/test_crawl_entry_values.py tests/test_explore_ai_values.py tests/test_explore_ai_values_hardening.py tests/test_explore_ai_values_store.py tests/test_explore_replay.py tests/test_explore_typing.py tests/test_explore_typing_consent.py tests/test_explore_typing_guards.py tests/test_explore_typing_input_type.py tests/test_synthetic_form_guards.py tests/test_synthetic_form_hardening.py tests/test_synthetic_form_values.py -> 183 passed (two sequential processes, no suite run)
+Falsification[X19(m) cycle 1]: in-memory plugin mutants (scratchpad/mut.py, nothing in the worktree), same nodes before and after - `_MASKS` without `_mask_spaced`, without `_mask_slashed`, without `_mask_00`; `_NORMALISE` without `_strip_format`, `_unescape_entities` or `_join_spaced_at`: each goes red (e.g. m3 -> 6 failed, 5 passed), restored green
+Falsification[X19(n) cycle 1]: `_NAME_LEAD` reduced to Edit/View/... (label rule removed) -> red; `slug_route` returns "" -> red; restored green
+Falsification[X20(g)/(a)/(c)/(i) cycle 1]: `_JOINERS = frozenset()` -> red; `decode_address` identity -> red; `MAX_TYPED = 10**6` -> red; `_DOMAIN` limited to ASCII -> red (8 failed, 1 passed); restored green
+Falsification[X20(l)]: `guard_value` replaced by `_guard` (no `{{` gate) -> red; restored green
+Falsification[X20(h) cycle 1]: no mutation run (the join tests were red before the fix, green after); a checker should mutate `_atom`/`_date_end`
 mutant-cap-raise: X19(m) names six independent bypass forms, each with its own guard function, so each needs its own isolating mutant (6); X19(l), X19(n) and X20(g)-(k) take one each (7): 13 in all, none redundant
 Note: the first single-process run of the 13 affected files at 7b9d41b2 had one failing existing test (a stand-in node without url_template in test_explore_ai_values_hardening.py); fixed in 1c6a2159 (test-only) and that file re-run alone: 11 passed. Pre-check lines for X19(l)-(n) and X20(g)-(j) ran at 7b9d41b2; their src and test blobs are identical at 1c6a2159 (the fix touches one unrelated test file).
+Note (fix cycle 1): the Pre-check lines ran at code commit 38818873 (the manifest commit that follows touches only this file). `autotester doctor` reports 2 violations, both `docs/SNAPSHOT.md` stale-generated (a generated file this unit does not touch, drifted on master); ruff All checks passed.
 Metrics: start=2026-11-22T08:30:00Z end=2026-11-22T14:00:00Z wall_min=330 agent_min=unavailable blocked_min=0 suite_runs=0 repeat_runs=2 mutations=13 cycle=0 resumes=0 tokens=unavailable policy=proportional-verification/2026-11-22.18 lane=normal check_s=unavailable mutants=13 defects_unit=0 defects_6c=0
 
 ## How to verify (commands + expected)
