@@ -33,6 +33,11 @@ class CrawlSummary(Artifact):
     denied: int = 0
     issues: int = 0
     tool_failures: int = 0
+    shared_skipped: int = 0  # X28(d): the three crawl-depth fixes, as counted in the graph
+    forms_filled: int = 0
+    forms_submitted: int = 0
+    forms_not_submitted: int = 0
+    overlays_closed: int = 0
     reached_paths: list[str] = Field(
         default_factory=list,
         description="AT-887 clause 2: url_template (path only) of each screen the crawl visited")

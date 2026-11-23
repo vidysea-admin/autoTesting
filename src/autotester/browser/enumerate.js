@@ -1,7 +1,8 @@
 // Enumerate interactive elements on the current page. Loaded by
 // browser/observe.py via page.evaluate(). Returns an array of
 // {role, name, selector, enabled, visible, obscured, href, is_form_submit, in_row,
-// target_blank, tag, type, field_label, placeholder, maxlength, options, name_is_value} objects, one per interactive element found.
+// target_blank, tag, type, field_label, placeholder, maxlength, options, name_is_value, overlay,
+// chrome, form_ix} objects, one per interactive element found.
 //
 // Selector priority: data-testid > a stable (non-generated-looking) #id >
 // [aria-label] > a role+name locator with an nth index > an xpath fallback.
@@ -210,6 +211,15 @@
     return !(ref && ref.innerText);
   }
 
+  // X28: page chrome (header / nav / aside, or the matching ARIA landmark) and the index of the
+  // enclosing <form> in document.forms (-1 = none). Both are in-memory only on the Python side.
+  const CHROME = 'header, nav, aside, [role="banner"], [role="navigation"], ' +
+    '[role="complementary"]';
+  function formIndex(el) {
+    const form = el.form || el.closest("form");
+    return form ? Array.from(document.forms).indexOf(form) : -1;
+  }
+
   const SELECTOR = "a, button, input, select, textarea, [onclick], [tabindex]";
   const elements = Array.from(document.querySelectorAll(SELECTOR));
   const out = [];
@@ -237,6 +247,9 @@
       maxlength: Number.isInteger(el.maxLength) && el.maxLength >= 0 ? el.maxLength : null,
       options: optionsOf(el),
       name_is_value: nameIsValue(el),
+      chrome: !!el.closest(CHROME),
+      form_ix: formIndex(el),
+      overlay: !!el.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'),
     });
   }
   return out;

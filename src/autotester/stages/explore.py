@@ -220,6 +220,7 @@ def _finish(rt: ExploreRuntime, status: CrawlStatus) -> Crawl:
         "denied": rt.denied,
         "issues": rt.issues,
         "tool_failures": rt.tool_failures,
+        **explore_summary.depth_fields(rt),  # X28(d)
         "skipped_unchanged": rt.skipped_unchanged,  # CR3/CR5: visible on every surface
         "noise_counts": [NoiseCount(host=h, count=c) for h, c in sorted(rt.noise.items())],
         "coverage": crawl_coverage.of_run(rt, status),  # V7

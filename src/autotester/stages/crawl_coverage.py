@@ -13,11 +13,12 @@ on disk, so the figure can be recomputed for any crawl and cannot drift from the
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from urllib.parse import urljoin
 
 from autotester.schema.crawl import CoverageHole, CrawlBounds, CrawlCoverage, PermittedControl
 from autotester.schema.enums import Action, CrawlStatus, EdgeOutcome, NodeStatus, WritePolicy
 from autotester.schema.flowspec import FlowSpec
-from autotester.schema.screen_graph import ElementRef, ScreenEdge, ScreenNode
+from autotester.schema.screen_graph import ElementRef, ScreenEdge, ScreenNode, SharedSkip
 from autotester.stages.account_destroy import ACCOUNT_DESTROY_REFUSED, destroys_account
 from autotester.stages.coverage import unreached_screens
 from autotester.stages.explore_safety import FORM_SUBMIT_REFUSED, OFF_DOMAIN_LINK_REFUSED
@@ -25,6 +26,8 @@ from autotester.stages.explore_safety import FORM_SUBMIT_REFUSED, OFF_DOMAIN_LIN
 if TYPE_CHECKING:
     from autotester.stages.explore_runtime import ExploreRuntime
 
+OVERLAY_CLOSED = "overlay closed on return"
+"""X28(c)(5): the reason a close press's edge carries; `_tried` and `overlays_closed` read it."""
 PERFORMED = frozenset({EdgeOutcome.NAVIGATED, EdgeOutcome.SAME_SCREEN, EdgeOutcome.DIALOG})
 REFUSED_BEFORE_TRYING = frozenset({EdgeOutcome.DENIED_POLICY, EdgeOutcome.SKIPPED_UNNAMED})
 REASONS = ("bound:", "policy:", "unnamed", "off_domain", "error", "login_wall", "not_visited",
@@ -56,13 +59,23 @@ def _edge_reason(edge: ScreenEdge, status: CrawlStatus) -> str:
     return "error"
 
 
-def _tried(node_id: str, edges: list[ScreenEdge]) -> int:
+def chrome_key(el: ElementRef, page_url: str) -> tuple[str, str, str]:
+    """X28(a)(1): when two controls are "the same control": role, accessible name and, for a link,
+    the resolved target (never the selector, which carries positions). The crawl and its coverage
+    both read this, so they cannot disagree."""
+    target = urljoin(page_url, el.href) if el.role == "link" and el.href else ""
+    return (el.role, " ".join(el.name.casefold().split()), target)
+
+
+def _tried(node_id: str, edges: list[ScreenEdge], chrome: frozenset[str] = frozenset()) -> int:
     """How many actions `visit_node` spent on this screen — the count its per-node cap reads.
     A policy refusal or a refused off-domain link is recorded without being tried; so is the
-    BACK edge written when the crawl could not return."""
+    BACK edge written when the crawl could not return. X28: neither a page-chrome control nor
+    an overlay close spends the screen's limit, so neither is counted."""
     return sum(
         1 for e in edges
         if e.from_node == node_id and e.action is not Action.BACK
+        and e.target not in chrome and not (e.reason or "").startswith(OVERLAY_CLOSED)
         and e.outcome not in REFUSED_BEFORE_TRYING
         and not (e.outcome is EdgeOutcome.OFF_DOMAIN_REFUSED
                  and e.reason == OFF_DOMAIN_LINK_REFUSED)
@@ -170,7 +183,8 @@ def of_run(rt: ExploreRuntime, status: CrawlStatus) -> CrawlCoverage:
                                     bounds=rt.bounds, nodes=list(rt.nodes.values()),
                                     edges=rt.store.list_edges(rt.crawl.id), spec=spec,
                                     permitted=rt.project.permitted_surface,  # V9
-                                    policy=rt.crawl.policy.write_policy)
+                                    policy=rt.crawl.policy.write_policy,
+                                    shared=rt.shared_skips)  # X28(a)
     except Exception as exc:
         return CrawlCoverage(error=scrub(f"{type(exc).__name__}: {exc}"), spec_error=spec_error)
     coverage.spec_error = spec_error
@@ -187,18 +201,20 @@ def compute_coverage(*, status: CrawlStatus, bound: str | None, bounds: CrawlBou
                      nodes: list[ScreenNode], edges: list[ScreenEdge],
                      spec: FlowSpec | None = None,
                      permitted: list[PermittedControl] | None = None,
-                     policy: WritePolicy = WritePolicy.READ_ONLY) -> CrawlCoverage:
+                     policy: WritePolicy = WritePolicy.READ_ONLY,
+                     shared: list[SharedSkip] | None = None) -> CrawlCoverage:
     by_control: dict[tuple[str, str], list[ScreenEdge]] = {}
     for edge in edges:
         by_control.setdefault((edge.from_node, edge.target), []).append(edge)
+    skipped = {(k.node_id, k.selector) for k in shared or []}  # X28(a)(7): in neither count
     discovered = exercised = 0
     holes: list[CoverageHole] = []
     hit: set[tuple[str, str]] = set()
     for node in nodes:
-        tried = _tried(node.id, edges)
+        tried = _tried(node.id, edges, frozenset(e.selector for e in node.elements if e.chrome))
         seen: set[str] = set()
         for el in node.elements:
-            if not is_candidate(el) or el.selector in seen:
+            if not is_candidate(el) or el.selector in seen or (node.id, el.selector) in skipped:
                 continue
             seen.add(el.selector)
             discovered += 1
@@ -224,6 +240,7 @@ def compute_coverage(*, status: CrawlStatus, bound: str | None, bounds: CrawlBou
         screens_queued_unvisited=sum(n.status is NodeStatus.QUEUED for n in nodes),
         screens_not_entered=not_entered,
         percent=_percent(exercised, discovered, whole),  # V7(d)
+        shared_skips=list(shared or []),
     )
     if permitted:  # V9: the denominator becomes what the ACCOUNT may do
         _permitted_coverage(coverage, permitted, hit, policy)

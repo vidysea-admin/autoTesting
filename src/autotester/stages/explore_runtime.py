@@ -30,7 +30,13 @@ from autotester.core import host_memory
 from autotester.schema.crawl import Crawl, CrawlBounds, SafetyPolicy
 from autotester.schema.enums import TraversalStrategy
 from autotester.schema.project import Project
-from autotester.schema.screen_graph import CrawlFrontier, ElementRef, ScreenEdge, ScreenNode
+from autotester.schema.screen_graph import (
+    CrawlFrontier,
+    ElementRef,
+    ScreenEdge,
+    ScreenNode,
+    SharedSkip,
+)
 from autotester.stages import network_capture
 from autotester.stages.explore_incremental import PersonaIndex
 from autotester.stages.explore_safety import DialogBreaker
@@ -113,6 +119,16 @@ class ExploreRuntime:
     revealed_by: dict[tuple[str, str], ElementRef] = field(default_factory=dict)
     """(node id, selector) -> the layout toggle whose press made that control visible, so
     `explore_return.press_revealer` re-presses it first (a reload hides it)."""
+
+    overlay_pressed: bool = False
+    """X28(c)(3): a close press was made during the current `return_to` (reset when it starts)."""
+    chrome_tried: dict[tuple[str, str, str], str] = field(default_factory=dict)
+    """X28(a): shared-control key -> the screen id where it was tried (pressed, typed or parked)."""
+    shared_skips: list[SharedSkip] = field(default_factory=list)
+    """X28(a)(7): every appearance of a shared control that was not pressed again."""
+    pressed_submits: set[tuple[str, str]] = field(default_factory=set)
+    """X28(b): (node id, selector) of a submit already pressed right after typing, so the click
+    loop does not press it a second time."""
 
     def take_responses(self, node_id: str | None) -> None:
         """Drain the observer. Everything joins `net_log`; the XHR/fetch subset is
