@@ -172,14 +172,42 @@ def test_a_submit_press_that_errored_is_not_pressed_again(tmp_path: Path) -> Non
     assert not form.submitted and form.reason == "submit_unavailable"
 
 
-def test_a_submit_typed_dismiss_button_is_not_marked_a_submit(tmp_path: Path) -> None:
-    """(b)(4)/(c): the tour's Skip is a `type=submit` button inside a dialog form. Pressing it to
-    close the overlay on a return is the close of X28(c), not a form submit: its edge carries no
-    `is_submit` (the typing pass's own submit press is the only thing the mark means)."""
+def _submit_typed_skip() -> DepthPage:
+    """The tour page whose Skip is a `type=submit` button (`is_form_submit`) inside the dialog."""
     page = tour_page()
     seed = page.screens[BASE]
     page.screens[BASE] = lambda p: [{**e, "is_form_submit": True} if e["selector"] == "#skip"
                                     else e for e in seed(p)]
-    _crawl, store, _page = crawl_page(tmp_path, page)
+    return page
+
+
+def test_a_submit_typed_dismiss_button_is_not_marked_a_submit(tmp_path: Path) -> None:
+    """(b)(4)/(c): the tour's Skip is a `type=submit` button inside a dialog form. Pressing it to
+    close the overlay on a return is the close of X28(c), not a form submit: its edge carries no
+    `is_submit` (the typing pass's own submit press is the only thing the mark means). Run under
+    a policy that lets a submit control be pressed (TEST_ACCOUNT); see the READ_ONLY sibling."""
+    _crawl, store, _page = crawl_page(tmp_path, _submit_typed_skip(), policy=typing_policy())
     (close,) = _close_edges(store)
     assert close.target == "#skip" and close.is_submit is None
+
+
+def test_a_read_only_policy_refuses_a_submit_typed_dismiss_button(tmp_path: Path) -> None:
+    """(e)/(c): under READ_ONLY a `type=submit` control is refused (`FORM_SUBMIT_REFUSED`), so the
+    close press is never made and no close edge exists: the refusal the sibling test above needs
+    lifted to reach its `is_submit` assertion."""
+    _crawl, store, _page = crawl_page(tmp_path, _submit_typed_skip())
+    assert _close_edges(store) == []
+
+
+def test_an_errored_first_field_that_moved_the_page_does_not_block_the_submit(
+        tmp_path: Path) -> None:
+    """(b)(2)/(6): the FIRST field's typing errors after moving the page; nothing of the form was
+    typed yet, so no typed value was lost on the way back. The next fields are typed and the form
+    is submitted (a move counts as `cleared` only when an earlier typed value could be dropped)."""
+    page = one_form()
+    page.screens[Q_URL] = ELSEWHERE[Q_URL]
+    page.fill_effects["#ax"] = _leave_then_fail
+    _crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
+    (form, *_rest) = _forms(store)
+    assert form.submitted and form.reason is None and form.fields_typed == 2
+    assert page.requests[0][0] == "formx" and page.requests[0][1]["#bx"]
