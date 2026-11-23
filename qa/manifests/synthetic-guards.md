@@ -1,6 +1,6 @@
 # Manifest - synthetic-guards (D-137 item 4)
 
-**Status:** ready-for-check
+**Status:** checked-PASS
 **Fix cycle:** 2
 **Contract:** qa/contracts/explore.md (X19(c), X19(g), X19(k), X19(l), X19(m), X19(n), X20(a), X20(c), X20(g), X20(h), X20(i), X20(j), X20(k), X20(l))
 **Criteria:** X19(c), X19(g), X19(k), X19(l), X19(m), X19(n), X20(a), X20(c), X20(g), X20(h), X20(i), X20(j), X20(k), X20(l)
@@ -194,11 +194,12 @@ Falsification[X19(n) cycle 1]: `_NAME_LEAD` reduced to Edit/View/... (label rule
 Falsification[X20(g)/(a)/(c)/(i) cycle 1]: `_JOINERS = frozenset()` -> red; `decode_address` identity -> red; `MAX_TYPED = 10**6` -> red; `_DOMAIN` limited to ASCII -> red (8 failed, 1 passed); restored green
 Falsification[X20(l)]: `guard_value` replaced by `_guard` (no `{{` gate) -> red; restored green
 Falsification[X20(h) cycle 1]: no mutation run (the join tests were red before the fix, green after); a checker should mutate `_atom`/`_date_end`
+Falsification[X20(h) cycle 2 close-out]: the gap above is closed by checker A (`qa/verdicts/synthetic-guards.md`), mutant `h20` (ISO-date check by year digits only): 26 passed -> 2 failed (test_h_anything_else_of_that_shape_is_zeroed[2026-13-40]) -> 26 passed restored
 Falsification[cycle 2]: in-memory plugin mutants (scratchpad/mut.py), same nodes before and after - `screen_label` without the `{{` check (c_open): 7 failed, 2 passed; `_sendable` back to `role != combobox` (k_role): 24 failed; `route_pattern` returns the route (n_all): 14 failed, 13 passed; (A) off (n_A): 5 failed; (B) joiner off (n_B): 5 failed; `guard_value` gate deleted (l_gate): 16 failed; `_cached` accepts a `{{` row (l_cache): 1 failed; the gate run first on the raw value (l_first): 2 failed (the two cases where decoding exposes the opener); a raw look-alike character and a noqa line added to the source: the ASCII test fails (1 failed, restored 1 passed); each restored green
 mutant-cap-raise: X19(m) names six independent bypass forms, each with its own guard function, so each needs its own isolating mutant (6); X19(l), X19(n) and X20(g)-(k) take one each (7): 13 in all, none redundant
 Note: the first single-process run of the 13 affected files at 7b9d41b2 had one failing existing test (a stand-in node without url_template in test_explore_ai_values_hardening.py); fixed in 1c6a2159 (test-only) and that file re-run alone: 11 passed. Pre-check lines for X19(l)-(n) and X20(g)-(j) ran at 7b9d41b2; their src and test blobs are identical at 1c6a2159 (the fix touches one unrelated test file).
 Note (fix cycle 2): the Pre-check lines ran at code commit b0d41eba; the manifest commit that follows touches only this file. Fix 5 of the coordinator's list (digit rule on an email local part) was reverted, see What changed. `autotester doctor`: 2 violations, both docs/SNAPSHOT.md (stale-generated and stale-committed; a generated file this unit does not touch, drifted on master); docs/MAP.md regenerated and committed.
-Metrics: start=2026-11-22T08:30:00Z end=2026-11-22T14:00:00Z wall_min=330 agent_min=unavailable blocked_min=0 suite_runs=0 repeat_runs=2 mutations=13 cycle=0 resumes=0 tokens=unavailable policy=proportional-verification/2026-11-22.18 lane=normal check_s=unavailable mutants=13 defects_unit=0 defects_6c=0
+Metrics: start=2026-11-22T08:30:00Z end=2026-11-22T14:00:00Z wall_min=330 agent_min=unavailable blocked_min=0 suite_runs=0 repeat_runs=2 mutations=13 cycle=2 resumes=0 tokens=unavailable policy=proportional-verification/2026-11-22.18 lane=normal check_s=unavailable mutants=13 defects_unit=0 defects_6c=0
 
 ## How to verify (commands + expected)
 - `uv run pytest tests/test_synthetic_guards_mask.py tests/test_synthetic_guards_values.py tests/test_crawl_values_privacy.py` -> expected: all passed (see the Pre-check lines for counts).
@@ -231,4 +232,6 @@ Metrics: start=2026-11-22T08:30:00Z end=2026-11-22T14:00:00Z wall_min=330 agent_
 ## Live browser evidence
 Not UI-touching - no surface changed: `src/autotester/stages/synthetic_guards.py` (pure functions), `stages/synthetic_values.py`, `stages/explore_typing.py` (one argument) and tests; no route, template or static asset.
 
-## Status: ready-for-check
+Close-out: dual check PASS, cycle 2, code sha b0d41eba (head 0fbebdf9). Coordinator A: `qa/verdicts/synthetic-guards.md` (Cycle checked: 2); coordinator B: `qa/verdicts/synthetic-guards.b.md` (Cycle checked: 2). Both PASS, policy proportional-verification/2026-11-22.18.
+
+## Status: checked-PASS
