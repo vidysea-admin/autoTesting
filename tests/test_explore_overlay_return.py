@@ -231,7 +231,8 @@ def test_nothing_is_closed_when_the_screen_returned_to_is_itself_an_overlay(
     assert closes and {e.from_node for e in closes} == {seed.id}
 
 
-def test_the_close_press_is_drained_before_the_next_action(tmp_path: Path, monkeypatch: Any) -> None:
+def test_the_close_press_is_drained_before_the_next_action(
+        tmp_path: Path, monkeypatch: Any) -> None:
     """The close press is an action: the console and network lines it caused are folded into the
     crawl right after it, not attributed to the next action's screen."""
     from autotester.stages import explore_node
