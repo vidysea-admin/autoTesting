@@ -18,12 +18,12 @@ from autotester.core.redact import Redactor, mask_name_value
 from autotester.providers.attempts import attempt_budget
 from autotester.schema.screen_graph import FormField, SyntheticFormValues
 from autotester.stages import synthetic_guards as guards
+from autotester.stages.synthetic_guards import FAKE_DOMAIN
 
 if TYPE_CHECKING:
     from autotester.providers.base import Provider
     from autotester.schema.project import Project
 
-_FAKE_DOMAIN = guards.FAKE_DOMAIN
 _WORD = "AutoTester"
 _PROMPT = Path(__file__).parents[1] / "prompts" / "synthetic_form_values_v1.md"
 _ZERO_PHONE = "0000000000"
@@ -52,7 +52,7 @@ def synthetic_value(el_name: str, el_selector: str, role: str) -> str:
         # The caller selects a real option; this value is only a fallback.
         return ""
     if any(k in label for k in ("email", "mail")):
-        return f"autotester-{n}@{_FAKE_DOMAIN}"
+        return f"autotester-{n}@{FAKE_DOMAIN}"
     if any(k in label for k in ("search", "query", "filter", "find", "keyword")):
         return f"{_WORD} search {n % 1000}"
     if any(k in label for k in ("date", "day", "dob", "birth")):
@@ -61,7 +61,7 @@ def synthetic_value(el_name: str, el_selector: str, role: str) -> str:
                                 "mobile", "phone_no", "pin", "zip")):
         return str(1000 + n % 9000)
     if any(k in label for k in ("url", "link", "website", "site")):
-        return f"https://{_FAKE_DOMAIN}/{n % 1000}"
+        return f"https://{FAKE_DOMAIN}/{n % 1000}"
     if any(k in label for k in ("name", "title", "college", "university", "school",
                                 "institute", "organization", "company")):
         return f"{_WORD} College {n % 1000}"
@@ -124,14 +124,14 @@ def form_key(fields: list[FormField]) -> str:
 
 
 def _rewrite_emails(text: str) -> str:
-    return _EMAIL.sub(lambda m: f"{m.group(1)}@{_FAKE_DOMAIN}", text)
+    return _EMAIL.sub(lambda m: f"{m.group(1)}@{FAKE_DOMAIN}", text)
 
 
 def _cut_foreign_address(text: str) -> str:
     """Drop a trailing address that is not whole on the fake domain (a cap may cut one in half)."""
     for m in _ADDRESSY.finditer(text):
         domain = m.group().partition("@")[2].rstrip(".,;:!?)\"'").lower()
-        if domain != _FAKE_DOMAIN:
+        if domain != FAKE_DOMAIN:
             return text[: m.start()].rstrip()
     return text
 
@@ -147,8 +147,8 @@ def _guard_text(f: FormField, value: str, cap: int) -> str | None:
 def _guard_email(value: str, cap: int) -> str | None:
     found = _EMAIL.search(value)
     local = found.group(1) if found else re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-    local = (local or "autotester")[: max(cap - len(_FAKE_DOMAIN) - 1, 0)]
-    return f"{local}@{_FAKE_DOMAIN}" if local else None
+    local = (local or "autotester")[: max(cap - len(FAKE_DOMAIN) - 1, 0)]
+    return f"{local}@{FAKE_DOMAIN}" if local else None
 
 
 def _guard_phone(f: FormField, cap: int) -> str | None:
