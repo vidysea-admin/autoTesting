@@ -1,7 +1,8 @@
 # Manifest - advice-collector-fix
 
-**Status:** ready-for-check
+**Status:** checked-PASS
 **Fix cycle:** 0
+**Close-out:** 2026-11-23, single check PASS cycle 0 on 721578db (code 875b3c03), tier S: qa/verdicts/advice-collector-fix.md
 **Contract:** qa/contracts/e2e-fixes.md (E9.2)
 **Criteria:** E9.2
 **Goal task:** none (repair of a red the pre-push full suite found on master after the synthetic-guards merge, d0745c92)
