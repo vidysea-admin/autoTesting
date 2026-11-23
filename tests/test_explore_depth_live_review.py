@@ -17,7 +17,7 @@ from depth_site import DepthSite, Route
 from test_explore_depth_live import TYPING, beacons, page, run, site  # noqa: F401 (fixture)
 
 from autotester.schema.crawl import Crawl
-from autotester.schema.enums import IssueKind
+from autotester.schema.enums import Action, IssueKind
 from autotester.stages.crawl_coverage import OVERLAY_CLOSED
 from autotester.store.project_store import ProjectStore
 
@@ -63,7 +63,9 @@ def test_a_screen_the_submit_took_away_stops_the_typing(tmp_path: Path, site: An
     s = site({"/": home, "POST /save": saved, "POST /second": page("<p>Found</p>")})
     crawl, store = run(tmp_path, s, "depth-lost", TYPING)
     assert seq(s).count("POST /save") == 1 and "POST /second" not in seq(s)
-    assert [e for e in store.list_edges(crawl.id) if e.target == "#second-q"] == []
+    typing = (Action.FILL, Action.SELECT)
+    assert [e for e in store.list_edges(crawl.id) if e.target == "#second-q"
+            and e.action in typing] == []
     assert form_of(store, crawl, "/").submitted
     assert [i for i in store.list_crawl_issues(crawl.id) if i.kind is IssueKind.NAVIGATION
             and "after its submit" in i.detail]

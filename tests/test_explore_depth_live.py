@@ -105,8 +105,8 @@ def test_a_body_button_with_the_header_buttons_name_is_pressed_on_every_page(
 FORM = ("<main><h1>Profile</h1><form method='post' action='/save'>"
         "<label>Full name <input type='text' name='fullname'></label>"
         "<label>City <input type='text' name='city'></label>"
-        "<label>Grade <select name='grade'><option>1</option><option>2</option>"
-        "<option>3</option></select></label>"
+        "<label>Grade <select name='grade'><option value='1'>One</option>"
+        "<option value='2'>Two</option><option value='3'>Three</option></select></label>"
         "<button type='submit'>Save changes</button></form>"
         "<button type='button' onclick=\"b('t1')\">Tab one</button>"
         "<button type='button' onclick=\"b('t2')\">Tab two</button>"
@@ -192,12 +192,12 @@ def tour_site(site: Any) -> DepthSite:
 def test_an_overlay_met_on_return_is_closed_once_and_the_rest_is_tried(
         tmp_path: Path, site: Any) -> None:
     """(c)(5): control A opens a tour overlay (Next, Skip) that the server shows again on a
-    return. The server saw the page requested WITH the overlay open after A, and ONE Skip; B and C
-    were pressed; the screen ends `explored`; no "lost this screen" NAVIGATION issue; the close is
+    return. The server's first beacon is the close (a Skip), then B and C were pressed (the tour's
+    own screen is explored later, so Skip arrives again from it); the screen ends `explored`; no "lost this screen" NAVIGATION issue; the close is
     an edge whose reason says `overlay closed on return`, counted in `overlays_closed`."""
     s = tour_site(site)
     crawl, store = run(tmp_path, s, "depth-tour")
-    assert beacons(s).count("skip") == 1 and {"B", "C"} <= set(beacons(s))
+    assert beacons(s)[0] == "skip" and {"B", "C"} <= set(beacons(s))  # the close, then B and C
     closed = [e for e in store.list_edges(crawl.id) if (e.reason or "").startswith(OVERLAY_CLOSED)]
     assert len(closed) == crawl.overlays_closed == 1
     home = next(n for n in store.list_nodes(crawl.id) if n.depth == 0)
