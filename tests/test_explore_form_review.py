@@ -85,12 +85,13 @@ def test_a_value_lost_to_a_mid_form_navigation_means_no_submit(tmp_path: Path) -
     """(b)(2) "with the typed values still in them": the second field's `onchange` goes to another
     page of the app; the crawl gets back (fields now empty) and types the third. Sending that would
     carry one value of three, so the form is not submitted: reason `lost_screen` (the closest of
-    the closed set, a contract question) and the server received nothing."""
+    the closed set, a contract question). (The click loop still presses the Save later as any
+    control, as today; what is pinned is that the typing pass does not, with the values gone.)"""
     page = one_form()
     page.screens[Q_URL] = ELSEWHERE[Q_URL]
     page.fill_effects["#bx"] = lambda p: p.visit(Q_URL)
     _crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
-    assert page.requests == []
+    assert page.clicks[0] != "#sx"  # not pressed right after the typing
     (form, *_rest) = _forms(store)
     assert form.reason == "lost_screen" and not form.submitted and form.submit_edge is None
 
