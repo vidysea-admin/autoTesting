@@ -197,6 +197,16 @@ def _percent(exercised: int, discovered: int, whole: bool) -> int:
     return percent if whole else min(percent, 99) if discovered else 0
 
 
+def _is_whole(status: CrawlStatus, nodes: list[ScreenNode], not_entered: list[CoverageHole]
+              ) -> bool:
+    """CR5: a crawl that SKIPPED screens as unchanged did not explore the whole portal, however
+    cleanly its frontier drained. `whole` is what lets the headline read 100%, so a skip must
+    clear it -- otherwise an incremental crawl that looked at one screen would report full
+    coverage of the product."""
+    skipped_any = any(n.status is NodeStatus.SKIPPED_UNCHANGED for n in nodes)
+    return status is CrawlStatus.COMPLETED and not not_entered and not skipped_any
+
+
 def compute_coverage(*, status: CrawlStatus, bound: str | None, bounds: CrawlBounds,
                      nodes: list[ScreenNode], edges: list[ScreenEdge],
                      spec: FlowSpec | None = None,
@@ -228,12 +238,7 @@ def compute_coverage(*, status: CrawlStatus, bound: str | None, bounds: CrawlBou
             holes.append(CoverageHole(node_id=node.id, url_template=node.url_template,
                                       selector=el.selector, name=el.name, reason=reason))
     not_entered = _screens_not_entered(nodes, edges, bounds)
-    # CR5: a crawl that SKIPPED screens as unchanged did not explore the whole
-    # portal, however cleanly its frontier drained. `whole` is what lets the
-    # headline read 100%, so a skip must clear it -- otherwise an incremental
-    # crawl that looked at one screen would report full coverage of the product.
-    skipped_any = any(n.status is NodeStatus.SKIPPED_UNCHANGED for n in nodes)
-    whole = status is CrawlStatus.COMPLETED and not not_entered and not skipped_any
+    whole = _is_whole(status, nodes, not_entered)
     coverage = CrawlCoverage(
         controls_discovered=discovered, controls_exercised=exercised, holes=holes,
         screens_reached=sum(n.status is not NodeStatus.QUEUED for n in nodes),

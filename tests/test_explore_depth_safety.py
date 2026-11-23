@@ -162,7 +162,8 @@ def test_a_press_by_each_part_is_an_action_for_the_bounds(tmp_path: Path) -> Non
     assert crawl.actions == 4 and len(page.requests) == 1
     crawl, _store, _page = crawl_page(tmp_path / "a", site(), bounds=CrawlBounds(max_actions=2))
     assert crawl.actions == 2 and crawl.stop_reason == "max_actions"
-    crawl, _store, _page = crawl_page(tmp_path / "c", tour_page(), bounds=CrawlBounds(max_actions=2))
+    crawl, _store, _page = crawl_page(tmp_path / "c", tour_page(),
+                                      bounds=CrawlBounds(max_actions=2))
     assert crawl.actions == 2
 
 
@@ -175,7 +176,8 @@ def _plain() -> DepthPage:
         links = [("/", "Home"), ("/a", "Alpha"), ("/b", "Beta")]
         return [_el("link", n, f"#l{h.strip('/') or 'home'}", h) for h, n in links if h != p]
 
-    return DepthPage({BASE.rstrip("/") + p: (lambda _pg, p=p: screen(p)) for p in ("/", "/a", "/b")})
+    paths = ("/", "/a", "/b")
+    return DepthPage({BASE.rstrip("/") + p: (lambda _pg, p=p: screen(p)) for p in paths})
 
 
 def test_no_chrome_no_form_no_overlay_changes_nothing(tmp_path: Path) -> None:

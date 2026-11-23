@@ -99,7 +99,7 @@ def _seed(store: Any, crawl: Any) -> Any:
 
 
 def test_the_submit_edge_carries_the_mark_and_no_other_edge_does(tmp_path: Path) -> None:
-    """(b)(4): `is_submit` is a field on the submit's edge only; the form's record names that edge."""
+    """(b)(4): `is_submit` is a field on the submit's edge only; its record names it."""
     crawl, store, _page = crawl_page(tmp_path, one_form(), policy=typing_policy())
     marked = [e for e in _edges(store) if e.is_submit]
     assert [e.target for e in marked] == ["#sx"]
@@ -110,7 +110,7 @@ def test_the_submit_edge_carries_the_mark_and_no_other_edge_does(tmp_path: Path)
 
 
 def test_the_submit_is_not_pressed_a_second_time_by_the_click_loop(tmp_path: Path) -> None:
-    """(b)(3): one press, one action: the page was served the form once and the click loop skipped it."""
+    """(b)(3): one press, one action: the form was served once, the click loop skipped it."""
     _crawl, store, page = crawl_page(tmp_path, one_form(), policy=typing_policy())
     assert page.clicks.count("#sx") == 1
     assert len([e for e in _edges(store) if e.target == "#sx"]) == 1
@@ -118,7 +118,7 @@ def test_the_submit_is_not_pressed_a_second_time_by_the_click_loop(tmp_path: Pat
 
 @pytest.mark.parametrize("name", ["Submit", "Send", "Pay now", "Delete"])
 def test_a_submit_the_destructive_list_names_is_held_back(tmp_path: Path, name: str) -> None:
-    """(b)(5): not pressed at once; recorded `deferred_destructive`; under TEST_ACCOUNT never pressed
+    """(b)(5): not pressed at once; recorded `deferred_destructive`; TEST_ACCOUNT never presses
     (refused, as today); under ALLOW_WRITES pressed after every non-destructive control."""
     _crawl, store, page = crawl_page(tmp_path / "t", one_form(name), policy=typing_policy())
     (form,) = _forms(store)
@@ -168,7 +168,7 @@ def test_every_filled_form_has_one_record_with_one_reason_and_the_books_balance(
 
 def test_fields_in_no_form_have_no_submit_control(tmp_path: Path) -> None:
     """(b)(1)/(6): a typed field outside every form: recorded `no_submit_control`; a button outside
-    every form stays in the click loop (pressed as any control, not `is_submit` right after typing)."""
+    every form stays in the click loop (pressed as any control)."""
     def seed(page: DepthPage) -> list[dict[str, Any]]:
         return [*_fields(-1, "n"), {"name": "Go", "selector": "#go", "is_form_submit": True}]
 

@@ -21,7 +21,7 @@ from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, ScreenNode
 from autotester.stages import crawl_coverage, explore_replay, explore_runtime
 from autotester.stages import explore_summary as persisted
-from autotester.stages.crawl_coverage import OVERLAY_CLOSED  # noqa: F401 (re-exported)
+from autotester.stages.crawl_coverage import OVERLAY_CLOSED
 from autotester.stages.explore_safety import deny_reason, normalise_label
 from autotester.stages.screen_identity import is_layout_toggle, node_from
 
@@ -145,7 +145,7 @@ def _dismiss_control(elements: list[ElementRef]) -> ElementRef | None:
 def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
     """X28(c): on `node`'s page (same templated path) with an overlay open and the signature not
     matching: press ONE dismiss control, once per `return_to`; True only on a FULL id match (X3).
-    The usual refusals, bound check and host re-check apply; one action, none of the screen's cap."""
+    The usual refusals, bound check and host re-check apply; one action, none of the cap."""
     from autotester.stages.explore_node import add_issue, record_edge  # lazy: it imports us
 
     try:

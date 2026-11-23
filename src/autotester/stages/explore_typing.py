@@ -208,9 +208,8 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
 
 
 def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.FormRun) -> int:
-    """The typing loop. Recheck policy/targets (never passwords/uploads). Refusals retain AT-534
-    policy edges. Typing/clicks share AT-533's per-node and X4 action budgets; every named bound
-    stops subsequent typing, heartbeat and restoration. Returns early with a form still open in
+    """The typing loop (policy/targets rechecked; AT-534 refusals kept; AT-533/X4 budgets shared;
+    every bound stops typing, heartbeat and restoration). Returns early with a form still open in
     `run`: `type_form` then presses its submit or records why not (X28(b)(6))."""
     typed = 0
     plan: dict[int, str | None] | None = None
@@ -219,8 +218,7 @@ def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.Fo
         chrome, ix = getattr(el, "chrome", False), getattr(el, "form_ix", -1)
         if _latched(rt):
             return typed
-        # AT-533: the pre-pass itself consumes the per-node budget — typing
-        # stops when THIS node's shared cap is reached, before the click loop.
+        # AT-533: the pre-pass consumes the per-node budget: typing stops at THIS node's cap
         if typed >= rt.bounds.per_node_action_cap:
             return typed
         if not crawl_coverage.is_candidate(el) or not typing_target_allowed(el):
@@ -247,8 +245,8 @@ def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.Fo
             explore_traversal.note_tried(rt, node, el, edge.outcome)
         if _latched(rt):
             return typed
-        if _heartbeat_due(rt):  # AT-483: typing shares the click loop's action budget,
-            heartbeat(rt)       # so it must share the liveness heartbeat too
+        if _heartbeat_due(rt):  # AT-483: typing shares the click loop's liveness heartbeat
+            heartbeat(rt)
         if _latched(rt):
             return typed
         if ix >= 0 and edge is not None and edge.outcome is EdgeOutcome.SAME_SCREEN:

@@ -95,7 +95,7 @@ def test_the_limit_is_the_pages_own_and_a_real_limit_still_shows(tmp_path: Path)
 
 def test_no_cap_hole_when_all_the_pages_own_controls_were_tried(tmp_path: Path) -> None:
     """(a)(3): limit 25, twenty chrome buttons and ten own ones: all ten own are tried and the
-    screen carries no `bound:per_node_action_cap` hole, although chrome presses were made from it."""
+    screen carries no `bound:per_node_action_cap` hole, though chrome presses were made from it."""
     def bar() -> list[dict[str, Any]]:
         return [_el("button", f"Tool {i}", f"#t{i}", chrome=True) for i in range(20)]
 
@@ -162,7 +162,7 @@ def test_a_refusal_is_never_a_skip(tmp_path: Path) -> None:
 
 
 def test_a_try_that_errored_does_not_make_the_control_shared(tmp_path: Path) -> None:
-    """(a)(5): the first press raises; the control is tried again on the next screen, and then shared."""
+    """(a)(5): the first press raises; it is tried again on the next screen, then shared."""
     calls: list[int] = []
 
     def flaky(_pg: DepthPage) -> None:
@@ -172,7 +172,7 @@ def test_a_try_that_errored_does_not_make_the_control_shared(tmp_path: Path) -> 
 
     _crawl, store, _page = crawl_page(tmp_path, site(effects={"#h-note": flaky}))
     notes = [e for e in _edges(store) if e.name == "Notifications"]
-    assert [e.outcome for e in notes][0] is EdgeOutcome.ERRORED
+    assert notes[0].outcome is EdgeOutcome.ERRORED
     assert len(calls) == 2 and len(_pressed(store, "Notifications")) == 1
 
 
@@ -185,7 +185,8 @@ def test_a_chrome_search_box_is_typed_once_with_its_submit(tmp_path: Path) -> No
                 _el("button", "Search", "#qs", chrome=True, is_form_submit=True, form_ix=0),
                 _el("link", "Go A", "#go", "/a")]
 
-    page = site(chrome=bar, paths=("/", "/a"), effects={"#qs": lambda pg: pg.submit("search", "#q")})
+    send = {"#qs": lambda pg: pg.submit("search", "#q")}
+    page = site(chrome=bar, paths=("/", "/a"), effects=send)
     crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
     assert [s for s, _v in page.fills] == ["#q"] and len(page.requests) == 1
     assert [f.submitted for f in store.list_forms(crawl.id)] == [True]
