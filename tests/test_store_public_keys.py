@@ -233,9 +233,18 @@ def test_f_public_values_is_empty_when_another_key_holds_the_value(rig: CredRig)
     assert SecretStore.load(PROJECT, rig.root / ".env", strict=False).public_values() == frozenset()
 
 
+def _names_repo_redactor(path: Path) -> bool:
+    """The module defines `repo_redactor` or imports it (a docstring that names it does not)."""
+    for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+        if isinstance(node, ast.FunctionDef) and node.name == "repo_redactor":
+            return True
+        if isinstance(node, ast.ImportFrom) and any(a.name == "repo_redactor" for a in node.names):
+            return True
+    return False
+
+
 def test_f_only_the_two_gates_take_their_list_from_repo_redactor() -> None:
-    users = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
-             if re.search(r"\brepo_redactor\b", p.read_text("utf-8"))}
+    users = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py") if _names_repo_redactor(p)}
     assert users == {"store/mongo_routes.py", "store/mongo_backend.py", "store/blobs.py"}
 
 

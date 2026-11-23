@@ -1,10 +1,10 @@
 """Load the repo-root `.env` — one definition, used by every entry point.
 
-AT-228. `ui/app.py` loaded the repo-root `.env`; **no CLI entry point did**. So
-`autotester providers` answered `mock` while a working `GEMINI_API_KEY` sat on disk, and a
-HUMAN_GATE was filed against a blocker that did not exist. Whether this machine has credentials
-lives in one place (C3); parsing is delegated to `python-dotenv`. Secrets never pass through
-here as values; `core.redact` remains the gate before any model call.
+AT-228. `ui/app.py` loaded the repo-root `.env`; **no CLI entry point did**. So `autotester
+providers` answered `mock` while a working `GEMINI_API_KEY` sat on disk, and a HUMAN_GATE was filed
+against a blocker that did not exist. Whether this machine has credentials lives in one place (C3);
+parsing is delegated to `python-dotenv`. Secrets never pass through here as values; `core.redact`
+remains the gate before any model call.
 
 **It refuses to run inside a test process, and that is load-bearing.** The first version
 did not: every `CliRunner` invocation loaded the real `.env` into the shared test process
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import IO, Any
 
@@ -26,10 +26,8 @@ from autotester.core.paths import repo_root
 ENV_FILE = ".env"
 
 # The global provider keys (US1) -- server-wide, `settings.manage` only, never a project's.
-PROVIDER_KEYS = (
-    "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-    "OLLAMA_BASE_URL", "OLLAMA_MODEL", "OLLAMA_API_KEY", "OPENAI_API_KEY",
-)
+PROVIDER_KEYS = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OLLAMA_BASE_URL",
+                 "OLLAMA_MODEL", "OLLAMA_API_KEY", "OPENAI_API_KEY")
 # T-169: the AutoTester account the acceptance script signs in as (an admin enters it on the
 # settings page; the script reads it through `load_repo_env`). `AUTOTESTER_*`, so a server key.
 HARNESS_KEYS = ("AUTOTESTER_HARNESS_EMAIL", "AUTOTESTER_HARNESS_PASSWORD")
@@ -84,9 +82,8 @@ def read_dotenv(source: Path | IO[str]) -> dict[str, str | None]:
 def dollar_value_keys(root: Path | None = None) -> list[str]:
     """KEY NAMES (never values) of repo-root `.env` entries whose value contains `${` (AT-1389).
 
-    After AT-1368 such a value is kept literally, so a hand-written `${VAR}` that used to
-    expand now reaches the login form as typed. The product reports it instead of a human
-    grepping the file. Reads through `read_dotenv`, the one parser; no value leaves here."""
+    After AT-1368 such a value is kept literally, so a hand-written `${VAR}` that used to expand
+    now reaches the login form as typed; the product reports it. Reads through `read_dotenv`."""
     path = (root or repo_root()) / ENV_FILE
     if not path.exists():
         return []
@@ -178,35 +175,29 @@ def storage_warning(root: Path | None = None, mounts_path: Path = _MOUNTS) -> st
 
 
 TEST_MARKER = "PYTEST_CURRENT_TEST"
-"""Set by pytest for the duration of every test. Its presence is the signal that
-loading real credentials would be a leak rather than a service."""
+"""Set by pytest for every test: its presence means loading real credentials would be a leak."""
 
 
 def load_repo_env(root: Path | None = None) -> list[str]:
-    """Load `<repo>/.env` into `os.environ`. Returns the KEYS it set, never values.
+    """Load `<repo>/.env` into `os.environ`. Returns the KEYS it set, never values (so "which
+    credentials does this machine have" is a question a caller can answer and a test can assert).
 
-    Existing environment variables win: an explicitly exported value is a
-    deliberate override and must not be silently replaced by a file. An EMPTY
-    inherited value is not an override but a blank placeholder (a compose
-    `env_file` copied from `.env.example` hands the container `KEY=""`), so it
-    counts as unset and the file's value loads (AT-863).
+    Existing environment variables win: an explicitly exported value is a deliberate override. An
+    EMPTY inherited value is a blank placeholder (a compose `env_file` copied from `.env.example`
+    hands the container `KEY=""`), so it counts as unset and the file's value loads (AT-863).
 
-    Returning the key names makes "which credentials does this machine have" a question a
-    caller can answer and a test can assert, not something each entry point decides alone.
-
-    T-204 AU21: a PROJECT's credentials are not loaded. The file is shared and a project
-    route writes into it under a prefix its creator chose (slug `http` + `HTTP_PROXY`,
-    `node` + `NODE_OPTIONS`): exporting every key would let that value steer this process,
-    a library it loads or a child it starts. Keys a project declares, and keys inside any
-    project's namespace (declared or not, so un-declaring leaves nothing to export), stay
-    in the file; server keys (`is_server_key`) are always exported."""
+    T-204 AU21: a PROJECT's credentials are not loaded. The file is shared and a project route
+    writes into it under a prefix its creator chose (slug `http` + `HTTP_PROXY`, `node` +
+    `NODE_OPTIONS`): exporting every key would let that value steer this process, a library it
+    loads or a child it starts. Keys a project declares, and keys inside any project's namespace
+    (declared or not, so un-declaring leaves nothing to export), stay in the file; server keys
+    (`is_server_key`) are always exported."""
     base = root or repo_root()
     if TEST_MARKER in os.environ:
         return []
     path = base / ENV_FILE
     if not path.exists():
         return []
-
     prefixes, declared = project_credentials(base)
     loaded: list[str] = []
     for key, value in read_dotenv(path).items():
@@ -289,12 +280,21 @@ def resolve_credentials(file_values: Mapping[str, str], slug: str,
 PUBLIC_ENV_KEYS: frozenset[str] = frozenset({
     "PATHLYNKS_USER_LOGIN_URL",
 })
-"""AT-086: `.env` keys whose value is declared NOT a credential (a public URL), so
-`ui/helpers.py`'s submission guard can let a project's own base_url/allowed_domains match one
-without refusing it, even at onboarding.
+"""AT-086, D-143: `.env` keys whose value is declared NOT a credential (a public URL).
 
-Declared HERE, in source, on purpose: no HTTP route reads or writes this name (not a `Project`
-field, `Form` or `project.json`), so no request can add a real secret's key to it. Widening it
-is a reviewed code change. Every other masking path (`Redactor.scrub`, `SecretStore.guard_prompt`)
-still treats every `.env` value as secret (C5) -- only `SecretStore.public_values()` consults
-it, and only for a value that appears under NO other, non-public key."""
+Declared HERE, in source, on purpose: no HTTP route reads or writes this name, so no request can
+add a real secret's key to it; widening it is a reviewed code change. A value counts as public
+only through `public_env_values` (below).
+Readers: `browser/secrets.py` `SecretStore.public_values` (called by `ui/credential_guard.py`);
+`providers/litellm_provider.py` `_env_secret_values` (leaves these keys out of the prompt gate);
+`store/mongo_routes.py` `repo_redactor` (the store's document and blob gates, M56). Every other
+masking path (`Redactor.scrub`, `SecretStore.guard_prompt`, logs, traces, reports) still masks
+every `.env` value (C5)."""
+
+
+def public_env_values(values: Mapping[str, str], held: Iterable[str] = ()) -> frozenset[str]:
+    """The ONE "declared public" rule (D-143, M56): non-blank, under a public key, sole source."""
+    others = {v for k, v in values.items() if k not in PUBLIC_ENV_KEYS}.union(held)
+    return frozenset(v for k, v in values.items()
+                     if k in PUBLIC_ENV_KEYS and v.strip() and v not in others)
+

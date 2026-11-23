@@ -17,7 +17,13 @@ from fnmatch import fnmatchcase
 from functools import cache
 from typing import NamedTuple, Protocol
 
-from autotester.core.env import MONGO_URI_ENV, mongo_uri, read_dotenv, redaction_values
+from autotester.core.env import (
+    MONGO_URI_ENV,
+    mongo_uri,
+    public_env_values,
+    read_dotenv,
+    redaction_values,
+)
 from autotester.core.paths import repo_root
 from autotester.core.redact import Redactor
 from autotester.core.safe_names import UnsafeName
@@ -187,15 +193,17 @@ def under(directory: str) -> list[tuple[str, str]]:
 
 
 def repo_redactor(extra: dict[str, str] | None = None) -> Redactor:
-    """A `Redactor` over every non-empty repo `.env` value, every stored credential (U11, M8), every
-    stored browser session value (U12, M40), the live Mongo URI and `extra`."""
+    """A `Redactor` over every non-empty repo `.env` value, stored credential (U11, M8) and stored
+    session value (U12, M40), the live Mongo URI and `extra`, minus a declared-public one (M56)."""
     path = repo_root() / ".env"
     values = {k: v for k, v in read_dotenv(path).items() if k and v} if path.is_file() else {}
     uri = mongo_uri()
     from autotester.browser.profiles import stored_session_values  # lazy: it imports core.env
 
-    return Redactor({**redaction_values(values), **stored_session_values(),
-                     **({MONGO_URI_ENV: uri} if uri else {}), **(extra or {})})
+    held = {**redaction_values({}), **stored_session_values(),
+            **({MONGO_URI_ENV: uri} if uri else {}), **(extra or {})}
+    public = public_env_values(values, held.values())
+    return Redactor({k: v for k, v in {**values, **held}.items() if v not in public})
 
 
 def text_sha(text: str) -> str:
