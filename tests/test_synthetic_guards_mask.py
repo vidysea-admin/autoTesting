@@ -74,7 +74,7 @@ def test_m3_zero_width_characters_inside_a_phone_are_masked(ch: str):
                                "priya@gmail‍.com", "priya﻿@gmail.com",
                                "priya@‌gmail.com", "⁠priya@gmail.com"])
 def test_m3_zero_width_characters_inside_an_address_are_masked(t: str):
-    assert_masked(t, "pri", "ya", "gmail", "gm", "ail", to="<email>")
+    assert_masked(t, "pri", "ya", "gmail", "gm", "​", to="<email>")
 
 
 # --- X19(m) 4: the 00 international prefix ---------------------------------------------------

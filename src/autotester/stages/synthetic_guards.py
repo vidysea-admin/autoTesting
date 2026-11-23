@@ -108,7 +108,7 @@ def is_name_shaped(title: str) -> bool:
     `|` (`Priya Sharma`, `Edit Priya Sharma`, `Student: Priya Sharma`)."""
     t = title.strip()
     lead = _NAME_LEAD.match(t)
-    return _name_words(t) or bool(lead and _name_words(t[lead.end():]))
+    return _name_words(t[lead.end():] if lead else t)
 
 
 def is_per_record(title: str, url_template: str) -> bool:
