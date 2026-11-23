@@ -136,48 +136,47 @@ def _cut_foreign_address(text: str) -> str:
     return text
 
 
-def _guard_text(f: FormField, value: str, cap: int | None) -> str | None:
+def _guard_text(f: FormField, value: str, cap: int) -> str | None:
     if guards.has_markup(value):  # markup, raw or encoded, is never typed: the field's rule value
         value = synthetic_value(f.name, f.selector, f.role)
     out = _rewrite_emails(guards.zero_digits(guards.rewrite_hosts(value)))  # hosts, then digits
-    if cap is not None:
-        out = out[:cap]
-    out = _cut_foreign_address(out)
+    out = _cut_foreign_address(out[:cap])
     return out if out.strip() else None
 
 
-def _guard_email(value: str, cap: int | None) -> str | None:
+def _guard_email(value: str, cap: int) -> str | None:
     found = _EMAIL.search(value)
     local = found.group(1) if found else re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-    local = local or "autotester"
-    if cap is not None:
-        local = local[: max(cap - len(_FAKE_DOMAIN) - 1, 0)]
+    local = (local or "autotester")[: max(cap - len(_FAKE_DOMAIN) - 1, 0)]
     return f"{local}@{_FAKE_DOMAIN}" if local else None
 
 
-def _guard_phone(f: FormField, cap: int | None) -> str | None:
+def _guard_phone(f: FormField, cap: int) -> str | None:
     own = f.existing.strip()
-    value = own if own and (cap is None or len(own) <= cap) else _ZERO_PHONE
-    value = value if cap is None else value[:cap]
-    return value or None
+    return (own if own and len(own) <= cap else _ZERO_PHONE)[:cap] or None
 
 
-def guard_value(f: FormField, value: str) -> str | None:
-    """The value to type into `f`, or None to skip it (X20): a select's value passes through;
-    password and secret fields are never typed; phone, email and free text each have a guard."""
+def _guard(f: FormField, value: str) -> str | None:
+    cap = guards.cap_for(f.maxlength)  # the field's maxlength, at most 200 (X20(c))
     if f.role == "combobox":
         return value
     if _is_password(f) or _is_secretive(f):
         return None
     if is_phone(f):
-        return _guard_phone(f, f.maxlength)
-    if _is_email(f):
-        return _guard_email(value, f.maxlength)
-    return _guard_text(f, value, f.maxlength)
+        return _guard_phone(f, cap)
+    value = guards.decode_address(value)  # an encoded real address is never typed (X20(a))
+    return _guard_email(value, cap) if _is_email(f) else _guard_text(f, value, cap)
 
 
-def _clip(text: str, n: int = 200) -> str:
-    return text[:n]
+def guard_value(f: FormField, value: str) -> str | None:
+    """The value to type into `f`, or None to skip it (X20): a select's value passes through;
+    password and secret fields are never typed; phone, email and free text each have a guard.
+    LAST, on the final string: a value holding `{{` is never typed (X20(l)), the rule value is."""
+    out = _guard(f, value)
+    if out is None or "{{" not in out:
+        return out
+    rule = _guard(f, synthetic_value(f.name, f.selector, f.role))
+    return None if rule is None or "{{" in rule else rule
 
 
 def _payload(fields: list[FormField], asked: list[int], title: str,
@@ -193,11 +192,12 @@ def _payload(fields: list[FormField], asked: list[int], title: str,
                 if scrub(text) != text:
                     return None
                 if guards.mask_outbound(text) == text:
-                    row[key] = _clip(text)
+                    row[key] = text[:200]
         if f.options:
-            row["options"] = [_clip(o, 100) for o in f.options]
+            row["options"] = [o[:100] for o in f.options]
         rows.append(row)
-    body = {"screen_title": _clip(guards.screen_label(title, url_template, scrub)), "fields": rows}
+    shown = guards.screen_label(title, url_template, scrub)[:200]
+    body = {"screen_title": shown, "fields": rows}
     return json.dumps(body, ensure_ascii=True)
 
 
@@ -252,6 +252,8 @@ def _cached(cache: dict[str, list[str]] | None, key: str, fields: list[FormField
     row = cache.get(key) if cache is not None else None
     if not isinstance(row, list) or len(row) != len(fields):
         return None
+    if any(not isinstance(v, str) or "{{" in v for v in row):  # X20(l): never typed, so a miss
+        return None
     if any(fields[i].role != "combobox" and not row[i].strip() for i in asked):
         return None
     return {i: _pick(fields[i], row[i]) if fields[i].role == "combobox" else row[i] for i in asked}
@@ -276,6 +278,7 @@ def form_values(fields: list[FormField], *, screen_title: str = "", url_template
         got = _cached(cache, key, fields, asked)
         if got is None:
             got = _ask(provider, redactor, fields, asked, screen_title, url_template, budget_s)
+            got = got and {i: raw[i] if "{{" in v else v for i, v in got.items()}  # X20(l)
             if got is not None and cache is not None:
                 cache[key] = [got.get(i, "") for i in range(len(fields))]
         for i, v in (got or {}).items():

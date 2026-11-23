@@ -160,6 +160,108 @@ def test_j_the_other_guards_still_apply_after_the_rule_value():
     assert typed("&lt;b&gt;", f).endswith("@autotester.invalid")
 
 
+# --- (h) a date stands alone: joined to another digit group, the whole run is judged ---------
+@pytest.mark.parametrize("value", ["9876-2026-11-14", "98765 2026-11-14", "+91 2026-11-14",
+                                   "2026-11-14 98765", "2026-11-14/98765", "2026-11-14,98765"])
+def test_h_a_date_joined_to_another_digit_group_is_zeroed(value: str):
+    out = typed(value)
+    assert only_zero_digits(out) and "2026" not in out, (value, out)
+
+
+@pytest.mark.parametrize("value", ["2026-11-14", "2026-11-14 2026-12-01", "2026-11-14 09:30",
+                                   "2026-11-14 09:30:15", "DOB 2026-11-14, Grade 9",
+                                   "2026-11-14T09:30"])
+def test_h_a_date_beside_a_date_or_a_clock_time_is_unchanged(value: str):
+    assert typed(value) == value
+
+
+@pytest.mark.parametrize("value", ["15/08/2005", "15.08.2005", "15-08-2005", "08/15/2005"])
+def test_h_a_dd_mm_yyyy_date_stays_zeroed_for_now(value: str):
+    assert only_zero_digits(typed(value))  # the exemption is an open owner decision (HUMAN_GATE)
+
+
+# --- (g) more separators: the groups on both sides hold 2 or more digits ----------------------
+@pytest.mark.parametrize("sep", [",", ";", "|", "*", "\\", "x", "X"])
+def test_g_more_separators_between_digit_groups(sep: str):
+    assert only_zero_digits(typed(f"98765{sep}43210"))
+
+
+@pytest.mark.parametrize("value", ["1,2,3,4,5,6,7,8", "Grade 9, Room 4", "10,000", "5,00,000",
+                                   "3x4", "98765:43210", "Room 4x4 and 9;8;7;6;5;4;3;2"])
+def test_g_more_separators_other_direction_is_unchanged(value: str):
+    assert typed(value) == value
+
+
+def test_g_two_digit_groups_on_both_sides_are_a_run():
+    assert only_zero_digits(typed("98,76,54,32,10")) and only_zero_digits(typed("12x34x56x78"))
+
+
+# --- (a) encoded addresses -------------------------------------------------------------------
+ENCODED_MAIL = ["jane%40gmail.com", "jane\x40gmail.com", "jane@gmail.com", "jane&#64;gmail.com",
+                "jane&#x40;gmail.com", "jane&commat;gmail.com", "jane＠gmail.com",
+                "jane%2540gmail.com"]
+
+
+@pytest.mark.parametrize("value", ENCODED_MAIL)
+def test_a_an_encoded_address_is_typed_on_the_fake_domain(value: str):
+    out = typed(value)
+    assert out == "jane@autotester.invalid" and "gmail" not in out
+
+
+@pytest.mark.parametrize("value", ENCODED_MAIL)
+def test_a_an_encoded_address_in_an_email_field_too(value: str):
+    out = typed(value, text("email", type="email"))
+    assert out == "jane@autotester.invalid"
+
+
+@pytest.mark.parametrize("value", ["R&D", "Tom &amp; Jerry", "100%", "50%25 off"])
+def test_a_text_without_an_address_after_decoding_is_typed_unchanged(value: str):
+    assert typed(value) == value
+
+
+# --- (c) every typed value is at most 200 characters, and maxlength when smaller -------------
+@pytest.mark.parametrize("maxlength,limit", [(None, 200), (1000, 200), (50, 50)])
+def test_c_a_long_reply_is_capped(maxlength, limit: int):
+    out = typed("a" * 500, text("note", role="textbox", maxlength=maxlength))
+    assert len(out) == limit
+
+
+def test_c_a_150_character_reply_without_maxlength_is_typed_whole():
+    assert typed("b" * 150) == "b" * 150
+
+
+def test_c_a_capped_email_still_ends_on_the_fake_domain():
+    out = typed("x" * 400 + "@gmail.com", text("email", type="email"))
+    assert out.endswith("@autotester.invalid") and len(out) <= 200
+    assert typed("y" * 300 + "@gmail.com").count("gmail") == 0
+    assert typed("x@gmail.com", text("email", type="email", maxlength=10)) is None
+
+
+def test_c_a_free_text_address_cut_by_the_cap_is_never_left_on_another_domain():
+    out = typed("z" * 190 + " mail jane@autotester.invalid and jane@gmail.com")
+    assert "gmail" not in out and len(out) <= 200
+
+
+# --- (i) international hosts ------------------------------------------------------------------
+IDN = ["bücher.de/pay", "пример.рф",
+       "xn--bcher-kva.de", "example。com", "еxample.com", "example．com/x",
+       "example｡com", "see bücher.de now", "example.рф/x"]
+
+
+@pytest.mark.parametrize("value", IDN)
+def test_i_an_international_host_is_rewritten(value: str):
+    out = typed(value)
+    assert "autotester.invalid" in out
+    left = re.sub(r"autotester\.invalid", "", out)
+    assert not re.search(r"[\w\-]+[.。．｡][^\W\d_]{2,}", left), (value, out)
+
+
+@pytest.mark.parametrize("value", ["Dr. Müller", "résumé.pdf", "v1.2.3",
+                                   "café au lait"])
+def test_i_international_text_that_is_not_a_host_is_unchanged(value: str):
+    assert typed(value) == value
+
+
 # --- (k) where they live ---------------------------------------------------------------------
 SRC = Path(sg.__file__).parent
 

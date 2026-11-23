@@ -278,7 +278,7 @@ def test_a_declared_secret_in_a_title_or_option_and_a_pii_label_together():
 
 # -- X19(l): the stated limits are pinned as they are, so a silent widening or narrowing shows ---
 
-def test_a_name_with_no_email_phone_or_name_field_shape_is_sent_as_it_is():
+def test_a_name_shaped_title_is_withheld_but_a_name_in_a_field_name_or_select_option_is_sent():
     fields = [text("Priya Sharma"), box("Advisor", ["Priya Sharma", "Aman Rao"])]
     p = StubProvider(reply=only((0, "Hello there"), (1, "Aman Rao")))
 

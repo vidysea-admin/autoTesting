@@ -35,58 +35,72 @@ def sent_prompt(placeholder: str) -> str:
     return p.prompts[0]
 
 
-def assert_masked(t: str, *leaks: str) -> None:
+def assert_masked(t: str, *leaks: str, to: str | None = None) -> None:
+    """`to` is the exact text the mask must leave: a form whose pattern is removed from
+    `synthetic_guards` leaves a fragment (`pri` + `<email>`) and so fails, even when `mask_pii`
+    alone masks part of it (review point 7, X19(m))."""
     out = outbound(t)
     assert out != t, f"{t!r} must change under the outbound mask"
+    if to is not None:
+        assert out == to, f"{t!r} became {out!r}, not {to!r}"
     assert not any(leak in out for leak in leaks), f"{leaks} survived in {out!r}"
     prompt = sent_prompt(t)
     assert not any(leak in prompt for leak in leaks), f"{leaks} reached the provider"
 
 
+# Each case is (text, exactly what the outbound mask leaves). Exact, so a form whose own pattern is
+# deleted from `synthetic_guards` (with `mask_pii` as shipped) leaves a fragment and goes red.
 # --- X19(m) 1: digits split 4-4-2 or 2-4-4 ---------------------------------------------------
-@pytest.mark.parametrize("t", ["9876 5432 10", "98 7654 3210", "call 9876 5432 10 now"])
-def test_m1_a_phone_split_4_4_2_or_2_4_4_is_masked(t: str):
-    assert_masked(t, "9876", "7654", "5432")
+@pytest.mark.parametrize("t,to", [("9876 5432 10", "<phone>"), ("98 7654 3210", "<phone>"),
+                                  ("call 9876 5432 10 now", "call <phone> now")])
+def test_m1_a_phone_split_4_4_2_or_2_4_4_is_masked(t: str, to: str):
+    assert_masked(t, "9876", "7654", "5432", to=to)
 
 
 # --- X19(m) 2: / and _ between digit groups --------------------------------------------------
-@pytest.mark.parametrize("t", ["98765/43210", "98765_43210", "ph 98765/43210"])
-def test_m2_a_phone_with_slash_or_underscore_groups_is_masked(t: str):
-    assert_masked(t, "98765", "43210")
+@pytest.mark.parametrize("t,to", [("98765/43210", "<phone>"), ("98765_43210", "<phone>"),
+                                  ("ph 98765/43210", "ph <phone>")])
+def test_m2_a_phone_with_slash_or_underscore_groups_is_masked(t: str, to: str):
+    assert_masked(t, "98765", "43210", to=to)
 
 
 # --- X19(m) 3: zero-width / format characters inside a number or an address ------------------
-@pytest.mark.parametrize("ch", ["\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"])
+@pytest.mark.parametrize("ch", ["​", "‌", "‍", "⁠", "﻿"])
 def test_m3_zero_width_characters_inside_a_phone_are_masked(ch: str):
-    assert_masked(f"98765{ch}43210", "98765", "43210")
+    assert_masked(f"98765{ch}43210", "98765", "43210", to="<phone>")
 
 
-@pytest.mark.parametrize("t", ["pri\u200bya@gmail.com", "priya@gm\u2060ail.com",
-                               "priya@gmail\u200d.com", "priya\ufeff@gmail.com"])
+@pytest.mark.parametrize("t", ["pri​ya@gmail.com", "priya@gm⁠ail.com",
+                               "priya@gmail‍.com", "priya﻿@gmail.com",
+                               "priya@‌gmail.com", "⁠priya@gmail.com"])
 def test_m3_zero_width_characters_inside_an_address_are_masked(t: str):
-    assert_masked(t, "priya", "gmail", "gm")
+    assert_masked(t, "pri", "ya", "gmail", "gm", "ail", to="<email>")
 
 
 # --- X19(m) 4: the 00 international prefix ---------------------------------------------------
-@pytest.mark.parametrize("t", ["0091 98765 43210", "00919876543210", "ring 0044 7911 123456"])
-def test_m4_a_phone_with_a_00_prefix_is_masked_whole(t: str):
-    out = outbound(t)
-    assert out != t and not re.search(r"\d{3}", out), out
-    assert_masked(t, "0091", "9876", "0044", "7911")
+@pytest.mark.parametrize("t,to", [("0091 98765 43210", "<phone>"), ("00919876543210", "<phone>"),
+                                  ("ring 0044 7911 123456", "ring <phone>")])
+def test_m4_a_phone_with_a_00_prefix_is_masked_whole(t: str, to: str):
+    assert not re.search(r"\d{3}", outbound(t)), outbound(t)
+    assert_masked(t, "0091", "9876", "0044", "7911", to=to)
 
 
 # --- X19(m) 5: spaces around the at sign -----------------------------------------------------
-@pytest.mark.parametrize("t", ["priya @ gmail.com", "priya@ gmail . com",
-                               "write priya @ gmail.com"])
-def test_m5_an_address_with_spaces_around_the_at_sign_is_masked(t: str):
-    assert_masked(t, "priya", "gmail")
+@pytest.mark.parametrize("t,to", [("priya @ gmail.com", "<email>"),
+                                  ("priya@ gmail . com", "<email>"),
+                                  ("write priya @ gmail.com", "write <email>"),
+                                  ("priya  @  gmail.com", "<email>")])
+def test_m5_an_address_with_spaces_around_the_at_sign_is_masked(t: str, to: str):
+    assert_masked(t, "priya", "gmail", to=to)
 
 
 # --- X19(m) 6: the at sign as an HTML entity -------------------------------------------------
-@pytest.mark.parametrize("t", ["priya&#64;gmail.com", "priya&#x40;gmail.com",
-                               "priya&commat;gmail.com"])
-def test_m6_an_address_with_an_entity_at_sign_is_masked(t: str):
-    assert_masked(t, "priya", "gmail")
+@pytest.mark.parametrize("t,to", [("priya&#64;gmail.com", "<email>"),
+                                  ("priya&#x40;gmail.com", "<email>"),
+                                  ("priya&commat;gmail.com", "<email>"),
+                                  ("mail priya&#64;gmail.com", "mail <email>")])
+def test_m6_an_address_with_an_entity_at_sign_is_masked(t: str, to: str):
+    assert_masked(t, "priya", "gmail", to=to)
 
 
 @pytest.mark.parametrize("t", UNCHANGED)
@@ -148,6 +162,50 @@ def test_n_no_route_given_and_a_name_title_sends_nothing_for_it():
     sv.form_values([text("interest", label="Course interest")], screen_title="Priya Sharma",
                    provider=p, redactor=R)
     assert json.loads(p.prompts[0].split("FORM_JSON\n", 1)[1])["screen_title"] == ""
+
+
+@pytest.mark.parametrize("title", ["Student: Priya Sharma", "Counsellor - Aman Rao",
+                                   "Lead | Mary-Ann O'Neil", "Student – Priya Sharma"])
+def test_n_a_label_and_name_title_is_withheld(title: str):
+    p, body = payload_of(title, "/profile")
+    assert body["screen_title"] == "/profile" and "Sharma" not in p.prompts[0]
+    assert title.split()[-1] not in p.prompts[0]
+
+
+@pytest.mark.parametrize("title,route", [("Student: Priya Sharma", "/students/priya-sharma"),
+                                         ("Priya Sharma", "/students/priya_sharma"),
+                                         ("Edit PRIYA sharma", "/students/Priya-Sharma"),
+                                         ("Student profile of priya sharma", "/s/priya-sharma")])
+def test_n_a_slug_route_whose_words_are_all_in_the_title_is_sent_as_slug(title: str, route: str):
+    p, body = payload_of(title, route)
+    assert body["screen_title"] == route.rsplit("/", 1)[0] + "/{slug}"
+    assert not any(w in p.prompts[0].lower() for w in ("priya", "sharma"))
+
+
+def test_n_the_slug_rule_alone_withholds_a_title_the_name_shape_would_not():
+    p, body = payload_of("student profile of priya sharma", "/students/priya-sharma")
+    assert body["screen_title"] == "/students/{slug}" and "priya" not in p.prompts[0].lower()
+
+
+@pytest.mark.parametrize("title,route,shown", [
+    ("Students", "/students", "Students"), ("New student", "/students/new", "New student"),
+    ("Student profile", "/students/priya-sharma", "Student profile"),   # not all words in title
+    ("Priya", "/students/priya-sharma", "Priya"),                       # one word, not a record
+    ("Intake form 2026", "/forms/intake-checklist", "Intake form 2026"),  # words not in title
+])
+def test_n_other_screens_and_non_matching_slugs_keep_the_title(title: str, route: str, shown: str):
+    _, body = payload_of(title, route)
+    assert body["screen_title"] == shown
+
+
+def test_n_a_slug_page_that_is_not_a_person_also_loses_its_title():
+    p, body = payload_of("Data Science Courses", "/courses/data-science")
+    assert body["screen_title"] == "/courses/{slug}" and "Data Science" not in p.prompts[0]
+
+
+def test_n_a_whole_word_is_needed_not_a_substring():
+    _, body = payload_of("student sharmaji priyanka", "/students/priya-sharma")
+    assert body["screen_title"] == "student sharmaji priyanka"
 
 
 def test_n_is_per_record_reads_the_id_segment_and_the_name_shape():

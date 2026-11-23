@@ -41,6 +41,7 @@ from autotester.stages.synthetic_values import (
     form_key,
     form_values,
     is_phone,
+    synthetic_value,
 )
 
 if TYPE_CHECKING:
@@ -129,6 +130,8 @@ def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object,
             rt.session.select_option(el.selector, value)  # type: ignore[attr-defined]
         else:
             value = planned or ""
+            if "{{" in value:  # X20(l): whatever planned it, a secret placeholder is never typed
+                value = synthetic_value(el.name, el.selector, el.role)  # type: ignore[attr-defined]
             rt.session.fill(el.selector, value)  # type: ignore[attr-defined]
         # CR2: remember what was really typed, so `explore_return` can re-issue
         # it when it needs this screen back. Recorded only AFTER the browser

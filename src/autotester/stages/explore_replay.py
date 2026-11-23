@@ -110,6 +110,8 @@ def _gated(rt: ExploreRuntime, typed: TypedAction) -> bool:
 def _issue(rt: ExploreRuntime, typed: TypedAction) -> None:
     if typed.action is Action.SELECT:
         rt.session.select_option(typed.element.selector, typed.value)
+    elif "{{" in typed.value:  # X20(l): a recorded secret placeholder is never re-issued
+        raise ValueError("a recorded value holding '{{' is never re-issued")
     else:
         rt.session.fill(typed.element.selector, typed.value)
 

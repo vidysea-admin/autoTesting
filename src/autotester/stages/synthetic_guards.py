@@ -1,10 +1,9 @@
 """The extra typed-value and outbound guards (X19(m)-(n), X20(g)-(j); D-137 item 4).
 
-One job: the guard holes `synthetic_values.py` cannot hold under the 300-line cap. Two sides of
-one wall. OUTBOUND (what the typed-value call may send): `mask_outbound` is `core.redact.mask_pii`
-plus the six forms it misses (AT-1436), and `screen_label` keeps a per-record screen's title off
-the wire. TYPED (what may be typed or recorded): `zero_digits`, `rewrite_hosts` and `has_markup`
-close the digit, URL and encoded-markup gaps (AT-1449). Pure functions, no I/O, no new dependency;
+One job: the guard holes `synthetic_values.py` cannot hold under the 300-line cap. OUTBOUND (what
+the typed-value call may send): `mask_outbound` is `core.redact.mask_pii` plus the six forms it
+misses (AT-1436), `screen_label` keeps a per-record screen's title off the wire. TYPED (what may
+be typed): digit, URL, address and encoded-markup guards (AT-1449). Pure functions, no I/O;
 `core.redact` is imported, never edited, so every other caller of `mask_pii` is unchanged."""
 
 from __future__ import annotations
@@ -12,9 +11,9 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import date
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from autotester.core.redact import mask_pii
 
@@ -50,34 +49,23 @@ def _join_spaced_at(text: str) -> str:
     return _SPACED_AT.sub(lambda m: m.group(1) + "@" + _BLANKS.sub("", m.group(2)), text)
 
 
-def _digits_between(low: int, high: int) -> Callable[[re.Match[str]], str]:
-    def repl(m: re.Match[str]) -> str:
-        n = sum(c.isdigit() for c in m.group())
-        return "<phone>" if low <= n <= high else m.group()
-    return repl
-
-
 def _mask_00(text: str) -> str:
     """Form 4: a number with the 00 international prefix, whole (the prefix is not left behind)."""
     return _INTL_00_RESIDUE.sub("<phone>", _INTL_00.sub("<phone>", text))
 
 
-def _mask_slashed(text: str) -> str:
-    """Form 2: digit groups joined by `/` or `_`, 10 to 15 digits in all."""
-    return _SLASHED.sub(_digits_between(10, 15), text) if "/" in text or "_" in text else text
+def _numbers(groups: re.Pattern[str]) -> Callable[[str], str]:
+    """A mask for digit groups of `groups`' shape that total 10 to 15 digits."""
+    def mask(text: str) -> str:
+        return groups.sub(lambda m: "<phone>" if 10 <= sum(map(str.isdigit, m.group())) <= 15
+                          else m.group(), text)
+    return mask
 
 
-def _mask_spaced(text: str) -> str:
-    """Form 1: a number split into space-separated groups (4-4-2, 2-4-4), 10 to 15 digits."""
-    return _SPACED.sub(_digits_between(10, 15), text)
-
-
+_mask_slashed = _numbers(_SLASHED)  # form 2: groups joined by `/` or `_`
+_mask_spaced = _numbers(_SPACED)  # form 1: space-separated groups (4-4-2, 2-4-4)
 _NORMALISE = (_strip_format, _unescape_entities, _join_spaced_at)
 _MASKS = (_mask_00, _mask_slashed, _mask_spaced)
-
-
-def _found(text: str) -> int:
-    return text.count("<email>") + text.count("<phone>")
 
 
 def extra_mask(text: str) -> str:
@@ -91,7 +79,10 @@ def extra_mask(text: str) -> str:
         new = mask(work)
         hit, work = hit or new != work, new
     out = mask_pii(work)
-    return out if hit or _found(out) > _found(text) else text
+
+    def found(t: str) -> int:
+        return t.count("<email>") + t.count("<phone>")
+    return out if hit or found(out) > found(text) else text
 
 
 def mask_outbound(text: str) -> str:
@@ -100,20 +91,24 @@ def mask_outbound(text: str) -> str:
 
 
 # --- outbound: the per-record title rule (X19(n)) ----------------------------------------------
-_NAME_LEAD = re.compile(r"(?:Edit|View|Profile|Details|Update)\s+")
+_NAME_LEAD = re.compile(r"(?:(?:Edit|View|Profile|Details|Update)\s+|"  # `Edit `, or one
+                        r"[^\W\d_a-z][^\W\d_]*\s*[:|\-\u2013]\s*)")  # capitalised word: `Student: `
 
 
-def _is_name_word(word: str) -> bool:
-    return word[:1].isupper() and all(c.isalpha() or c in "'\u2019-" for c in word)
+def _name_words(rest: str) -> bool:
+    words = rest.split()
+    return len(words) >= 2 and all(
+        w[:1].isupper() and all(c.isalpha() or c in "'\u2019-" for c in w)
+        for w in words)
 
 
 def is_name_shaped(title: str) -> bool:
-    """Two or more capitalised words of letters, apostrophes or hyphens, optionally led by
-    Edit / View / Profile / Details / Update (`Priya Sharma`, `Edit Priya Sharma`)."""
-    rest = title.strip()
-    lead = _NAME_LEAD.match(rest)
-    words = (rest[lead.end():] if lead else rest).split()
-    return len(words) >= 2 and all(_is_name_word(w) for w in words)
+    """Two or more capitalised words of letters, apostrophes or hyphens, optionally led by one of
+    Edit / View / Profile / Details / Update, or by one capitalised word and a `:`, `-`, en dash or
+    `|` (`Priya Sharma`, `Edit Priya Sharma`, `Student: Priya Sharma`)."""
+    t = title.strip()
+    lead = _NAME_LEAD.match(t)
+    return _name_words(t) or bool(lead and _name_words(t[lead.end():]))
 
 
 def is_per_record(title: str, url_template: str) -> bool:
@@ -121,11 +116,27 @@ def is_per_record(title: str, url_template: str) -> bool:
     return "{id}" in (url_template or "") or is_name_shaped(title or "")
 
 
+def slug_route(title: str, url_template: str) -> str:
+    """The route with its last path segment as `{slug}` when that segment is a slug of two or more
+    letter-digit words joined by `-` or `_`, each a whole word of `title` (a person in the path);
+    else the empty string."""
+    parts = urlsplit(url_template or "")
+    head, _, seg = parts.path.rpartition("/")
+    words = re.split(r"[-_]", seg)
+    if len(words) < 2 or not all(w.isalnum() for w in words):
+        return ""
+    if not all(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", title or "", re.IGNORECASE)
+               for w in words):
+        return ""
+    return urlunsplit(parts._replace(path=f"{head}/{{slug}}"))
+
+
 def screen_label(title: str, url_template: str, scrub: Callable[[str], str]) -> str:
     """The screen text the call may send: the title, or on a per-record screen the route pattern
-    instead; either one only when the outbound mask leaves it unchanged (else the empty string)."""
-    shown = url_template if is_per_record(title, url_template) else title
-    shown = shown or ""
+    instead (a person's slug segment as `{slug}`); either one only when the outbound mask leaves
+    it unchanged (else the empty string)."""
+    route = url_template or ""
+    shown = slug_route(title, route) or (route if is_per_record(title, route) else title or "")
     return shown if mask_outbound(scrub(shown)) == shown else ""
 
 
@@ -151,60 +162,81 @@ def has_markup(text: str) -> bool:
 
 
 # --- typed: digit runs and real dates (X20(g)-(h)) ---------------------------------------------
-_SEPARATORS = frozenset(".\u00b7/_()-\u2013\u2014\u2212")
-_ISO_DATE = re.compile(r"\b([0-9]{4})-([0-9]{2})-([0-9]{2})\b")
+_SEPARATORS = frozenset(".·/_()-–—−")
+_JOINERS = frozenset(",;|*\\xX")  # join digit groups only when both sides hold 2+ digits
+_DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
+                   r"(?:[ T](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?)?")  # date, clock time
 
 
 def _is_separator(c: str) -> bool:
     return c in _SEPARATORS or c.isspace() or unicodedata.category(c) == "Cf"
 
 
-def _digit_runs(text: str) -> Iterator[tuple[int, int, int]]:
-    """(start, end, digit count) of each maximal run that starts and ends on a decimal digit
-    (Unicode Nd) with only separators between."""
-    i, n = 0, len(text)
-    while i < n:
-        if not text[i].isdecimal():
-            i += 1
-            continue
-        j = last = i
-        count = 0
-        while j < n and (text[j].isdecimal() or _is_separator(text[j])):
-            if text[j].isdecimal():
-                last, count = j, count + 1
-            j += 1
-        yield i, last + 1, count
-        i = last + 1
-
-
-def _zero_segment(seg: str) -> str:
-    out, pos = [], 0
-    for start, end, count in _digit_runs(seg):
-        if count >= 8:
-            start -= 1 if start > pos and seg[start - 1] == "+" else 0
-            out += [seg[pos:start], "0" * count]
-            pos = end
-    return "".join(out) + seg[pos:]
-
-
-def _valid_date(m: re.Match[str]) -> bool:
-    year, month, day = (int(g) for g in m.groups())
+def _date_end(text: str, i: int) -> int:
+    """End of a real calendar date (1900-2100, optional HH:MM[:SS]) at `i`; 0 when there is none
+    or it is glued to a letter or digit."""
+    if i and (text[i - 1].isalnum() or text[i - 1] == "_"):
+        return 0
+    if not (m := _DATE.match(text, i)):
+        return 0
     try:
-        date(year, month, day)
+        year = date.fromisoformat(m.group(1)).year
     except ValueError:
-        return False
-    return 1900 <= year <= 2100
+        return 0
+    tail = text[m.end():m.end() + 1]
+    return m.end() if 1900 <= year <= 2100 and not (tail.isalnum() or tail == "_") else 0
+
+
+def _atom(text: str, i: int) -> tuple[int, int, bool] | None:
+    """The digit-bearing piece at `i`: (end, digit count, is a valid date), or None."""
+    if end := _date_end(text, i):
+        return end, sum(c.isdecimal() for c in text[i:end]), True
+    j = i
+    while j < len(text) and text[j].isdecimal():
+        j += 1
+    return (j, j - i, False) if j > i else None
+
+
+def _joins(text: str, i: int, glen: int) -> bool:
+    """Whether the character at `i` links two digit groups of one run."""
+    if text[i] in _JOINERS and glen >= 2:
+        j = i + 1
+        while j < len(text) and text[j].isdecimal():
+            j += 1
+        return j - i - 1 >= 2
+    return _is_separator(text[i])
+
+
+def _runs(text: str) -> list[tuple[int, int, int, bool]]:
+    """(start, end, digits, only dates) of each run of digit groups and valid dates joined by
+    separators. A date stands alone only when nothing but dates is in its run (X20(h))."""
+    runs: list[tuple[int, int, int, bool]] = []
+    cur: list = []  # the open run: [start, end, digits, only dates]
+    i = glen = 0
+    while i < len(text):
+        if atom := _atom(text, i):
+            cur = cur or [i, 0, 0, True]
+            cur[1:] = [atom[0], cur[2] + atom[1], cur[3] and atom[2]]
+            i, glen = atom[0], 2 if atom[2] else atom[1]
+            continue
+        if cur and not _joins(text, i, glen):
+            runs.append((cur[0], cur[1], cur[2], cur[3]))
+            cur = []
+        i, glen = i + 1, 0
+    return runs + ([(cur[0], cur[1], cur[2], cur[3])] if cur else [])
 
 
 def zero_digits(text: str) -> str:
     """Every run of 8+ digits, across the separators of X20(g) and in any Unicode digits, becomes
-    as many zeros; a valid ISO calendar date (1900-2100) is the one exemption (X20(h))."""
+    as many zeros; a valid ISO calendar date (1900-2100) is exempt only when no other digit group
+    is joined to it (X20(h)). A `dd/mm/yyyy` date is not exempt (an open owner decision)."""
     out, pos = [], 0
-    for m in _ISO_DATE.finditer(text):
-        if _valid_date(m):
-            out += [_zero_segment(text[pos:m.start()]), m.group()]
-            pos = m.end()
-    return "".join(out) + _zero_segment(text[pos:])
+    for start, end, digits, only_dates in _runs(text):
+        if digits >= 8 and not only_dates:
+            start -= 1 if start > pos and text[start - 1] == "+" else 0
+            out += [text[pos:start], "0" * digits]
+            pos = end
+    return "".join(out) + text[pos:]
 
 
 # --- typed: URL forms (X20(i)) -----------------------------------------------------------------
@@ -213,8 +245,11 @@ _PROTO_REL = re.compile(r"(?<![\w:/])//[^\s/?#]+")
 _NO_LINK = re.compile(r"(?<!\w)(?:mailto|javascript|vbscript|data|file):\S+", re.IGNORECASE)
 _IPV6 = re.compile(r"\[[0-9a-f:.]*:[0-9a-f:.]*\](?::\d+)?", re.IGNORECASE)
 _IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?!\w)")
-_DOMAIN = re.compile(r"(?<![\w@.\-])[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,24}"  # linear: no
-                     r"(?::\d+)?(?![\w\-@])", re.IGNORECASE)  # nested optional label group
+_DOT = "[.\u3002\uff0e\uff61]"  # full stop, ideographic, full-width, half-width ideographic
+_LABEL = r"(?:(?!_)[\w\-])"  # a letter, digit or hyphen of any script
+_DOMAIN = re.compile(rf"(?<![\w@.\u3002\uff0e\uff61\-]){_LABEL}+(?:{_DOT}{_LABEL}+)*{_DOT}"
+                     rf"(?:xn--[a-z0-9\-]+|[^\W\d_]{{2,24}})(?::\d+)?(?![\w\-@])",
+                     re.IGNORECASE)  # linear: no nested optional label group
 _FILE_EXT = frozenset({"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf",
                        "odt", "png", "jpg", "jpeg", "gif", "svg", "bmp", "webp", "tif", "tiff",
                        "heic"})
@@ -244,3 +279,20 @@ def rewrite_hosts(text: str) -> str:
         if decoded != text and (alt := _rewrite(decoded)) != decoded:
             return alt
     return out
+
+
+# --- typed: encoded addresses (X20(a)) and the cap (X20(c)) ------------------------------------
+MAX_TYPED = 200  # no typed value is longer, whatever the field's own maxlength
+_ADDRESS = re.compile(r"[^\s@]@[^\s@]")
+
+
+def decode_address(text: str) -> str:
+    """`text` decoded as `decode_all` does (the full-width at sign read as `@`) when the decoded
+    text holds an address, so an encoded real address is never typed; else `text` as it is."""
+    decoded = decode_all(text).replace("＠", "@")
+    return decoded if decoded != text and _ADDRESS.search(decoded) else text
+
+
+def cap_for(maxlength: int | None) -> int:
+    """The field's `maxlength`, or `MAX_TYPED` when it declares none or a larger one."""
+    return MAX_TYPED if maxlength is None else min(maxlength, MAX_TYPED)
