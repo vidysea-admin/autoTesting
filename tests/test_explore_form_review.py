@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from depth_fake import DepthPage, crawl_page, typing_policy
 from test_explore_form_submit import BASE, _edges, _fields, _forms, _send, _submit, one_form
+from test_explore_overlay_return import _close_edges, tour_page
 
 from autotester.schema.enums import IssueKind
 
@@ -106,3 +107,79 @@ def test_an_off_domain_submit_is_marked_as_a_submit_like_its_record_says(tmp_pat
     (form,) = _forms(store)
     assert form.submitted and [e.id for e in marked] == [form.submit_edge]
     assert len(marked) == crawl.forms_submitted == 1
+
+
+def test_an_untyped_refused_field_does_not_poison_the_next_form(tmp_path: Path) -> None:
+    """(b)(3)/(6): form 0's only field ends OFF_DOMAIN_REFUSED (typed 0, so it has no record);
+    form 1 then types fine. `off_domain` belongs to form 0: form 1 is submitted right after its
+    typing, with its values in it, and its record says so (not `off_domain`)."""
+    def seed(page: DepthPage) -> list[dict[str, Any]]:
+        return [*_fields(0, "x")[:1], _submit(0, "x", "Save changes"),
+                *_fields(1, "y"), _submit(1, "y", "Save too")]
+
+    page = DepthPage({BASE: seed}, {"#sx": _send("x"), "#sy": _send("y")})
+    page.fill_effects["#ax"] = lambda p: p.visit("https://evil.test/")
+    _crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
+    (form,) = _forms(store)
+    assert form.submitted and form.reason is None
+    name, carried = page.requests[0]  # the typing pass pressed it, before any click-loop press
+    assert name == "formy" and all(carried.values())
+
+
+def _leave_then_fail(p: DepthPage) -> None:
+    p.visit(Q_URL)
+    raise RuntimeError("the field detached while the page moved")
+
+
+def test_an_errored_typing_that_moved_the_page_means_no_submit(tmp_path: Path) -> None:
+    """(b)(2): the second field's typing ERRORS after its `onchange` took the page to /q; the crawl
+    gets back (fields empty) and types the third. Only a PERFORMED outcome set `cleared`, so a
+    form carrying one value of three was sent. Any outcome after which the return did more than
+    match the page loses the values: `lost_screen`, the pass presses nothing."""
+    page = one_form()
+    page.screens[Q_URL] = ELSEWHERE[Q_URL]
+    page.fill_effects["#bx"] = _leave_then_fail
+    _crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
+    assert page.clicks[0] != "#sx"
+    (form, *_rest) = _forms(store)
+    assert form.reason == "lost_screen" and not form.submitted and form.submit_edge is None
+
+
+def test_an_errored_typing_that_left_the_page_alone_still_submits(tmp_path: Path) -> None:
+    """(b)(2), the guard against over-clearing: the same errored field, but the page did not move,
+    so nothing was reloaded and the other typed values are still in the form (no `cleared`)."""
+    def fail(p: DepthPage) -> None:
+        raise RuntimeError("the field refused the value")
+
+    page = one_form()
+    page.fill_effects["#bx"] = fail
+    _crawl, store, page = crawl_page(tmp_path, page, policy=typing_policy())
+    (form, *_rest) = _forms(store)
+    assert form.submitted and form.reason is None and form.fields_typed == 2
+    assert page.requests[0][0] == "formx"
+
+
+def test_a_submit_press_that_errored_is_not_pressed_again(tmp_path: Path) -> None:
+    """(b)(6)/(a)(1): the first press of the form's submit ERRORED (`submit_unavailable`); the
+    click loop must not press the same control a second time. It is marked pressed whatever the
+    outcome."""
+    def boom(p: DepthPage) -> None:
+        raise RuntimeError("the button detached")
+
+    _crawl, store, page = crawl_page(tmp_path, one_form(on_submit=boom), policy=typing_policy())
+    assert page.clicks.count("#sx") == 1
+    (form,) = _forms(store)
+    assert not form.submitted and form.reason == "submit_unavailable"
+
+
+def test_a_submit_typed_dismiss_button_is_not_marked_a_submit(tmp_path: Path) -> None:
+    """(b)(4)/(c): the tour's Skip is a `type=submit` button inside a dialog form. Pressing it to
+    close the overlay on a return is the close of X28(c), not a form submit: its edge carries no
+    `is_submit` (the typing pass's own submit press is the only thing the mark means)."""
+    page = tour_page()
+    seed = page.screens[BASE]
+    page.screens[BASE] = lambda p: [{**e, "is_form_submit": True} if e["selector"] == "#skip"
+                                    else e for e in seed(p)]
+    _crawl, store, _page = crawl_page(tmp_path, page)
+    (close,) = _close_edges(store)
+    assert close.target == "#skip" and close.is_submit is None
