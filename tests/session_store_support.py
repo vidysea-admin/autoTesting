@@ -23,7 +23,8 @@ TOK = "Zk9-local-token-canary-B2"
 BLOB_LEAF = "Zk9-json-leaf-canary-C3"
 EVIL = "Zk9-evil-cookie-canary-D4"
 PARENT = "Zk9-parent-domain-canary-E5"
-NOW = time.time()  # cookies live an hour past import; the real clock runs a few seconds
+NOW = time.time()  # the `now=` the tests pass explicitly; never a default cookie expiry
+FAR_FUTURE = 4102444800  # 2100-01-01 UTC: a default cookie must outlive any run, whatever the clock
 PROJECT = Project(slug="pl", name="pl", base_url="https://app.pl.test",
                   allowed_domains=["app.pl.test"],
                   platforms=[Platform(id="web", name="web", base_url="https://app.pl.test/",
@@ -34,7 +35,7 @@ PROJECT = Project(slug="pl", name="pl", base_url="https://app.pl.test",
 
 
 def cookie(name: str, value: str, domain: str = "app.pl.test",
-           expires: float = NOW + 3600) -> dict:
+           expires: float = FAR_FUTURE) -> dict:
     return {"name": name, "value": value, "domain": domain, "path": "/", "expires": expires,
             "httpOnly": True, "secure": True, "sameSite": "Lax"}
 
