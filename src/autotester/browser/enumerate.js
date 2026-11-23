@@ -160,7 +160,11 @@
     const key = `${role}|${name}`;
     const nth = seen.get(key) || 0;
     seen.set(key, nth + 1);
-    if (name) return `role=${role}[name="${name}"] >> nth=${nth}`;
+    // A <select>'s name is its option texts (nameOf), not its accessible name (a label), so a
+    // role+name locator never finds it: it falls through to the xpath fallback below.
+    if (name && el.tagName.toLowerCase() !== "select") {
+      return `role=${role}[name="${name}"] >> nth=${nth}`;
+    }
     // last resort: an xpath by tag + index among same-tag siblings
     let path = "";
     let node = el;

@@ -206,7 +206,7 @@ def finish_form(rt: ExploreRuntime, node: ScreenNode, run: FormRun, *, at_cap: b
 
 
 _CANCEL_LIKE = re.compile(r"^(cancel|close|back|go back|reset|clear|discard|dismiss|abort|"
-                          r"decline|skip|never mind|no thanks|not now)")
+                          r"decline|skip|never mind|no thanks|not now)\b")
 """A form button that undoes what was typed: whole folded name starts with one of these words."""
 
 
