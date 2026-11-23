@@ -19,9 +19,10 @@ from autotester.stages.explore_return import OVERLAY_CLOSED
 BASE = "https://app.test/"
 
 
-def _tour_overlay(skip: str = "Skip") -> list[dict[str, Any]]:
+def _tour_overlay(skip: str = "Skip", href: str | None = None) -> list[dict[str, Any]]:
+    link = {"role": "link", "tag": "a", "href": href} if href else {}
     return [{"name": "Next", "selector": "#next", "overlay": True},
-            {"name": skip, "selector": "#skip", "overlay": True}]
+            {"name": skip, "selector": "#skip", "overlay": True, **link}]
 
 
 _OWN = (("Take a tour", "#tour"), ("Reports", "#reports"), ("Help", "#help"))
@@ -36,14 +37,15 @@ def _own() -> list[dict[str, Any]]:
 
 
 def tour_page(*, sticky: bool = False, drift: bool = False, skip: str = "Skip",
-              dismiss: bool = True) -> DepthPage:
+              dismiss: bool = True, skip_href: str | None = None) -> DepthPage:
     """A page with controls A (Take a tour), B, C. A opens a tour overlay (Next, Skip). `sticky`:
     a reload shows the overlay again and Skip does not close it. `drift`: after Skip the page
     has one control more than the recorded screen."""
 
     def seed(page: DepthPage) -> list[dict[str, Any]]:
         if page.state.get("tour") or page.sticky:
-            controls = [_tour_overlay(skip)[0]] + (_tour_overlay(skip)[1:] if dismiss else [])
+            overlay = _tour_overlay(skip, skip_href)
+            controls = [overlay[0]] + (overlay[1:] if dismiss else [])
             return _under(page) + controls
         extra = [{"name": "Extra", "selector": "#extra"}] if page.drift else []
         return _own() + extra
@@ -190,3 +192,58 @@ def test_a_failed_return_names_where_it_landed(tmp_path: Path) -> None:
     assert lost and "/q" in lost[0].reason and q_node.id in lost[0].reason
     issue = next(i for i in _issues(store, IssueKind.NAVIGATION) if "lost" in i.detail)
     assert "/q" in issue.detail and q_node.id in issue.detail
+
+
+# -- review fixes (fix 6) ----------------------------------------------------------------------
+
+
+def test_an_off_domain_close_link_is_not_pressed(tmp_path: Path) -> None:
+    """(c)(2) + X7: a "Skip" LINK whose target is off-domain passes the click loop's link check
+    (`link_is_safe`) before any press, as the loop itself does: it is never clicked."""
+    crawl, store, page = crawl_page(tmp_path, tour_page(skip_href="https://evil.test/"))
+    assert "#skip" not in page.clicks and _close_edges(store) == []
+    assert not any("evil.test" in n.url_example for n in store.list_nodes(crawl.id))
+
+
+def stepped_tour() -> DepthPage:
+    """A tour opened by A whose Next shows a second step (another overlay on the same page)."""
+    def seed(page: DepthPage) -> list[dict[str, Any]]:
+        step = page.state.get("step", 0)
+        if step == 0:
+            return _own()
+        step_two = [{"name": "Step two", "selector": "#two", "overlay": True}] if step == 2 else []
+        return _under(page) + _tour_overlay() + step_two
+
+    def go(step: int) -> Any:
+        return lambda page: page.state.update(step=step)
+
+    return DepthPage({BASE: seed}, {"#tour": go(1), "#next": go(2), "#skip": go(0)})
+
+
+def test_nothing_is_closed_when_the_screen_returned_to_is_itself_an_overlay(
+        tmp_path: Path) -> None:
+    """(c)(4) last sentence: the tour's own state stays a screen of its own; a return to it that
+    lands on another step of the same page closes nothing (the close would end the very state the
+    return is after). Only the seed, a page with no overlay, is ever closed over."""
+    crawl, store, _page = crawl_page(tmp_path, stepped_tour())
+    seed = next(n for n in store.list_nodes(crawl.id) if n.depth == 0)
+    closes = _close_edges(store)
+    assert closes and {e.from_node for e in closes} == {seed.id}
+
+
+def test_the_close_press_is_drained_before_the_next_action(tmp_path: Path, monkeypatch: Any) -> None:
+    """The close press is an action: the console and network lines it caused are folded into the
+    crawl right after it, not attributed to the next action's screen."""
+    from autotester.stages import explore_node
+
+    seen: list[int] = []
+    real = explore_node.drain
+
+    def spy(rt: Any, node_id: str) -> bool:
+        seen.append(len(page.clicks))
+        return real(rt, node_id)
+
+    monkeypatch.setattr(explore_node, "drain", spy)
+    page = tour_page()
+    crawl_page(tmp_path, page)
+    assert page.clicks.index("#skip") + 1 in seen
