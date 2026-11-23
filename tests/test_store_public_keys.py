@@ -82,7 +82,15 @@ def refused(result: dict[str, bool]) -> None:
     assert set(result.values()) == {False}, result
 
 
-# ---- (a)/(b): the definition and both gates, one list -------------------------------------------
+def hold_value(source: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    if source == "credential":
+        put_credentials("pl", {"PL_PASS": V})
+        return "PL_PASS@store"
+    if source == "uri":
+        monkeypatch.setattr(routes, "mongo_uri", lambda root=None: V)
+        return routes.MONGO_URI_ENV
+    assert save_session(PROJECT, "t1", {"cookies": [cookie("sid", V)], "origins": []}, now=NOW)
+    return next(k for k, v in profiles.stored_session_values().items() if v == V)
 
 
 def test_a_declared_public_value_passes_both_gates_and_nothing_else_does(rig: CredRig) -> None:
@@ -109,9 +117,6 @@ def test_c1_every_other_env_value_stays_refused_even_url_shaped(
     passes(accepted(rig, V))
 
 
-# ---- (c): the seven items that stay refused -----------------------------------------------------
-
-
 def test_c2_the_value_also_under_a_non_public_env_key_stays_refused(rig: CredRig) -> None:
     write_env(rig, {PUB: V, "SECOND_LOGIN": V})
     refused(accepted(rig, V))
@@ -133,18 +138,11 @@ def test_c3_a_stored_credential_under_the_public_name_is_refused_but_gives_no_co
     passes(accepted(rig, V))
 
 
-def test_c4_a_stored_session_value_equal_to_the_value_keeps_it_refused(rig: CredRig) -> None:
+@pytest.mark.parametrize("source", ["session", "uri"])
+def test_c4_c5_a_stored_session_or_the_mongo_uri_equal_to_the_value_keeps_it_refused(
+        rig: CredRig, monkeypatch: pytest.MonkeyPatch, source: str) -> None:
     write_env(rig, {PUB: V})
-    assert save_session(PROJECT, "t1", {"cookies": [cookie("sid", V)], "origins": []}, now=NOW)
-    assert V in profiles.stored_session_values().values()
-    refused(accepted(rig, V))
-
-
-def test_c5_the_mongo_uri_equal_to_the_value_keeps_it_refused(
-        rig: CredRig, monkeypatch: pytest.MonkeyPatch) -> None:
-    write_env(rig, {PUB: V})
-    # the fake store needs a valid URI to open, so `repo_redactor` alone is shown a URI equal to V
-    monkeypatch.setattr(routes, "mongo_uri", lambda root=None: V)
+    hold_value(source, monkeypatch)  # the URI is shown to the list only
     assert not repo_redactor().is_clean(V)
     refused(accepted(rig, V))
 
@@ -172,7 +170,24 @@ def test_c7_a_whitespace_only_public_value_is_never_declared_public(rig: CredRig
     refused(accepted(rig, "a   b"))
 
 
-# ---- (d): exact text, containment unchanged -----------------------------------------------------
+@pytest.mark.parametrize("source", ["credential", "uri", "session"])
+def test_c8_a_colliding_extra_label_cannot_hide_the_source_holding_the_value(
+        rig: CredRig, monkeypatch: pytest.MonkeyPatch, source: str) -> None:
+    write_env(rig, {PUB: V})
+    label = hold_value(source, monkeypatch)
+    refused(accepted(rig, V, extra={label: "Qv7-zzzzzz-1"}))
+
+
+@pytest.mark.parametrize("source", ["credential", "session"])
+def test_c9_a_gate_built_while_the_value_was_exempt_refuses_it_after_rearm(
+        rig: CredRig, monkeypatch: pytest.MonkeyPatch, source: str) -> None:
+    write_env(rig, {PUB: V})
+    passes(accepted(rig, V))  # the default document gate is built here, V exempt
+    docs = default_backend()
+    hold_value(source, monkeypatch)
+    docs.rearm()
+    with pytest.raises(StoreSecretRefused):
+        docs.put("projects/p/y.json", f"see {V}")
 
 
 def test_d1_a_listed_value_inside_the_public_one_keeps_it_refused(rig: CredRig) -> None:
@@ -195,9 +210,6 @@ def test_d3_case_and_trailing_slash_variants_are_different_values(rig: CredRig) 
     refused(accepted(rig, V + "/"))
 
 
-# ---- (e): the `.env` file only ------------------------------------------------------------------
-
-
 def test_e_the_process_environment_adds_no_exemption_and_no_refusal(
         rig: CredRig, monkeypatch: pytest.MonkeyPatch) -> None:
     write_env(rig, {PUB: V})
@@ -211,9 +223,6 @@ def test_e_no_env_file_leaves_the_list_as_before(rig: CredRig) -> None:
     assert not (rig.root / ".env").exists()
     refused(accepted(rig, OTHER))
     passes(accepted(rig, V))
-
-
-# ---- (f): no other path loosens -----------------------------------------------------------------
 
 
 def test_f_masking_and_the_prompt_gate_still_hold_the_value(rig: CredRig) -> None:
@@ -246,9 +255,6 @@ def _names_repo_redactor(path: Path) -> bool:
 def test_f_only_the_two_gates_take_their_list_from_repo_redactor() -> None:
     users = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py") if _names_repo_redactor(p)}
     assert users == {"store/mongo_routes.py", "store/mongo_backend.py", "store/blobs.py"}
-
-
-# ---- (g)/(h)/(i): one rule, a true docstring, the scope -----------------------------------------
 
 
 def _keys_docstring() -> str:
