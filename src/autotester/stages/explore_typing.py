@@ -225,7 +225,7 @@ def _after_typing(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.F
     if el.form_ix >= 0 and edge is not None and edge.outcome is EdgeOutcome.SAME_SCREEN:
         return False
     back = return_to(rt, node)
-    run.cleared |= rt.return_moved or (  # any outcome: a reload on the way back drops the values
+    run.cleared |= (rt.return_moved and run.typed > 0) or (  # a reload drops values typed before
         edge is not None and edge.outcome in crawl_coverage.PERFORMED)
     if back:
         return False
