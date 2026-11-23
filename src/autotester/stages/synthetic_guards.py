@@ -6,6 +6,7 @@ misses (AT-1436), `screen_label` keeps a per-record screen's title off the wire.
 be typed): digit, URL, address and encoded-markup guards (AT-1449). Pure functions, no I/O;
 `core.redact` is imported, never edited, so every other caller of `mask_pii` is unchanged."""
 
+# ruff: noqa: RUF001  (look-alike characters are the point: they are the bypass forms under test)
 from __future__ import annotations
 
 import html

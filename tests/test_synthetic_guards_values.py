@@ -4,6 +4,7 @@ exactly as the crawler does, so the recorded value is the guarded one. No model,
 Contract: qa/contracts/explore.md X20(g)-(k), D-137 item 4.
 """
 
+# ruff: noqa: RUF001  (look-alike characters are the point: they are the bypass forms under test)
 from __future__ import annotations
 
 import re

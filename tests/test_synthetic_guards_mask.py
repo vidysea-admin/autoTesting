@@ -4,6 +4,7 @@ Stub provider and a stub redactor with NO declared secrets, so `mask_pii` plus t
 alone decide. No model, no browser. Contract: qa/contracts/explore.md X19(m)-(n), D-137 item 4.
 """
 
+# ruff: noqa: RUF001  (look-alike characters are the point: they are the bypass forms under test)
 from __future__ import annotations
 
 import json
