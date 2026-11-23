@@ -117,6 +117,7 @@ def _runtime(**overrides: object) -> SimpleNamespace:
         project=crawl_fake.make_project(), crawl=SimpleNamespace(id="c", policy=SafetyPolicy()),
         frontier=SimpleNamespace(screens_found=1, actions_used=3), clock=lambda: 0.0, started=0.0,
         stop_reason="stopped at a login wall: every screen reached only offers a form submit",
+        shared_skips=[],  # X28(a): the real runtime always carries it
     )
     fields.update(overrides)
     return SimpleNamespace(**fields)
