@@ -6491,3 +6491,67 @@ Umesh, verbatim:
 5. DECLINED for this unit: a command-line switch for the per-screen limit is not one of the three approved fixes, the default stays 25 and nothing waits on it. Optional question for Umesh later.
 6. DECLINED for this unit: the saturation stop (X22) is untouched by D-141; counting only new page routes would change what D-134 rule 2 means by "same thing repeating", so it is his call; X28(f) says it is not claimed.
 Choices beyond the ask (maker may contest by feedback): chrome test and control identity (X28(a)(1)); chrome never spends any screen's limit, the first screen's included; an `errored` try does not make a control shared; a shared control counts once in discovered and exercised (a V7(a) pointer line is a follow-up); the closed reason set in X28(b)(6); the overlay close-name set and one close press per return (X28(c)(2), (3)); the record names. Scope: D-141 `Changes-authorized` does not name `schema/screen_graph.py`, `stages/crawl_coverage.py`, `browser/enumerate.js` / `ElementRef` or a store write for `forms.jsonl`, and names `schema/crawl.py` only where the limit is touched; the maker asks Umesh to widen it by a DECISIONS entry before editing them.
+
+## 2026-11-22 — Runs should happen on the deployed server, not on the laptop; what the website route lacks
+
+Umesh, verbatim (earlier the same day):
+> "hnn tho mere bhia product visible browser website se run krr naaa"
+
+Umesh, verbatim (after a crawl run on the laptop was stopped for low memory):
+> "मेरे भाई मुझे ये समझ नहीं आ रहा है, मेमोरी हमारे सिस्टम की क्यों फिल हो रही है जब ऑटो टेस्टिंग तो ब्राउजर में चल रहा है ना। मतलब वो ऑलरेडी सर्वर में डिप्लॉयड है, तो वो सर्वर से करना चाहिए। तो इस सिस्टम की मेमोरी से क्या काम है?"
+
+- Maker ask: none yet. No build is approved. This item records the feedback and the facts, so criteria can be written once Umesh decides.
+
+- Maker notes (the maker's own reading and read-only facts of 22 Nov, not Umesh's words; the checker rules on each):
+  - A crawl's browser opens on the machine that runs the AutoTester process; the website is only the control panel. The 22 Nov crawls were started from the command line and from a local copy of the UI, so they ran on the laptop.
+  - Deployed service, read with one narrow `gcloud run services describe` on 22 Nov: request timeout 300 s, CPU only during requests, 2 CPU, 4Gi, min 1 and max 3 instances. `docker/DEPLOY.md:233-238` and `:286` prescribe `--no-cpu-throttling`, `--timeout 3600` and `--max-instances 1`.
+  - The crawl start route runs the whole crawl inside one request (`ui/routes_crawls.py:226-272`). Case runs have a queue (`ui/run_queue.py:53`); crawls have none. A crawl longer than the request timeout cannot finish on the server.
+  - The crawl form has four limits (`max_screens`, `max_actions`, `wall_clock_s`, `max_depth`; `routes_crawls.py:57-68`, `crawl_view.py:213-218`). `stop_after_no_new` and `min_free_memory_mb` are command-line only (`cli_crawl.py:90-108`). A crawl has no Stop control and no progress view.
+  - `crawl_typing` has no UI writer, so a project created on the site does not type.
+  - Open rows that bear on a server crawl: AT-1420 (the server could not reach `pathlynks.vidysea.com` on 1 Nov, not retested), AT-1419 (live view blank on Cloud Run), AT-262 (synchronous POSTs block), AT-1446, AT-1447.
+  - Not verified: whether the `pathlynks` project, its login keys and an approval exist in the server's store; which env names are set on the service; what a cut request does to the crawl thread.
+
+### Added the same evening: read-only checks of the server (22 Nov, maker notes)
+
+- The serving revision `vidysea-autotesting-00100-zvg` carries the label commit-sha `33a27f8a`, which is `origin/master`.
+- Env names present on the service (names read, no values): `AUTOTESTER_APPROVAL_KEY`, `PATHLYNKS_MONGO_URI`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and the `PATHLYNKS_USER_*` and `PATHLYNKS_COUNSELLOR_*` login names. `AUTOTESTER_STORE` and `AUTOTESTER_STORE_AREAS` are not set; `docker/entrypoint.sh:49-68` then selects Mongo for every area, credentials included.
+- The service has no volume and no mount.
+- The server's `autotester` database holds auth and audit rows only. `projects`, `approvals`, `crawls` and `runs` are at 0; `secrets` and `browser_sessions` do not exist. So the `pathlynks` project, its login and any approval are not on the server.
+- `autotester store migrate --project pathlynks --only projects` (dry run, no connection opened, written 0) would insert: projects 1, project_docs 2, cases 1, rubrics 44, scripts 6, sources 1, source_docs 3, source_media 2, bench_docs 3, bug_events 3; about 66 KB, 0 blobs. Without `--only`, the same project is 947 blobs (about 463 MB) plus runs, crawls, 1 approvals document and 2 declared secrets.
+- AT-1420: D-133 (13 Nov) rules out an allowlist cause (the product's load balancer is open on 80 and 443 and has no WAF). It was not retested since. The 1 Nov failure was a case run; a case run works on a background thread (`ui/run_queue.py:62-64`) on a service that gives CPU only during requests. That this is the cause is the maker's guess, not established.
+- AT-1419: fixed in code (commits `d70476e4`, `684080e5`, D-131). The row is still open and the fix was not verified on the server.
+- A background crawl: `ui/routes_crawls.py` (288 lines), `ui/run_queue.py` (297) and `stages/explore.py` (298) cannot take a new function, so the crawl runner needs a new module. The engine reads no stop flag (`stages/explore_runtime.py:167`). A crawl in flight is lost on a restart or a new revision; `store.load_frontier` has no caller.
+- Not verified: whether the credentials store on Mongo falls back to the service's `PATHLYNKS_USER_*` env values when the `secrets` collection is empty.
+
+## 2026-11-23 — Two reviews of the `wave/synthetic-guards` fix round (code `38818873`): contract-level findings on X19 and X20
+
+Source: two fresh-context, read-only reviews on 23 Nov (`ai-engineer`: Warning; `senior-software-engineer`: Warning; neither a Block). Neither reviewer ran a test. The findings below are theirs; the checker rules on each.
+
+Owner context, verbatim (Umesh, 14 Nov, recorded as D-134 and D-135):
+> "sysnthetic data yaa uss user ka jo data hai vo bhi chala jaaye koi dikkat nhi hai jo user hai vo test demo user hi hai tho koi dikkat nhi hai . make this rule"
+
+- Maker ask: rule on items 1 to 6. Amend X19 or X20 where the checker agrees. The maker builds only what the contract then says.
+- Maker reading (not Umesh's words): on the Pathlynks test demo accounts a demo user's name reaching the model is allowed by the rule above, so items 1 to 3 protect other products and are not a Pathlynks blocker.
+
+Items for a ruling:
+1. **A name can travel in the route (X19(n)).** `slug_route` (`stages/synthetic_guards.py:120-141`) rewrites only the last path segment, and only when every word of it is in the title. Sent unchanged: `/students/priya-sharma-42` with title `Student: Priya Sharma` (the `42` is not in the title, and `core/urls.py` templates only numeric, UUID, ULID, hex and uppercase-prefixed segments), `/students/priya-sharma/edit` (the name is not the last segment), `/students/priya.sharma`, `/students/psharma`. Both reviewers found it; both read X19(n)(3) as permitting it. Rules proposed: on a screen whose title is withheld, replace a last segment that is not `{...}` and holds a letter with `{slug}` (code review); or replace any segment that shares a word with the title (AI review).
+2. **Title shapes that are sent in full (X19(l), X19(n)).** `Welcome, Priya Sharma`, `Dashboard | Priya Sharma`, `Priya Sharma (Student)`, `Student: Priya`, `Priya Sharma, MBA`. A test pins a first-name title as kept. Rule proposed: send a title only when it appears on two or more distinct nodes of the crawl, since a template title repeats and a record title does not.
+3. **Select options (X19(l)).** The person-word list lacks `advisor`, `manager`, `reviewer`, `recruiter`, `agent`, `approver`, `created by`. Options are never checked for a name shape.
+4. **The time limit on the model call is not enforced for every provider.** `synthetic_values.py:242` sets a budget; `core/attempts.py:56` says it does not cancel an active socket; only `litellm_provider.py` and `gemini.py` apply it to the transport. `providers/anthropic.py:82` calls `client.messages.create` with no timeout, and `ollama_cloud.py` has none. A hung call stalls the crawl, and a failed call is not remembered, so every repeat of a form waits again. No test blocks a real transport. This is outside the unit's files; proposed as its own unit.
+5. **A spaced address in a reply (X20(a)).** `priya @ gmail . com` in a free-text reply is typed as written. The outbound mask knows the spaced form; the inbound guard does not.
+6. **Noted as conformant today:** a date-time with a `Z` or offset suffix (`2026-11-14T09:30:00Z`) is zeroed; percent- or entity-encoded digit groups (`98765%2043210`) are not decoded by `zero_digits`; the separators `+`, `#` and `[` between digit groups pass.
+
+Being fixed by the maker now under the current text (say so if the checker reads any of these as outside it):
+- `{{SECRET:` inside a title or a route is not checked before the payload is built; only field text is (X19(c)).
+- Option texts of a field whose role is not `combobox` are sent unmasked and uncapped, because an explicit `role` attribute overrides a `<select>` (`synthetic_values.py:196-197`, `:112`; X19(g), X19(k)).
+- A reply `9876543210@gmail.com` in an email field is typed as `9876543210@autotester.invalid`, because the email guard skips the digit rule (X20).
+- Two tests in `tests/test_synthetic_guards_secret.py` (lines 56 and 59-61) pass with the `{{` gate deleted; a file-level `noqa: RUF001` sits in a source file (`synthetic_guards.py:9`).
+
+**Status:** folded 2026-11-23 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(c), X19(k), X19(n), X20(a), X20(g), with an amendment-log entry. Rulings, one per point:
+1. AMEND: X19(n) "Route segments". Claim confirmed in code (`slug_route` rewrites only the last segment, only when all its words are in the title; a per-record screen otherwise sends the route whole). New rule, no model: a `{...}` segment is kept; any other becomes `{slug}` when (A) the title is name-shaped and the multi-word segment holds two or more of its name words, or (B) it is the last segment with a digit or a `-`, `_`, `.` between two letters or digits. `students`, `edit`, `profile`, `new` stay, so the model still sees the form's purpose. Both proposed rules declined (they break `/profile` and turn `/students/overview` into `/{slug}/{slug}`). A bare one-word segment (`/students/psharma`) is a stated limit.
+2. LEAVE, stated limit in X19(n): the greeting, separator, suffix and first-name title shapes are sent (D-137 item 3 accepted this for other products; D-134/D-135 for Pathlynks demo users). The crawl-wide "two or more nodes" rule is declined (order-dependent, two runs of one form differ, withholds all first-visit titles). A wider name shape is Umesh's call.
+3. CANDIDATE FOR OWNER, no amendment: it is AT-1442 already (wider person words versus the coverage the selects give); the reviewers' words are added to that queue row. Name-shape on option texts is not added (cities, courses and countries are two capitalised words).
+4. NOT IN THIS CONTRACT: filed as AT-1455 and queued under Candidates (human picks), 2026-11-23.
+5. LEAVE, stated limit in X20(a): a spaced address in a reply is typed as written; not a deliverable address; widening is Umesh's call.
+6. CONFORMANT, no change: stated in X20(g) with the not-covered separators (`+`, `#`, `[`, percent or entity digit codes).
+"Being fixed now": (1) `{{SECRET:` in a title or route: inside X19(c) already; its outcome (sent empty, call still made) and a falsifier are now written. (2) Option texts of a non-combobox role: inside X19(g) and (k) already ("a select"); clarified in (k) with one test per role. (3) `9876543210@gmail.com` in an email field: NOT required by the text (X20(a) keeps the local part, (g) speaks of free-text fields); the maker may drop it or keep it if the (a) falsifiers stay green; no test is owed. (4) Tests green with the gate deleted: X20(l) requires each listed case to go red with the gate deleted, so such a test is not one of them, but no criterion forbids it existing; the file-level `noqa` is no criterion's concern (ruff and `doctor` judge it).
