@@ -1,7 +1,8 @@
 # Manifest - store-public-keys (D-143)
 
-**Status:** ready-for-check
+**Status:** checked-PASS
 **Fix cycle:** 1
+**Close-out:** dual PASS cycle 1 on ba083f10 (code 1901c25d): seat A qa/verdicts/store-public-keys.md, seat B qa/verdicts/store-public-keys.b.md; cycle-0 history qa/verdicts/store-public-keys.r0.md (A, FAIL, the label-collision finding fixed in 1901c25d) and qa/verdicts/store-public-keys.r0.b.md (B, PASS)
 **Contract:** qa/contracts/mongo-store.md (M56 (a)-(k); M8 as amended 2026-11-23), qa/contracts/core-invariants.md (C5 as amended)
 **Criteria:** M56(a), M56(b), M56(c), M56(d), M56(e), M56(f), M56(g), M56(h), M56(i), M56(j), M56(k), M8
 **Goal task:** none (unit named by D-143)
@@ -154,4 +155,4 @@ Metrics: start=2026-11-23T12:30:00Z end=2026-11-23T13:45:00Z wall_min=75 agent_m
 ## Live browser evidence
 Not UI-touching - no surface changed: `core/env.py`, `store/mongo_routes.py`, `browser/secrets.py` (a pure rule, a gate list and one call) and tests; no route, template or static asset.
 
-## Status: ready-for-check
+## Status: checked-PASS
