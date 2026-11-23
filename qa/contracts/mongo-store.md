@@ -1,6 +1,6 @@
 # Contract — mongo-store: AutoTester's own state in one MongoDB database, with credentials and browser sessions stored plain behind the IP allowlist and write fence (D-120, D-121, D-122, D-123)
 
-**Covers:** the units U1-U12 of the mongo-store build (table below). Criteria `M1`-`M55` (M49-M55 added 2026-10-31). **Owner:** /checker. **Status:** ACTIVE (2026-10-29).
+**Covers:** the units U1-U12 of the mongo-store build (table below). Criteria `M1`-`M56` (M49-M55 added 2026-10-31, M56 added 2026-11-23). **Owner:** /checker. **Status:** ACTIVE (2026-10-29).
 Creation is human-approved: Umesh, D-120 (state moves to one Mongo database `autotester`), D-121 (name in a committed config file), D-122
 (supersedes the D-002 storage clause; allowlist-of-one fence; credentials and Chromium sessions move into the store) and D-123 (2026-10-29: stored without application-level encryption).
 **Criticality:** HIGH overall. Criteria marked **CRITICAL** are judged by a **dual check** (two independent fresh checkers, D-100); the
@@ -76,7 +76,7 @@ The Mongo user can write to databases other than `autotester` (design F2). The c
   *LOCAL.* serves: O7, O10 · CRITICAL · judges: U1, U4
 - **M8 — No secret value in a stored document, except through the secret door.** Every `put`/`append_row`/`upsert_row`/blob metadata write passes
   `Redactor.assert_clean`, built from every repo `.env` value **and every value held in the credential store** (M34), including the Mongo
-  URI. A document or GridFS metadata containing one is refused with a named error and nothing is written. The **only** carrier of a secret value is
+  URI, with **one exception, amended 2026-11-23 (D-143): a value declared public in source and held by no other source (M56)**. A document or GridFS metadata containing one is refused with a named error and nothing is written. The **only** carrier of a secret value is
   the document written through the secret door (M31/M38) into `secrets` / `browser_sessions`, stored without encryption (D-123). **Falsifier:** plant a known credential value in a case body, a trace row, an auth audit row and GridFS metadata; any write succeeds,
   or a dump of the whole fake database (all collections, all GridFS chunks) contains the value in any collection other than `secrets` and `browser_sessions`. *LOCAL.* serves: O7 · CRITICAL · judges: U4, U5a, U11, U12
 - **M9 — The URI is never logged or echoed.** Not in logs, exception text, `StoreUnavailable`, the UI 503 page, the dry-run report, or any
@@ -360,6 +360,64 @@ Tool: `autotester store migrate [--area A] [--project SLUG] [--apply] [--include
   a human gate. **Falsifier:** report/stdout/stderr contains any `.env` value; `.env` hash changes; a migrated value lands in any collection other
   than `secrets`; the run needs or reads the approval key. *LOCAL.* serves: O7 · CRITICAL · judges: U8, U11
 
+## The store gate and a value declared public in source (amendment 2026-11-23, D-143) — CRITICAL; dual-checked
+
+Source: D-143 (Approved-by Umesh, chat 2026-11-23, "go with the recommended way"); D-142 What 1 (the copy of project `pathlynks` was refused for the
+`projects` row, the cases document and one bench document, each holding the project's `base_url`, which equals the `.env` value of
+`PATHLYNKS_USER_LOGIN_URL`); AT-086 (`core/env.py` `PUBLIC_ENV_KEYS`, one key today). Unit `store-public-keys`. Paths are under `src/autotester/`.
+Tests use synthetic values and the in-repo fake (`tests/fake_mongo.py`, the credential and session test helpers); nothing connects to Mongo.
+
+- **M56 — The store's secret gate leaves out a value declared public in source, and nothing else (D-143).** `repo_redactor()` (`store/mongo_routes.py`),
+  the one list behind the document gate (`MongoBackend._guard`) and the blob gate (`store/blobs.py` `_vet`), holds exactly what it held before
+  **minus every declared-public value**, and the rest of this criterion is the definition and its limits. *LOCAL.* serves: O7 · CRITICAL · judges: `store-public-keys`.
+  - **(a) Definition.** V is declared public only when ALL hold: (1) V is the non-blank value (`V.strip() != ""`) of an entry of the repo-root `.env` file, as
+    `read_dotenv` reads it, whose key is in `core.env.PUBLIC_ENV_KEYS`; (2) no other source holds V: no `.env` entry whose key is not public, no stored
+    credential (any project, any key name, including one stored under the public key's own name), no stored browser-session value on the list, not the Mongo URI,
+    no `extra` value (a label that equals a public key's name gives `extra` no exemption). "Holds" is exact equality of the whole value. The list loses V and
+    nothing else. **Falsifier (one test per source):** the same V is also held by that source; any gate accepts a document or blob containing V.
+  - **(b) Both gates, one list.** With V declared public, the document gate accepts a document (`put`, `append_row`, `upsert_row` through the fake backend)
+    and the blob gate accepts a blob body, key and content type, whose only listed text is V; neither gate builds its own list (both keep `repo_redactor` as their
+    default). **Falsifier:** exempt V in one gate only, or in a gate-local filter; the other gate's test is red.
+  - **(c) Stays refused, each planted in a document AND a blob (the existing error types and message text; neither names a key or a value, M9):**
+    (1) every other `.env` value, including one under a key that looks public (a key ending `_URL`, a value shaped like a URL); (2) V when it also sits under a
+    non-public `.env` key; (3) a stored credential value, including one whose value equals V and one stored under the public key's own name; (4) a stored
+    session value (as today: 8 characters or more), including one equal to V; (5) the Mongo URI, including when it equals V; (6) an `extra` value, including one
+    labelled with a public key's name or equal to V; (7) a blank or whitespace-only value under a public key (it stays in the list exactly as today).
+    **Falsifiers:** exempt by key-name pattern or value shape; drop the sole-source test; compute "other sources" from `.env` only; filter by label after the
+    merge; drop the `strip()` test. Each turns the test for its own item red.
+  - **(d) Exact text, containment unchanged.** No trim, case-fold, URL parse or trailing-slash normalisation, in either direction. So: (1) a listed value S that is
+    contained in V stays listed, and any text carrying V is refused (the exemption never drops S); (2) V contained in a longer listed value S: V is exempt, S is
+    refused, a text with S is refused, a text with V alone is accepted; (3) a case or trailing-slash variant of V under a non-public key is a different value: V
+    is exempt, the variant stays listed and the gate's own folded match refuses accordingly. **Falsifier:** drop from the list every value contained in V; or
+    normalise before the equality test; either is red.
+  - **(e) The `.env` file only.** The process environment is not read for a public key and adds no exemption: with `.env` holding V and the process holding a
+    different value Q under the same key, V is exempt and Q is neither exempt nor newly refused (as before). No `.env` file: the list is as before. **Falsifier:**
+    read `os.environ` for the public key; the Q test is red.
+  - **(f) No other path loosens (C5, M34, M40).** With V in `.env` under a public key, `SecretStore.redactor().scrub`, `SecretStore.guard_prompt`, the redactors
+    built for logs, traces and reports, and `ui/error_pages._repo_redactor().scrub` still mask or refuse V; `SecretStore.public_values`, the UI submission guard
+    (`tests/test_ui_credential_exemption_scope.py`) and the model-prompt gate behave as before and their existing tests pass unmodified. No log, trace, prompt,
+    evidence or report path takes its list from `repo_redactor` (checker's grep of `src/`: today only the two gates). **Falsifier:** exempt V inside
+    `SecretStore.redactor()` or `core.redact`; the pinned scrub test is red.
+  - **(g) One rule, one place.** The "declared public and held by no other source" test has one definition; `SecretStore.public_values` (`browser/secrets.py`)
+    and `repo_redactor` both call it, and `public_values` behaves exactly as before. Where it sits is the maker's, inside the three files D-143 names. **Falsifier:**
+    a second copy of the rule (the checker's diff read, and `autotester doctor` for a same-named copy).
+  - **(h) The `PUBLIC_ENV_KEYS` docstring is true.** It names every code path that reads the set or the shared rule, by module and function (at least
+    `SecretStore.public_values` and its caller `ui/credential_guard.py`, `providers/litellm_provider.py` `_env_secret_values`, and `store/mongo_routes.py`
+    `repo_redactor` for the store's document and blob gates), and it no longer says only `public_values` reads it. A source-scan test: every module under `src/`
+    other than `core/env.py` that names `PUBLIC_ENV_KEYS` or the shared rule is named in the docstring. **Falsifier:** add a reader and leave the docstring; red.
+  - **(i) Scope.** The `PUBLIC_ENV_KEYS` literal is byte-identical to before (the checker reads the diff; no key is added by this unit). No new source file. In-place
+    edits only in `store/mongo_routes.py`, `core/env.py`, `browser/secrets.py`, plus tests (the existing test files, or one new test file if they would pass 300
+    lines, D-143). No change to `store/migrate_state.py`, `store/blobs.py`, `store/mongo_backend.py`, `.env`, any `projects/` document, `docs/` or `CLAUDE.md`. The
+    first sentence of every module docstring is unchanged (`docs/MAP.md` is generated from it). The lazy import inside `repo_redactor` and the strict `xfail` TS6
+    test (`tests/test_schedule_tick.py`, E9.3(b)) are untouched. Every file stays at 300 lines or fewer and every function at 50 or fewer (`autotester doctor`).
+    **Falsifier:** any other file or key in the diff is a step 4c FAIL.
+  - **(j) Not claimed.** This PASS does not claim that the re-run of D-142 What 1 succeeds or that any crawl runs. That re-run is a separate, gated step under
+    D-143's own conditions (dry run with `--check-remote` first; `--apply` only if it shows exactly the three refused documents to insert, nothing else, 0
+    conflicts), never run by a checker. A refusal still prints no cause; naming it is not this unit (see "Not criteria").
+  - **(k) Check depth.** Dual check, tier L, two blind coordinators, both must PASS (M8 is judged the same way). The manifest cites
+    `dual-trigger: security src/autotester/store/mongo_routes.py:<the line of repo_redactor's def after the edit; 189 before>`. The .10-7 small-security waiver does
+    not apply. The pre-push check runs the full sharded suite (.13-2 (a)).
+
 ## Tests, dependencies, docs
 
 - **M47 — Test doubles and the live smoke; no crypto dependency (D-123).** The fake is a hand-written `FakeMongoClient` (plus minimal GridFS) covering exactly the verbs of M6;
@@ -402,6 +460,7 @@ beyond the D-122 list is a STOP, not a decision for the maker.
 | **U12** | **Session store**: `storage_state` export/restore per role account, `browser_sessions` (plain, D-123), scoping, RU5-safe restore | M38-M40 | U11 | **dual (CRITICAL)** |
 | U8 | N `cli_store.py` migrate and verify, auth importer, approvals verbatim, credential importer | M9, M25, M36, M41-M46 | U4, U5a, U6b, U7, U11 | **dual** |
 | U10 | E `docker/DEPLOY.md`, `docker/entrypoint.sh`; `docs/ARCHITECTURE.md`, `CLAUDE.md` Credentials prose, `core-invariants.md` C5/C6 (checker amendment) | M28, M48 | U9, U11, U12 | |
+| store-public-keys | E (2026-11-23, D-143, no new source file) `store/mongo_routes.py` `repo_redactor`; `core/env.py` (docstring, shared rule); `browser/secrets.py` (call the shared rule only); tests | M56 (M8 amended) | U4, U8, U11 | **dual (CRITICAL)** |
 | G1 | **HUMAN_GATE**: Umesh runs or approves the exact first `migrate --apply` and each area flip; an area flips only with an empty readiness row (M52) | SERVER-GATED | U8, U9, U10, U3d, U7 | gate |
 
 Waves: W0 = U0. W1 = U1, U2, U6a in parallel (disjoint files). W2 = U3a, U3b, U3c, U4, U5a, U6b in parallel. W3 = U3d (after U4), U5b (the three source modules only after U3d), U6c, U7 (held on the M53 D-entry), U9. W4 = U11,
@@ -420,6 +479,12 @@ while the rest of the run is in Mongo (M16). U11 follows U3b because credential 
 - Residual risk accepted by Umesh (D-123, 2026-10-29): anyone who can read the `autotester` database or its backups can read login values and session cookies in plain text. Protection is the server IP allowlist, the write fence (M1-M12), the M10 refusal and the redaction rules. Umesh may revisit; reviving encryption needs a new D-entry.
 - TTL on `audit_log` / `run_traces`; multi-instance Cloud Run (needs U7 on first).
 - Dropping the `autotester` database is not exposed at runtime and needs a human gate (D-120).
+- A refusal that names its cause (2026-11-23, unit `store-public-keys`, inbox point 7): `store migrate` prints "refused" with no reason
+  (`store/migrate_state.py:146-155`), which cost a diagnosis run on 23 Nov. Not asked for by Umesh and outside D-143, which forbids touching the migrate tool.
+  Any such message must still name neither a key nor a value (M9). A candidate for the owner, not a criterion.
+- A stored credential whose key name is a `PUBLIC_ENV_KEYS` key (2026-11-23, unit `store-public-keys`): `SecretStore.public_values` reads the resolved values,
+  so on the browser side a value stored under such a key name may count as public. Not verified by the checker and out of D-143 (`browser/secrets.py` changes no
+  behaviour). The store gate never exempts it (M56(a)(2)). A candidate to check, not a criterion.
 
 ## Amendment log
 
@@ -438,3 +503,11 @@ while the rest of the run is in Mongo (M16). U11 follows U3b because credential 
   by U5b (M51). (3) READ-SIDE flip blockers as a G1 precondition (M52, with `stages/schedule_store.py:119` and `:171-197` added). (4) U7 path-level
   primitives need a human D-entry for placement (M53); no file named or created. Also from U5a: blob body scan deny-list (M54) and Windows blob names
   (M55). No criterion above was weakened or removed.
+- 2026-11-23 · CRITICAL (D-143, Approved-by Umesh: "go with the  recommended way", chat 2026-11-23, in reply to the two routes put to him; this route was the
+  recommended one) · amended by /checker (chk-store-public-keys), folding the inbox item of 2026-11-23. Added M56 (a)-(k), the section "The store gate and a
+  value declared public in source", the unit row `store-public-keys` and two "Not criteria" lines; edited in place: the header criteria range and M8 (one
+  stated exception, pointing at M56). The exception is narrow: it loosens only the list behind the store's document and blob gates, for one source-declared
+  public value held by no other source; masking in logs, traces, prompts and reports (C5, M34, M40) is unchanged, and so is every other row of M8 (the
+  falsifier of M8 still plants a credential value). Chosen file: this contract, because M8 and the two gates it governs live here and `core-invariants.md`
+  C5 says nothing about the store gate beyond masking (C5 gets a pointer-exception and its own log entry). Changes-authorized: qa/contracts/ only; no source, test or
+  enforcement-path file touched. **Links:** D-143; D-142; D-123; D-122; AT-086; M8; M31; M34; M40; M54.

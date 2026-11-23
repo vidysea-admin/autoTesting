@@ -3395,3 +3395,23 @@ No enforcement path.
 **Links:** D-018, D-132, D-134, D-141
 
 **Approved-by:** Umesh (chat 2026-11-23: "hnn", in reply to the two asks in What 1 and 2). What 3 rests on D-141's approval and is the maker's record.
+
+## D-143 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The store's secret gate stops treating a value as secret when the value is declared public in source. `store/mongo_routes.py` `repo_redactor` (the value list behind the document gate `MongoBackend._guard` and the blob gate `_vet`) leaves out a repo `.env` value whose key is in `core/env.py` `PUBLIC_ENV_KEYS`, and only when the same value sits under no other, non-public key. Today that list holds one key, `PATHLYNKS_USER_LOGIN_URL`, the address of a public login page. Every other `.env` value, every stored credential, every stored browser-session value and the Mongo URI stay refused as now. After the change is on local master, the copy of D-142 What 1 is run again (`autotester store migrate --project pathlynks --only projects,credentials`): first the dry run with `--check-remote`, then `--apply` only if the dry run shows the three refused documents to insert, nothing else to insert, and 0 conflicts.
+
+**Why:** D-142 What 1: the copy of project `pathlynks` wrote 65 of 68 entries, and the gate refused the `projects` row, the cases document and one bench document, because each holds the project's `base_url`, which equals the `.env` value of `PATHLYNKS_USER_LOGIN_URL`. AT-086 already declared that key public for the UI submission guard and the browser fill path (`browser/secrets.py`), and `providers/litellm_provider.py` already skips `PUBLIC_ENV_KEYS` in the model-prompt gate; the store gate did not read the list. A read-only check on 23 Nov found: the migrate tool has no flag or allowlist for a public value; the deployed service carries no repo `.env` file, so its own gate does not treat this URL as secret and the refusal happens only on the machine that runs the copy; a crawl needs the `projects` row and, to run signed in, the cases document that holds the login case. The other route put to Umesh (he creates the project through the site's form) needs no code change but gives a project with no login case. He was shown both and chose this one.
+
+**Result:** `/checker` writes the criterion from the inbox item; which contract file is the checker's choice. The docstring of `PUBLIC_ENV_KEYS` says every other masking path stays strict (C5), so the checker either amends that criterion or writes a stated exception. The maker builds test-first, in place. A secret gate is loosened, so the manifest carries a `dual-trigger: security` line and two independent checkers judge the unit. This decision adds no key to `PUBLIC_ENV_KEYS`; widening that list stays a reviewed source change. No edit of `.env`, of the three project documents or of the migrate tool to get around the gate.
+
+**Changes-authorized:**
+- In-place edits: `src/autotester/store/mongo_routes.py` (`repo_redactor`); `src/autotester/core/env.py` (the `PUBLIC_ENV_KEYS` docstring, and the shared public-value rule if it would otherwise be written twice); `src/autotester/browser/secrets.py` (only to call the shared rule, no change of behaviour).
+- Tests of the store gate: the existing test files, or one new test file if those are at the 300-line limit.
+- `qa/contracts/`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-142, D-132, D-123, D-122
+
+**Approved-by:** Umesh (chat 2026-11-23: "go with the recommended way", in reply to the two routes; the recommended one was this code fix, then the same copy run again).
