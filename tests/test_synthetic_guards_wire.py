@@ -18,6 +18,7 @@ from autotester.stages import synthetic_values as sv
 
 R = Redactor({})
 GRADES = [f"Grade {n}" for n in range(1, 21)]
+FIVE = ["Grade 9", "Grade 10", "Grade 11", "Grade 12", "Other"]
 
 
 def sent(title: str, route: str) -> tuple[StubProvider, dict]:
@@ -31,7 +32,8 @@ def sent(title: str, route: str) -> tuple[StubProvider, dict]:
 # --- X19(c): a placeholder in a screen title or a route is never sent ---------------------------
 @pytest.mark.parametrize("title,route", [
     ("{{SECRET:PATHLYNKS_USER_PASSWORD}}", "/intake"), ("Edit {{SECRET:K}} now", "/intake"),
-    ("{{", "/intake"), ("Priya Sharma", "/profile/{{SECRET:K}}"),
+    ("{{", "/intake"), ("Priya Sharma", "/profile/{{SECRET:K}}"), ("Welcome {{SECRET:K}}", "/x"),
+    ("Priya Sharma", "/a/{{SECRET:K}}"),
     ("Students", "/students/{id}/{{SECRET:K}}")])
 def test_c_a_title_or_route_holding_an_opener_is_not_sent(title: str, route: str):
     p, body = sent(title, route)
@@ -49,12 +51,13 @@ def select(label: str, options: list[str], role: str = "textbox"):
     return text("grade", label=label, role=role, options=options)
 
 
-@pytest.mark.parametrize("role", ["textbox", "listbox", "button", "menu"])
+@pytest.mark.parametrize("role", ["combobox", "listbox", "menu", "textbox", "button"])
 @pytest.mark.parametrize("label,options", [
     ("Grade", [*GRADES, "Grade 21"]),                       # more than 20 options
     ("Grade", ["Grade 9", "9876543210"]),                    # an option the mask changes
     ("Grade", ["Grade 9", "priya@gmail.com"]),
     ("Assigned student", ["Grade 9", "Grade 10"]),           # a person label
+    ("Student", ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]),  # five plain options
     ("Counselor", ["A", "B"]),
 ])
 def test_k_a_select_by_role_override_follows_the_same_rules(role: str, label: str,
@@ -65,12 +68,13 @@ def test_k_a_select_by_role_override_follows_the_same_rules(role: str, label: st
     assert p.calls == 0 and out == [sv.synthetic_value("grade", "", role)]
 
 
-@pytest.mark.parametrize("role", ["textbox", "combobox"])
-def test_k_twenty_options_and_a_plain_label_are_still_asked(role: str):
+@pytest.mark.parametrize("role", ["combobox", "listbox", "menu", "textbox"])
+@pytest.mark.parametrize("options", [GRADES, FIVE])
+def test_k_twenty_options_and_a_plain_label_are_still_asked(role: str, options: list[str]):
     p = StubProvider(reply={"values": [{"index": 0, "value": "Grade 9"}]})
-    sv.form_values([select("Grade", GRADES, role)], screen_title="T", provider=p, redactor=R)
+    sv.form_values([select("Grade", options, role)], screen_title="T", provider=p, redactor=R)
     body = json.loads(p.prompts[0].split("FORM_JSON\n", 1)[1])
-    assert p.calls == 1 and body["fields"][0]["options"] == GRADES
+    assert p.calls == 1 and body["fields"][0]["options"] == options
 
 
 def test_k_a_field_without_options_keeps_its_person_word_label():

@@ -1,10 +1,10 @@
-"""The extra typed-value and outbound guards (X19(m)-(n), X20(g)-(j); D-137 item 4).
+"""The extra typed-value and outbound guards (X19(m)-(n), X20(a)-(j); D-137 item 4).
 
-One job: the guard holes `synthetic_values.py` cannot hold under the 300-line cap. OUTBOUND (what
-the typed-value call may send): `mask_outbound` is `core.redact.mask_pii` plus the six forms it
-misses (AT-1436), `screen_label` keeps a per-record screen's title off the wire. TYPED (what may
-be typed): digit, URL, address and encoded-markup guards (AT-1449). Pure functions, no I/O;
-`core.redact` is imported, never edited, so every other caller of `mask_pii` is unchanged."""
+One job: the guards `synthetic_values.py` cannot hold under its 300-line cap. OUTBOUND (what the
+call may send): `mask_outbound` is `core.redact.mask_pii` plus the six forms it misses (AT-1436),
+and `screen_label` keeps a per-record screen's title off the wire. TYPED (what may be typed):
+digit, URL, address and markup guards (AT-1449). Pure functions, no I/O; `core.redact` is imported,
+never edited, so every other caller of `mask_pii` is unchanged."""
 
 from __future__ import annotations
 
@@ -32,8 +32,6 @@ _INTL_00_RESIDUE = re.compile(r"(?<![\w+])00\d{1,3}[ \t.\-]?<phone>")  # mask_pi
 
 def _strip_format(text: str) -> str:
     """Form 3: drop zero-width and other format characters (Unicode category Cf)."""
-    if text.isascii():
-        return text
     return "".join(c for c in text if unicodedata.category(c) != "Cf")
 
 
@@ -66,6 +64,7 @@ _mask_slashed = _numbers(_SLASHED)  # form 2: groups joined by `/` or `_`
 _mask_spaced = _numbers(_SPACED)  # form 1: space-separated groups (4-4-2, 2-4-4)
 _NORMALISE = (_strip_format, _unescape_entities, _join_spaced_at)
 _MASKS = (_mask_00, _mask_slashed, _mask_spaced)
+_MARKS = ("<email>", "<phone>")
 
 
 def extra_mask(text: str) -> str:
@@ -79,10 +78,7 @@ def extra_mask(text: str) -> str:
         new = mask(work)
         hit, work = hit or new != work, new
     out = mask_pii(work)
-
-    def found(t: str) -> int:
-        return t.count("<email>") + t.count("<phone>")
-    return out if hit or found(out) > found(text) else text
+    return out if hit or sum(map(out.count, _MARKS)) > sum(map(text.count, _MARKS)) else text
 
 
 def mask_outbound(text: str) -> str:
@@ -93,50 +89,58 @@ def mask_outbound(text: str) -> str:
 # --- outbound: the per-record title rule (X19(n)) ----------------------------------------------
 _NAME_LEAD = re.compile(r"(?:(?:Edit|View|Profile|Details|Update)\s+|"  # `Edit `, or one
                         r"[^\W\d_a-z][^\W\d_]*\s*[:|\-\u2013]\s*)")  # capitalised word: `Student: `
+_WORD = re.compile(r"[^\W\d_]{2,}")  # a word of a segment or a title: two or more letters
+_JOINED = re.compile(r"[^\W_][-_.][^\W_]")  # a `-`, `_` or `.` between two letters or digits
 
 
-def _name_words(rest: str) -> bool:
-    words = rest.split()
-    return len(words) >= 2 and all(
-        w[:1].isupper() and all(c.isalpha() or c in "'\u2019-" for c in w)
-        for w in words)
+def _unlead(title: str) -> str:
+    t = title.strip()
+    return t[m.end():] if (m := _NAME_LEAD.match(t)) else t
 
 
 def is_name_shaped(title: str) -> bool:
-    """Two or more capitalised words of letters, apostrophes or hyphens, optionally led by one of
-    Edit / View / Profile / Details / Update, or by one capitalised word and a `:`, `-`, en dash or
-    `|` (`Priya Sharma`, `Edit Priya Sharma`, `Student: Priya Sharma`)."""
-    t = title.strip()
-    lead = _NAME_LEAD.match(t)
-    return _name_words(t[lead.end():] if lead else t)
+    """Two or more capitalised words (letters, apostrophes, hyphens), after an optional lead of
+    Edit/View/Profile/Details/Update or one capitalised word and `:`, `-`, en dash or `|`."""
+    words = _unlead(title).split()
+    return len(words) >= 2 and all(
+        w[:1].isupper() and all(c.isalpha() or c in "'\u2019-" for c in w) for w in words)
 
 
 def is_per_record(title: str, url_template: str) -> bool:
-    """A record page: a `{id}` in the route pattern, or a person-name-shaped title."""
-    return "{id}" in (url_template or "") or is_name_shaped(title or "")
+    """A record page: a `{id}` in the route pattern, a person-name-shaped title, or a person in the
+    path (the last segment a slug of 2+ words, each a whole word of the title)."""
+    words = re.split(r"[-_]", urlsplit(url_template or "").path.rpartition("/")[2])
+    in_path = len(words) >= 2 and all(w.isalnum() and re.search(
+        rf"(?<!\w){re.escape(w)}(?!\w)", title or "", re.IGNORECASE) for w in words)
+    return "{id}" in (url_template or "") or is_name_shaped(title or "") or in_path
 
 
-def slug_route(title: str, url_template: str) -> str:
-    """The route with its last path segment as `{slug}` when that segment is a slug of two or more
-    letter-digit words joined by `-` or `_`, each a whole word of `title` (a person in the path);
-    else the empty string."""
+def route_pattern(title: str, url_template: str) -> str:
+    """The route sent in place of a withheld title, judged segment by segment: a `{...}` segment
+    stays; another becomes `{slug}` when (A) the title is name-shaped and the segment holds two of
+    its name words, or (B) it is the last one, holds a letter and a digit or a joiner."""
     parts = urlsplit(url_template or "")
-    head, _, seg = parts.path.rpartition("/")
-    words = re.split(r"[-_]", seg)
-    if len(words) < 2 or not all(w.isalnum() for w in words):
-        return ""
-    if not all(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", title or "", re.IGNORECASE)
-               for w in words):
-        return ""
-    return urlunsplit(parts._replace(path=f"{head}/{{slug}}"))
+    segs = parts.path.split("/")
+    last = max((i for i, s in enumerate(segs) if s), default=-1)
+    names = set(_WORD.findall(_unlead(title or "").lower())) if is_name_shaped(title or "") else ()
+
+    def slugged(i: int, seg: str) -> bool:
+        if re.fullmatch(r"\{[^{}]*\}", seg):
+            return False
+        if sum(w in names for w in _WORD.findall(seg.replace("%20", " ").lower())) >= 2:
+            return True
+        return i == last and bool(re.search(r"[^\W\d_]", seg)
+                                  and (re.search(r"\d", seg) or _JOINED.search(seg)))
+
+    out = ["{slug}" if slugged(i, seg) else seg for i, seg in enumerate(segs)]
+    return urlunsplit(parts._replace(path="/".join(out)))
 
 
 def screen_label(title: str, url_template: str, scrub: Callable[[str], str]) -> str:
     """The screen text the call may send: the title, or on a per-record screen the route pattern
-    instead (a person's slug segment as `{slug}`); either one only when the outbound mask leaves
-    it unchanged (else the empty string). A text holding `{{` is never sent (X19(c))"""
+    instead; only when it holds no `{{` and the outbound mask leaves it unchanged, else empty."""
     route = url_template or ""
-    shown = slug_route(title, route) or (route if is_per_record(title, route) else title or "")
+    shown = route_pattern(title, route) if is_per_record(title, route) else title or ""
     return shown if "{{" not in shown and mask_outbound(scrub(shown)) == shown else ""
 
 
@@ -173,8 +177,7 @@ def _is_separator(c: str) -> bool:
 
 
 def _date_end(text: str, i: int) -> int:
-    """End of a real calendar date (1900-2100, optional HH:MM[:SS]) at `i`; 0 when there is none
-    or it is glued to a letter or digit."""
+    """End of a real calendar date (1900-2100, optional HH:MM[:SS]) at `i`, else 0."""
     if i and (text[i - 1].isalnum() or text[i - 1] == "_"):
         return 0
     if not (m := _DATE.match(text, i)):
@@ -227,9 +230,9 @@ def _runs(text: str) -> list[tuple[int, int, int, bool]]:
 
 
 def zero_digits(text: str) -> str:
-    """Every run of 8+ digits, across the separators of X20(g) and in any Unicode digits, becomes
-    as many zeros; a valid ISO calendar date (1900-2100) is exempt only when no other digit group
-    is joined to it (X20(h)). A `dd/mm/yyyy` date is not exempt (an open owner decision)."""
+    """Every run of 8+ digits (any Unicode digits, across the X20(g) separators) becomes as many
+    zeros; a valid ISO date (1900-2100) is exempt only when no other digit group is joined to it
+    (X20(h)); `dd/mm/yyyy` is not (an open owner decision)."""
     out, pos = [], 0
     for start, end, digits, only_dates in _runs(text):
         if digits >= 8 and not only_dates:
@@ -270,9 +273,8 @@ def _rewrite(text: str) -> str:
 
 
 def rewrite_hosts(text: str) -> str:
-    """Every host in `text` becomes `autotester.invalid` (the path may stay): scheme://, www.,
-    protocol-relative, userinfo, IPv4/IPv6, scheme-less domains, and these written encoded
-    (`example%2Ecom`, `example&#46;com`). mailto:/javascript:/data: URLs are cut."""
+    """Every host becomes `autotester.invalid` (path kept): scheme://, www., protocol-relative,
+    userinfo, IP, bare domains, also written encoded; mailto:/javascript:/data: URLs are cut."""
     out = _rewrite(text)
     if "%" in text or "&" in text or "\\" in text:
         decoded = decode_all(text)
