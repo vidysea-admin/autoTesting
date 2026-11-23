@@ -16,7 +16,10 @@ view-only guard), and D-140 (2026-11-22: X27(o) case runs refused on a guarded p
 out-of-limit requests stopped at the network; X27(a), (d), (h), (i), (j), (m), (n) amended in place),
 and D-141 (2026-11-22: X28, the three crawl-depth fixes: shared page chrome pressed once, a filled form's
 submit pressed right after its fields, an overlay met on return closed once; X10-b's last paragraph
-amended; one point held for Umesh in X28(b)(5)).
+amended; one point held for Umesh in X28(b)(5)), and D-142 (2026-11-23: X29, a crawl started on the
+deployed site runs in the background, one at a time, and can be stopped; X4 and X18(e) amended in
+place for the new stop reason `stopped_by_user`; the "background crawling from the UI" no-fire line
+removed).
 
 ## Purpose
 
@@ -70,7 +73,11 @@ records why. **Amended 2026-11-14 (D-134, D-136):** `CrawlBounds` has two furthe
 reported as a bound, never as completed), and `stop_after_no_new` ends the crawl as a COMPLETED
 `saturated` stop (X22) — it is the one `CrawlBounds` field whose firing is NOT a bound firing, and
 it never reads as one. Both are checked at the same points as every other bound (before every node
-and before every action). When a stop reason is a crash, it names where (X23).
+and before every action). When a stop reason is a crash, it names where (X23). **Amended 2026-11-23
+(D-142, X29):** a stop the person pressed ends the crawl with `stop_reason == "stopped_by_user"`,
+read at the same points; it is a stop, not a bound firing and not a completion (reported as
+`STOPPED_BOUND`, never success, X29(g)), and a counter bound or `low_memory` reached at the same
+check is the one named.
 **Verify:** one test per bound, wall-clock driven by an injected clock rather than real sleeping;
 `min_free_memory_mb` and `stop_after_no_new` each have their own tests under X25 and X22, and both
 at `0` leave a crawl byte-identical to one built before the fields existed.
@@ -413,7 +420,11 @@ and 3 denied (they predate AT-242's `2bb3270`, and are still displayed as `compl
   (both `completed=True`, no bound suffix, and both judged by (a) and (b) identically — a crawl
   that saturates on a login page or a walled page still ends `LOGIN_FAILED` / `LOGIN_WALL`, never
   `COMPLETED`), or one of the bound names, which now include `low_memory` (`completed=False`, the
-  bound clause appended on a wall as for any bound). `explore_status.terminal_status` derives
+  bound clause appended on a wall as for any bound). **Amended 2026-11-23 (D-142, X29(g)(3)), a
+  consequence of the stop control, nothing weakened:** the set also includes `stopped_by_user`
+  (`completed=False`, never success): a stopped crawl on a login wall or a failed login still ends
+  `LOGIN_WALL` / `LOGIN_FAILED`, and the clause appended reads `-- stopped by the user before every
+  control was tried` (it is not a limit, so no "bound fired" wording). `explore_status.terminal_status` derives
   completion from the stop reason, so `saturated` reads COMPLETED exactly as a drained frontier does,
   with no bound suffix (the call site in `explore._walk` still passes `frontier_exhausted` false for
   it; the observable status is what is pinned, `test_explore_saturated.py`); "never an unrelated
@@ -1593,6 +1604,228 @@ turning the part off (or widening it) must fail a named assertion. No model is i
   the per-screen limit is settable from the command line, which was not asked and is not part of the
   three fixes.
 
+### X29 — A crawl started on the deployed site runs in the background, one at a time, and can be stopped
+(D-142, Approved-by Umesh 2026-11-23: "hnn", in reply to the ask for one new file,
+`src/autotester/ui/crawl_runner.py`, so that "a crawl on the server" runs in the background with a Stop
+control; unit `crawl-runner`; `serves:` O4, an honest stop, and D-134 rule 2, no fixed cap while screens
+remain. Why: on 22 Nov Umesh asked that crawls run on the deployed server and not on his laptop; the
+UI route ran the whole crawl inside one web request (`ui/routes_crawls.py:226-272`), the live service
+cuts a request at 300 s, and a crawl had no Stop control and no stop-when-nothing-new or free-memory
+limit on the form.) **Criticality: HIGH.** It gives the consent gate (D-018) a new call site, adds a
+state-changing route, moves the credential store load to a thread, and launches write-capable crawls
+(typing and submit on a declared test account, X21, X28) from a shared server. D-142 names it a
+dual-check unit (the checker's reading of the trigger is in the amendment log). Removing or weakening
+(c), (d)(1)-(2), (f)(1), (f)(2) or (g)(3) is a CRITICAL amendment (a human decides), never routine.
+**Scope.** Exactly one new source file, `ui/crawl_runner.py`, one job: run one crawl on a background
+thread and say what became of it. In-place edits only in the files D-142 names. Resume from the saved
+frontier is NOT built and no criterion asks for it. Nothing here claims anything about the live Cloud
+Run service (j).
+**How it is judged.** A stub engine and a stub session behind the runner's seams (an injectable
+spawner, clock and engine, as `ui/run_queue.py` does for case runs), a temporary store, and the FastAPI
+`TestClient` for the routes; (f)(1) with the policy table. The thread is real in at least one test
+per (a), (b) and (h); the rest may run it inline. Every sub-criterion is falsifiable both ways: the
+thing happens, and the neighbouring thing that must not happen does not. **Defaults the owner has not
+decided are marked `DEFAULT PENDING OWNER`:** they are written so the maker can build them, they are
+not Umesh's words, and his answer amends that one line.
+- **(a) Start returns at once; the crawl runs in the background.**
+  1. After every refusal the route has today, in the order (c)(1), then (b)(1): `400` invalid bounds
+     or a login case that no longer exists, `403` approval required, then the new `409`, a start
+     answers `303` to `/projects/{slug}/crawls/{crawl_id}` without waiting for the crawl to end, and
+     the crawl runs on a thread of the same process. **Falsifiable:** the stub engine blocks on an
+     event; the response arrives while the crawl's `crawl.json` says `running`; a synchronous route
+     (the pre-amendment one) leaves the test waiting past its timeout.
+  2. The id in the redirect is the id of the crawl; its `crawl.json` exists when the redirect is
+     served. The start waits for that record, or for the thread to fail, for at most 15 s (the
+     checker's choice). If neither happens in 15 s the route answers `503` with a plain message, sets
+     the stop flag (f) for that id, and the crawl never reaches `running` unseen. **Falsifiable:** a
+     stub that never writes the record gives `503` and a stop flag, not a `303` to a page that 404s.
+  3. Same crawl as the route ran before. The thread builds the same `crawl_policy(project)`, the same
+     login case (X17), the same `values_provider(project)` (X19(a)), the same `PageObserver`, and the
+     same `BrowserSession(project, secrets, shots_dir, paths, observer=...)`, so a project that
+     declares the view-only guard (X27) is guarded exactly as before. **Falsifiable:** the stub
+     records its arguments: each equals what the route computed; a project declaring the guard gives a
+     session built from that project; and X27(c)'s fixture, started through the route, leaves the
+     fixture server's POST count at 0.
+- **(b) One crawl at a time, server-wide.**
+  1. A start while a crawl is running (its lease is fresh, (h)(3)) is refused with `409` and a plain
+     message that names the running crawl's id and links to it. Nothing is queued, no second crawl
+     record, directory, thread or browser is created, and the first crawl is untouched. The `409`
+     comes after `400` and `403`: a start that lacks an approval is told so, not told what is
+     running. **Falsifiable:** the second start's stub engine call count stays 0; a start with no
+     approval during a running crawl gets `403`.
+  2. When a crawl ends in any way (finished, a bound, stopped, the engine returned an error, the
+     thread raised) the next start is accepted. **Falsifiable:** after a stub that raises, a third
+     start succeeds; a lease released only on the happy path fails it.
+  3. `DEFAULT PENDING OWNER` (one instance has 4 GiB and a case run and a crawl each hold a
+     browser): a start is also refused with `409` while a case run is `RUNNING`, and the message says
+     so. The reverse, a case run pressed during a crawl, is not covered (the free-memory bound, X25, is
+     all there is). **Falsifiable:** a queue entry `RUNNING` gives `409` and the engine stub's call
+     count stays 0; with none `RUNNING` the start is accepted.
+- **(c) The consent gate is never weaker than today.** (D-018, CN1, X10-b.)
+  1. The preflight stays in the route, before any lease, thread, session, directory or record: a
+     refused start is the same `403` page as today, and CN1 holds at this entry point (no
+     `projects/<slug>/crawl/<id>/` after a refusal). **Falsifiable:** with the preflight refusing,
+     the engine, the session factory and the spawner each have call count 0 and the lease is free.
+  2. The engine's own check (`run_crawl` -> `require_consent`, `stages/explore.py:260`) still runs, in
+     the thread, with the bounds the crawl actually uses; the runner calls the engine only through
+     `run_crawl` and never builds a crawl, a session step or a record of its own before it. A refusal
+     raised there (the approval expired between the preflight and the thread) reaches the caller as
+     the same `403` page, leaves no crawl directory and no lease, and opens no browser.
+     **Falsifiable:** the preflight passes and the engine's check raises: the response is `403`, the
+     lease is free, `crawl/` is empty; deleting the engine's call fails an existing CN1 test.
+  3. A crawl started through the runner is the crawl the route described: the stored `Crawl.policy`
+     and `Crawl.approval_id` are those of the approval that gated it (the engine records them).
+- **(d) Time, and the approval's own end.** (D-018, D-134 rule 2.)
+  1. **Never past the approval.** When the covering approval has an `expires_at`, the wall clock the
+     engine receives (and `crawl.json` stores in `bounds.wall_clock_s`) is at most `expires_at` minus
+     now; a standing approval (`expires_at` none) is not clamped; a remaining time of zero or less is
+     refused as an expired approval (`403`), never started with a bound of zero. **Falsifiable
+     (injected clock):** an approval expiring in 120 s with a field of 3600 gives a stored bound of at
+     most 120; a standing approval gives the number asked; an approval already past gives `403` and no
+     crawl. A clamp to a smaller value never needs a wider approval (`core/consent.py:177`).
+  2. **A crawl ends at the approval's end, named.** With the bound of (1) and an injected clock, the
+     crawl ends on the `wall_clock_s` bound at the first check after it, X4's cadence, so it ends no
+     later than `expires_at` plus the action in flight and the seconds the start itself waited
+     ((a)(2)); it is reported as that bound, never as completed. Stated, not hidden: nothing re-reads
+     the approval mid-run ((j)(4)).
+  3. **No fixed time cap while screens remain** (D-134 rule 2: "run hota jaayee esse cap mat lgao but
+     same chiz repeat ho tho rukk jaayee"). A fixed default wall clock of any number (3600 s was
+     proposed) is a time cap and is declined. The form's wall-clock field is optional and empty by
+     default, and empty means "as long as the approval allows": the stored bound is the largest wall
+     clock the covering approval accepts, at most 86400 s (`MAX_GRANT_WALL_CLOCK_S`), then (1). A
+     number typed is used as typed, then (1). **Falsifiable:** a human approval of 7200 s expiring in
+     30 min, field empty: stored bound at most 1800; the same approval standing: 7200; an
+     account-derived approval: at most 86400; a form that pre-fills 600 or 3600 fails. If the maker
+     needs a helper outside D-142's file list to find that value, it asks for the list to be widened;
+     it does not edit `core/consent.py` or `stages/explore_consent.py` on its own.
+- **(e) The form carries the limits the command line has.**
+  1. Two more fields, `stop_after_no_new` (X22) and `min_free_memory_mb` (X25), reach `CrawlBounds`.
+     Accepted: integers of 0 or more (`0` = off, as on the command line). A negative number, a
+     non-number, a non-finite wall clock, or a wall clock of zero or less is `400` "Invalid crawl
+     bounds", exactly as the four existing fields. **Falsifiable:** each refused value gives `400` and
+     no lease; `0` is accepted for both.
+  2. `DEFAULT PENDING OWNER` (provisional until one live crawl is measured, as X25(e)): the form's
+     default for `stop_after_no_new` is 50 and for `min_free_memory_mb` is 500. The first is above 0
+     because D-134 rule 2's "same chiz repeat ho tho rukk jaayee" must apply to a crawl started on the
+     site (the command line's default of `0` would never stop one); the checker pins that it is above
+     0, the number is the owner's. The second does not claim to protect the live service: X25(b) turns
+     the guard off when the host's reading is unavailable, and whether it reflects the container's
+     memory limit is not established.
+  3. The four existing fields keep their present defaults and bounds. Their defaults (30 screens, 200
+     actions, depth 6) are fixed caps that D-134 rule 2 would remove; changing them is not part of
+     this unit and is for Umesh to decide.
+- **(f) Stop.**
+  1. **Route and authorization.** `POST /projects/{slug}/crawls/{crawl_id}/stop` exists, is listed in
+     the authorization table in the same class as starting a crawl (`/explore`, `auth/policy.py:118`),
+     and is in `tests/golden/ui_routes.json`. An unauthenticated caller, a user without that class,
+     and a user who cannot view the project are refused exactly as for `/explore`. A crawl id that
+     belongs to another project, or does not exist, is `404`; the id is validated as for the other
+     crawl routes. **Falsifiable:** the policy table test for the new route; the route absent from the
+     table fails closed; a stop on project B's crawl id sent to project A's URL changes nothing.
+  2. **Effect.** Stop on a crawl that is running writes one stop flag for that crawl id, in the
+     crawl's own store area (so any instance can write it and the owning one read it), and answers
+     `303` to the crawl page. Stop on a crawl that is not running (finished, bounded, aborted) writes
+     nothing and answers `303`; a second press on a running crawl writes no second flag. If the write
+     fails the response is an error page and nothing says the stop was requested. **Falsifiable:**
+     flag file or document exists after a stop on a running crawl and not after a stop on a finished
+     one; a write that raises gives a `5xx` and no "stop requested" text.
+  3. **Who.** The press writes one audit row (`auth/audit.py::record_action`): actor the signed-in
+     user's email, target `<slug>:<crawl_id>`, action `crawl.stop` (the name is the checker's choice),
+     only when a flag was written. The identity is never written into `crawl.json`, the crawl summary
+     or the flag: the crawl summary is committed to the public repository. **Falsifiable:** the audit
+     row exists after a stop that wrote a flag and not after one that did not; no file of the crawl
+     (`crawl.json`, the summary, the flag) contains the email.
+- **(g) The engine honours the stop: a new stop reason.** (Amends X4, X18(e).)
+  1. **The reason.** The stop flag is read at X4's cadence, in `explore_runtime.stop_reason`, before
+     every node and before every action. When it is found the crawl ends with
+     `Crawl.stop_reason == "stopped_by_user"`. The flag is per crawl id: a flag left for crawl A
+     never stops crawl B started later. **Falsifiable:** a flag present before the first check gives 0
+     actions and `stopped_by_user`; a flag set after `k` actions gives `actions_used == k` (the same
+     fixture as X22(c)); a flag for another id leaves the crawl running to its natural end.
+  2. **Order.** A bound reached at the same check is the named reason (as X22(f)): the counter
+     bounds and `low_memory` beat `stopped_by_user`; `stopped_by_user` beats `saturated`. Nothing
+     interrupts the login case or the seed visit: a flag set meanwhile is read at the first check
+     after them, and the crawl page says that a stop acts after the current action (the words are the
+     checker's choice). **Falsifiable:** `max_actions` reached at the same check names `max_actions`;
+     `saturated` and the flag together name `stopped_by_user`.
+  3. **A stop is a bound, never a completion.** The status is `STOPPED_BOUND`;
+     `explore_status.is_success(crawl)` is false; `terminal_status` counts it with the other stop
+     reasons that are bounds, so a stop on a login wall or a failed login still ends `LOGIN_WALL` or
+     `LOGIN_FAILED` (X18(a), (b)) and the clause appended there reads "-- stopped by the user before
+     every control was tried" (not "the ... bound fired": it is not a limit). `explore_summary`'s
+     `_STOP_CODES` gains `stopped_by_user`. The coverage record names what was left unreached with
+     `bound:stopped_by_user` (V7, D-040); the screens never reached stay `queued` in `nodes.jsonl`
+     (X11); deferred destructive controls are not drained (X5, X28(b)(5)); the browser is closed as
+     for any bound. **Falsifiable:** each of those on the stub fixture; a stop that ends the crawl
+     `completed` fails.
+  4. **No flag, no change.** With no flag the crawl's `crawl.json`, nodes and edges are byte-identical
+     to those of a crawl of the same fixture built before this amendment, and a `crawl.json` written
+     before it loads. This criterion adds no field to `Crawl` or `CrawlBounds`. **Falsifiable:** the
+     byte-comparison, X22(d) style.
+  5. **A flag that cannot be read.** `DEFAULT PENDING OWNER`: a store that raises on the read, that
+     has no such method, or that returns anything other than a recorded request (a test double's
+     truthy object is not one) is not a request: the crawl neither stops nor raises, the failure is
+     logged scrubbed, and the next check reads again. **Falsifiable:** a store raising on every read
+     gives the same crawl record as no flag; a flag that exists is found at the next successful
+     read.
+- **(h) What the person sees, and a crawl whose process is lost.**
+  1. **Running.** The page of a crawl whose displayed status is `running` shows the status, screens,
+     actions and "last update N s ago" (from `heartbeat_at`), the Stop form (a `POST` to (f)(1)), and
+     `<meta http-equiv="refresh">` every 10 s (the checker's choice); once a flag exists and the crawl
+     is still running it says "Stop requested". The merge-into-FlowSpec form is not shown while it
+     runs. The crawls list also refreshes while any row is running. A crawl in any other displayed
+     status shows no Stop form and no refresh. **Falsifiable:** each on a running and on a finished
+     fixture crawl.
+  2. **Stopped.** A crawl ended by (g) shows in plain words "Stopped by the user" next to its reason,
+     in the warning tone (never the success tone, X18(c)), on the crawl page, the crawls table and the
+     workbook Summary (X16); the code `stopped_by_user` stays what `crawl.json` holds.
+  3. **The lease.** While its thread lives the runner keeps a lease (crawl id and project slug only)
+     fresh, touching it at least every 15 s; a lease untouched for 90 s (the number of
+     `CrawlBounds.heartbeat_stale_after_s`) is stale. Both numbers are the checker's choice. The lease
+     lives in the store area every instance shares, so (b)(1) holds across instances.
+  4. **A lost process is never left `running`.** When the lease is stale and the stored crawl is still
+     `running`, the crawl is saved `aborted` with `finished_at` and a `stop_reason` that contains "not
+     resumed" (for example "the server restarted while this crawl was running; it was not resumed --
+     start a new crawl"), and the lease is released: at application start, at the next crawl start,
+     and on a Stop for that crawl. `_STOP_CODES` gains a code for it, `server_restart`. A **fresh**
+     lease is never touched, so an instance that boots or starts a crawl while its sibling is
+     running one does not end it, and a stale lease whose owner thread is still alive in this same
+     process is not taken over either (a throttled thread is not a dead one); there the Stop only
+     writes the flag. A stored crawl that is not `running` is never rewritten by recovery; only the
+     lease is released. **Falsifiable (injected clock):** stale lease plus `running` record gives
+     `aborted` with the text and a free lease; fresh lease plus `running` record is untouched;
+     stale lease with a live blocked stub thread is untouched; stale lease plus a `completed` record
+     keeps `completed`.
+  5. **The thread dies.** An error raised in the thread outside `run_crawl` (the credential load, the
+     session build) leaves no record at `running`: if the record exists it is saved `aborted` with
+     `crawl error -- <Type>: <message>` (X23's form, scrubbed); if it does not, the start answers a
+     `500` page that carries the error's type and a scrubbed message, and the lease is released.
+     **Falsifiable:** a session factory that raises: no `running` record is left, the lease is free,
+     and a secret value placed in the exception text is absent from the page, `crawl.json` and the
+     log.
+- **(i) Secrets stay out.** The thread loads the credential store (`SecretStore.load(..., strict=False)`
+  as the route did); every error text that is stored or shown (a page, `crawl.json`, the audit row, a
+  log line) passes the run's `Redactor.scrub`; an error raised before the redactor exists is shown as
+  its type name only. The lease and the stop flag hold ids and times only. **Falsifiable:** a declared
+  secret's value in an exception from each of the credential load, the session build and the engine is
+  absent from every one of those places.
+- **(j) Not claimed here.** (1) Resume from the saved frontier (a lost crawl is `aborted`, "not
+  resumed", and its saved screens still load and merge, X11). (2) The Cloud Run settings a long crawl
+  needs (CPU always allocated, one instance, a longer request timeout, no restart during a crawl) are
+  a deployment step, shown as a dry run and applied only on Umesh's yes for that change (D-142). **No
+  criterion here, no test and no verdict under it may say that a crawl longer than 300 s completes on
+  the live service;** that is proven only by a measured crawl on that service, an owner step. (3) That
+  the free-memory reading reflects the container's limit. (4) That an approval revoked mid-run stops a
+  running crawl: it does not (`DEFAULT PENDING OWNER`; nothing re-reads approvals after the start, and
+  Stop is the control); a revocation takes effect for the next start. (5) Any new source file other than
+  `ui/crawl_runner.py`.
+- **(k) Nothing else moves.** X1-X28 and CN1-CN3 hold unchanged. The command-line crawl, `run_crawl`'s
+  signature, `schema/crawl.py` and `ui/run_queue.py` are not touched. The existing tests that post
+  `/explore` and assumed the crawl had ended when the redirect came (`tests/test_coverage_wiring.py`,
+  `test_crawl_entry_values.py`, `test_credential_run_approval.py`, `test_ui_crawl_approval.py`,
+  `test_ui_auth_host_and_consent.py`) are adapted to the runner's spawner seam, not weakened.
+  **Falsifiable:** each still asserts what it asserted; none gains a skip.
+
 ## No-fire list (do not raise these as findings)
 
 - Filling forms with synthetic data, and vision-guided action choice — both rejected by D-015/X10.
@@ -1630,8 +1863,8 @@ turning the part off (or widening it) must fail a named assertion. No model is i
   and documented: a graded case performs a handful of actions, a crawl performs hundreds.
 - Auto-generating cases from crawled screens (that is `expand.py`, after human review); naming
   screens with a model (`prompts/explore_name_screen_v1.md` is designed for and deliberately NOT
-  built — X12 keeps the crawl provider-free); background/async crawling from the UI (synchronous,
-  the same trade-off `routes_runs.py` already makes); resuming an interrupted crawl; merging
+  built — X12 keeps the crawl provider-free); (background crawling from the UI was listed here until
+  2026-11-23; it is now built, X29, D-142); resuming an interrupted crawl; merging
   crawl-discovered *flows* (only screens are merged); editing a merged screen from the crawl page.
 
 ## Amendment log (append-only; git history is the version)
@@ -2174,3 +2407,4 @@ turning the part off (or widening it) must fail a named assertion. No model is i
   entry before editing them, or builds to a narrower reading and files it. Unit not yet built;
   this amendment authorizes it to PASS only with its own checker verdict.
 - 2026-11-23 · routine (tightens X19(n) and clarifies X19(c), (k) and X20(a), (g); weakens no guard, enables no outward-facing action) · /checker (contract maintenance; inbox section "2026-11-23 — Two reviews of the `wave/synthetic-guards` fix round (code `38818873`)", six points and four "being fixed" notes, the maker's asks; owner rule D-134/D-135 quoted there, no new words of Umesh) · authority per change: **X19(n) amended** (item 1, confirmed in `stages/synthetic_guards.py::slug_route` and `screen_label`: only the last segment is rewritten, only when every word is in the title, and a per-record screen otherwise sends its route whole, so `/students/priya-sharma-42` and `/students/priya-sharma/edit` carry the name; D-135 and D-137 items 3 and 4: a person's name is never sent; the code review's "any last segment with a letter" is declined because it breaks the existing `/profile` row and tells the model nothing, the AI review's "any segment that shares a word with the title" is declined because it turns `/students/overview` into `/{slug}/{slug}`; the written rule is (A) two or more name words in a multi-word segment, (B) the last segment with a digit or a joiner, and nothing else). **X19(n) stated limits** (items 1 and 2: a bare one-word segment and the greeting, separator, suffix and first-name title shapes are sent, the limit D-137 item 3 accepted; the crawl-wide "two or more nodes" title rule is declined because it depends on crawl order and makes two runs differ; a wider name shape is a candidate for Umesh). **X19(c) clarified** (note 1: a title or route holding `{{` is sent empty and the call still happens). **X19(k) clarified** (note 2: any field with option texts is a select whatever its `role`). **Item 3 (wider person words) NOT amended:** it is the owner decision already queued as AT-1442, because the words cost coverage (User type, Lead source selects); the reviewers' extra words are added to that row. **X20(a) stated limit** (item 5: a spaced address in a reply is typed as written; and note 3: a digit-only local part in an email field is not asked to be zeroed, `(a)` keeps the local part). **X20(g) stated limits** (item 6: the Z-suffix date-time zeroed is conformant; `+`, `#`, `[` and percent or entity digit codes are not covered). **Item 4 (model-call time limit for every provider) is not in this contract** (outside the unit's files; AT-1455, queued as a candidate). **Note 4** (two tests green with the `{{` gate deleted; a file-level `noqa`): X20(l) already requires each listed case to go red with the gate deleted, so a test that does not is not one of them, and nothing forbids it existing; the `noqa` is ruff's and `doctor`'s to judge, no criterion speaks of it. The segment rule, its word split and the two-word minimum are the checker's choices, written so the maker builds to them or contests them by feedback. Unit not re-checked by this amendment; `synthetic-guards` keeps its own checker verdict.
+- 2026-11-23 · routine (adds a unit's criteria, tightens; a new stop reason added to two closed lists, nothing weakened; one no-fire line removed because the thing is now built) · /checker (contract maintenance; inbox section "2026-11-23 — New unit `crawl-runner`: a crawl started on the deployed site runs in the background and can be stopped (D-142)", ten points; owner words D-134 rule 2 and "hnn" to the ask for `ui/crawl_runner.py`, recorded as D-142) · authority per change: **X29 added** (sub-points (a)-(k), the whole unit; it lives in `explore.md` because X4's stop reasons, X22/X25 and the crawl-route criteria X16/X17/X27/X28 are here and no UI contract covers the explore route). **X4 amended** (inbox point 3: `stopped_by_user` is a stop reason read at the same points; a stop, not a bound firing, not a completion; a counter bound or `low_memory` at the same check is the one named). **X18(e) amended** (the set of stop reasons reaching `terminal_status` gains `stopped_by_user`, `completed=False`; a stop on a wall still ends `LOGIN_WALL`/`LOGIN_FAILED`; the appended clause reads "stopped by the user", not "bound fired"). **`_STOP_CODES` (`stages/explore_summary.py:30-38`) amended** in X29(g)(3) and (h)(4): `stopped_by_user` and `server_restart` are added codes (the list is first-match-wins; the matching substrings are `stopped_by_user` (the stop reason is that exact string) and `not resumed` (the text X29(h)(4) fixes), and the maker keeps the aborted text free of every earlier substring, e.g. "crawl error" and "login case"); the coverage hole reason `bound:stopped_by_user` needs no list change (`bound:` prefix already allowed, `stages/crawl_coverage.py`); `explore_runtime.LATCHED_BOUNDS` (`:136`) does NOT gain it (a stop is not latched: nothing re-asks after it, and it is not a limit). **No-fire list**: the line "background/async crawling from the UI (synchronous ...)" is removed (now built, X29); "resuming an interrupted crawl ... not built, not claimed" stays. Rulings on the ten points, as in the inbox: 1 ADOPT (X29(a), (c)); 2 ADOPT the one-at-a-time rule (X29(b)(1), (2)) and carry the case-run refusal as DEFAULT PENDING OWNER (X29(b)(3)); 3 ADOPT with the flag per crawl id and the unreadable-flag default as DEFAULT PENDING OWNER (X29(f), (g)); 4 ADOPT, lease numbers are the checker's choice, no takeover of a live same-process thread (X29(h)(3), (4)); 5 CHANGE (D-134 rule 2 conflict: a fixed 3600 s default is a time cap and is declined; empty field = the approval's allowance; clamp to `expires_at`; a crawl never runs past its approval, X29(d); defaults 50 and 500 are DEFAULT PENDING OWNER, X29(e)(2); the 30/200/6 form caps are Umesh's, not changed here, X29(e)(3)); 6 ADOPT, tightened (X29(h)(5), (i)); 7 ADOPT as written, DEFAULT PENDING OWNER (X29(f)(3)); 8 the checker's words (X29(h)(1), (2)); 9 NOT IN THIS UNIT (X29(j)(2): no criterion may claim a crawl over 300 s completes on live Cloud Run); 10 dual check held. **Dual check: yes.** Floor recomputed with `tick.mjs --route` on the planned paths: `{"floor":"L","dual":true,"rules_fired":[{"id":"auth-secrets","path":"src/autotester/auth/policy.py","dual_kind":"auth"}]}`; the expected manifest line is `dual-trigger: auth src/autotester/auth/policy.py:118` (the `_RUN` class that holds `/explore`, to which the new stop route is added; the maker re-cites the line after its edit). The consent gate's new call site and the state-changing route are what make it a security unit; the .10-7 small-security waiver does not apply (the unit adds a route and a thread, not one condition). **Owner decisions left open, none adopted as Umesh's words:** (1) refuse a start while a case run is RUNNING (X29(b)(3)); (2) the form defaults 50 and 500 (X29(e)(2)); (3) an unreadable stop flag is ignored (X29(g)(5)); (4) an approval revoked mid-run does not stop the crawl (X29(j)(4)); (5) Stop identity in the audit log only (X29(f)(3)); (6) the 30/200/6 form caps against D-134 rule 2 (X29(e)(3)). **Not established, said plainly:** whether the free-memory reading reflects the 4 GiB container limit; what a flag read per action costs; which existing tests post to the explore route with a store other than `ProjectStore`; that a crawl over 300 s works on the live service. **Build-map claims checked against code, none contradicted:** the route at `ui/routes_crawls.py:226-272` runs the crawl inline; `_RUN` is `auth/policy.py:118`; `explore.py:260` calls `require_consent`; `LATCHED_BOUNDS` `explore_runtime.py:136`; the `bounded` set `explore_status.py:164`; `_STOP_CODES` `explore_summary.py:30-38`. Unit not built; this amendment authorizes it to PASS only with its own checker verdict. The lease and request-wait numbers (15 s, 90 s, 15 s), the audit action name and the page words are the checker's choices, written so the maker builds to them or contests them by feedback.
