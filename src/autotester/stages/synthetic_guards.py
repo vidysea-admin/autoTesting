@@ -6,7 +6,6 @@ misses (AT-1436), `screen_label` keeps a per-record screen's title off the wire.
 be typed): digit, URL, address and encoded-markup guards (AT-1449). Pure functions, no I/O;
 `core.redact` is imported, never edited, so every other caller of `mask_pii` is unchanged."""
 
-# ruff: noqa: RUF001  (look-alike characters are the point: they are the bypass forms under test)
 from __future__ import annotations
 
 import html
@@ -135,10 +134,10 @@ def slug_route(title: str, url_template: str) -> str:
 def screen_label(title: str, url_template: str, scrub: Callable[[str], str]) -> str:
     """The screen text the call may send: the title, or on a per-record screen the route pattern
     instead (a person's slug segment as `{slug}`); either one only when the outbound mask leaves
-    it unchanged (else the empty string)."""
+    it unchanged (else the empty string). A text holding `{{` is never sent (X19(c))"""
     route = url_template or ""
     shown = slug_route(title, route) or (route if is_per_record(title, route) else title or "")
-    return shown if mask_outbound(scrub(shown)) == shown else ""
+    return shown if "{{" not in shown and mask_outbound(scrub(shown)) == shown else ""
 
 
 # --- typed: encoded markup (X20(j)) ------------------------------------------------------------
@@ -163,7 +162,7 @@ def has_markup(text: str) -> bool:
 
 
 # --- typed: digit runs and real dates (X20(g)-(h)) ---------------------------------------------
-_SEPARATORS = frozenset(".·/_()-–—−")
+_SEPARATORS = frozenset(".\u00b7/_()-\u2013\u2014\u2212")  # middle dot, en and em dash, minus
 _JOINERS = frozenset(",;|*\\xX")  # join digit groups only when both sides hold 2+ digits
 _DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
                    r"(?:[ T](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?)?")  # date, clock time
@@ -290,7 +289,7 @@ _ADDRESS = re.compile(r"[^\s@]@[^\s@]")
 def decode_address(text: str) -> str:
     """`text` decoded as `decode_all` does (the full-width at sign read as `@`) when the decoded
     text holds an address, so an encoded real address is never typed; else `text` as it is."""
-    decoded = decode_all(text).replace("＠", "@")
+    decoded = decode_all(text).replace("\uff20", "@")
     return decoded if decoded != text and _ADDRESS.search(decoded) else text
 
 

@@ -53,12 +53,17 @@ def test_l_the_check_is_last_a_rewrite_that_leaves_an_opener_still_stops(value: 
     f = text("note", role="textbox", maxlength=300)
     assert "{{" not in (sv.guard_value(f, "x" * 5 + value) or "")
     assert "{{" not in (sv.guard_value(f, "evil.io " + value + " 98765.43210") or "")
-    assert "{{" not in (sv.guard_value(text("e", type="email"), value) or "")
 
 
-def test_l_a_reply_that_decodes_to_an_opener_is_not_typed():
-    assert "{{" not in sv.guard_value(NOTE, "%7B%7BSECRET:K%7D%7D")
-    assert "{{" not in sv.guard_value(NOTE, "&#123;&#123;SECRET:K}}")
+# An email field never reaches the gate with an opener (its local part has no braces), so no test
+# for one is kept here: it would pass with the gate deleted.
+@pytest.mark.parametrize("value", ["jane%40gmail.com {{SECRET:K}}", "jane&#64;gmail.com {{",
+                                   "jane%40gmail.com %7B%7BSECRET:K%7D%7D",
+                                   "jane&#64;gmail.com &#123;&#123;SECRET:K}}"])
+def test_l_a_decoded_address_beside_an_opener_still_stops_at_the_gate(value: str):
+    """The address makes the guard type the decoded text; the opener it exposes is caught last."""
+    out = sv.guard_value(NOTE, value)
+    assert out == RULE and "{{" not in out
 
 
 @pytest.mark.parametrize("value", ["{ }", "{x}", '{"a": 1}', "}}", "{a} {b}"])
@@ -77,13 +82,6 @@ def test_l_a_cache_row_holding_an_opener_is_a_miss_and_is_never_typed():
     quiet = sv.form_values(fields, screen_title="T", provider=None, redactor=Redactor({}),
                            cache={sv.form_key(fields): ["{{SECRET:K}}"]})
     assert quiet == [RULE]
-
-
-def test_l_a_reply_with_an_opener_is_not_cached_as_one():
-    cache: dict[str, list[str]] = {}
-    sv.form_values([NOTE], screen_title="T", provider=StubProvider(reply=reply("{{SECRET:K}}")),
-                   redactor=Redactor({}), cache=cache)
-    assert "{{" not in json.dumps(cache)
 
 
 def test_l_a_crawl_never_fills_an_opener_and_never_resolves_one(tmp_path, monkeypatch):

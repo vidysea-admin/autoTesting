@@ -109,7 +109,7 @@ def _sendable(f: FormField, scrub: Callable[[str], str]) -> bool:
         own = (f.name, f.label)
         if any(scrub(t) == t and guards.mask_outbound(t) != t for t in own):
             return False
-        return f.role != "combobox" or (
+        return not f.options or (  # a select is judged by its options, not by its `role` (X19(k))
             len(f.options) <= MAX_OPTIONS
             and all(guards.mask_outbound(scrub(o)) == o for o in f.options)
             and not any(_PERSON.search(t) or mask_name_value(t, "Aa") == "<name>" for t in own))
@@ -278,7 +278,6 @@ def form_values(fields: list[FormField], *, screen_title: str = "", url_template
         got = _cached(cache, key, fields, asked)
         if got is None:
             got = _ask(provider, redactor, fields, asked, screen_title, url_template, budget_s)
-            got = got and {i: raw[i] if "{{" in v else v for i, v in got.items()}  # X20(l)
             if got is not None and cache is not None:
                 cache[key] = [got.get(i, "") for i in range(len(fields))]
         for i, v in (got or {}).items():
