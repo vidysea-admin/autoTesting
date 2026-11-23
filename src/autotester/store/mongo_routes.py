@@ -197,12 +197,12 @@ def repo_redactor(extra: dict[str, str] | None = None) -> Redactor:
     session value (U12, M40), the live Mongo URI and `extra`, minus a declared-public one (M56)."""
     path = repo_root() / ".env"
     values = {k: v for k, v in read_dotenv(path).items() if k and v} if path.is_file() else {}
-    uri = mongo_uri()
     from autotester.browser.profiles import stored_session_values  # lazy: it imports core.env
 
-    held = {**redaction_values({}), **stored_session_values(),
-            **({MONGO_URI_ENV: uri} if uri else {}), **(extra or {})}
-    public = public_env_values(values, held.values())
+    sources = (redaction_values({}), stored_session_values(),
+               {MONGO_URI_ENV: uri} if (uri := mongo_uri()) else {}, extra or {})
+    held = {k: v for source in sources for k, v in source.items()}
+    public = public_env_values(values, [v for source in sources for v in source.values()])
     return Redactor({k: v for k, v in {**values, **held}.items() if v not in public})
 
 

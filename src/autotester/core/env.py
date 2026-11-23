@@ -83,7 +83,8 @@ def dollar_value_keys(root: Path | None = None) -> list[str]:
     """KEY NAMES (never values) of repo-root `.env` entries whose value contains `${` (AT-1389).
 
     After AT-1368 such a value is kept literally, so a hand-written `${VAR}` that used to expand
-    now reaches the login form as typed; the product reports it. Reads through `read_dotenv`."""
+    now reaches the login form as typed; the product reports it. Reads through `read_dotenv`,
+    the one parser; no value leaves here."""
     path = (root or repo_root()) / ENV_FILE
     if not path.exists():
         return []
@@ -297,4 +298,3 @@ def public_env_values(values: Mapping[str, str], held: Iterable[str] = ()) -> fr
     others = {v for k, v in values.items() if k not in PUBLIC_ENV_KEYS}.union(held)
     return frozenset(v for k, v in values.items()
                      if k in PUBLIC_ENV_KEYS and v.strip() and v not in others)
-
