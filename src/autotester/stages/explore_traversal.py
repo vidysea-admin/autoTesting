@@ -186,6 +186,8 @@ class FormRun:
 
     def note(self, ix: int, edge: ScreenEdge | None) -> None:
         """Count one typed field of form `ix` (an errored or refused one is not typed)."""
+        if self.ix is not None and ix != self.ix and not self.typed:
+            self.off_domain = self.cleared = False  # what an untyped field of form `ix - 1` saw
         self.ix = ix
         self.off_domain |= edge is not None and edge.outcome is EdgeOutcome.OFF_DOMAIN_REFUSED
         self.typed += edge is not None and edge.outcome in crawl_coverage.PERFORMED
@@ -253,9 +255,9 @@ def _press_submit(rt: ExploreRuntime, node: ScreenNode, run: FormRun, at_cap: bo
         return None, "bound:per_node_action_cap", 0
     rt.frontier.spend_action()
     edge = explore_node.try_action(rt, node, el)
+    rt.pressed_submits.add((node.id, el.selector))  # pressed once, whatever came of it
     if edge.outcome is EdgeOutcome.ERRORED:
         return None, "submit_unavailable", 0
-    rt.pressed_submits.add((node.id, el.selector))
     note_tried(rt, node, el, edge.outcome)
     if not return_to(rt, node):
         run.lost = True  # the typing must stop: the next field would go into a page that is not it

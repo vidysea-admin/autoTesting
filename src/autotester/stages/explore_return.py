@@ -89,7 +89,7 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
     """
     rt.return_error = None  # never report a previous node's cause as this one's
     if depth == 0:
-        rt.overlay_pressed = False  # X28(c)(3): at most one close press per return
+        rt.overlay_pressed = rt.return_moved = False  # X28(c)(3): one close press per return
     # AT-335 follow-up: at the terminal depth the replay rung bails at once, so
     # a poll after back/goto only delays that bail -- check once, no window.
     window_ms = 0 if depth >= MAX_REPLAY_DEPTH else RETURN_SETTLE_TOLERANCE_MS
@@ -97,6 +97,7 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
         if (rt.session.current_url() == node.url_example
                 and _fingerprint(rt, node.depth) == node.id):
             return True
+        rt.return_moved = True  # X28(b)(2): past this a close, reload or replay may drop typing
         if _close_overlay(rt, node):  # X28(c): same page, overlay open
             return True
         rt.session.go_back()

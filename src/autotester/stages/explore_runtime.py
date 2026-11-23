@@ -124,6 +124,7 @@ class ExploreRuntime:
 
     overlay_pressed: bool = False
     """X28(c)(3): a close press was made during the current `return_to` (reset when it starts)."""
+    return_moved: bool = False  # the last `return_to` did more than match the page as it was
     chrome_tried: dict[tuple[str, str, str], str] = field(default_factory=dict)
     """X28(a): shared-control key -> the screen id where it was tried (pressed, typed or parked)."""
     shared_skips: list[SharedSkip] = field(default_factory=list)

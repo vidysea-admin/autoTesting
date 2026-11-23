@@ -224,8 +224,10 @@ def _after_typing(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.F
         return True
     if el.form_ix >= 0 and edge is not None and edge.outcome is EdgeOutcome.SAME_SCREEN:
         return False
-    run.cleared |= edge is not None and edge.outcome in crawl_coverage.PERFORMED
-    if return_to(rt, node):
+    back = return_to(rt, node)
+    run.cleared |= rt.return_moved or (  # any outcome: a reload on the way back drops the values
+        edge is not None and edge.outcome in crawl_coverage.PERFORMED)
+    if back:
         return False
     run.lost = True
     add_issue(rt, node.id, IssueKind.NAVIGATION,
