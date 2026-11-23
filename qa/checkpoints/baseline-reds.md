@@ -96,3 +96,11 @@ Four reds not caused by the batch, each shown red ALONE on a `git archive` of or
 
 Shard-copy artifacts re-confirmed on 0da6f62e (red in the 4-shard copies, green alone in the real tree): `test_approval_prod_gate_paths.py` (1), `test_approval_prod_gate.py` (3), `test_hosting_deploy.py::test_no_secret_value_anywhere_*`, `test_hosting_config.py::test_healthz_source_root_*`, `test_mc_sessionstart_loop_status.py::test_hook_prints_the_report_and_exits_zero_on_a_healthy_log`, and 45 `tests/acceptance/*` errors (AT-1405; alone: 65 passed, ta11 above red).
 The 11 e74664f8 rows above (role_port_authz x5, role_port_escalation, platform_links x2, role_port_mail, infra_trio x2) were red alone on head 0da6f62e with the same causes (`getaddrinfo ENOTFOUND a.localhost`, `net::ERR_FAILED`, WSL `/bin/bash` missing).
+
+## r13 note (2026-11-23, 6c on master 28966e6a, batch synthetic-guards + store-public-keys)
+
+Red on a real detached worktree of origin/master `33a27f8a` (run alone, Git Bash ahead of WSL bash on PATH, `-p no:cacheprovider`) and red on head `28966e6a` with the same failure. The test file is unchanged by the batch. Hash = first 12 hex of sha256 over the single `E` line of the failure section (`AttributeError: 'NoneType' object has no attribute 'strip'`, `E` marker and leading spaces removed); the section has no second or third `E` line.
+
+| Baseline | Node id | Msg hash | Cause (one line) | Ticket |
+|---|---|---|---|---|
+| 33a27f8a | tests/test_browser_use_pin_telemetry.py::test_f2_no_telemetry_client_or_cloud_sync_is_constructed_by_an_agent | 45fab50719d7 | `AttributeError: 'NoneType' object has no attribute 'strip'` at test line 58 (a subprocess output is None); red with Git Bash on PATH too, so not the WSL-bash cause of the r9 note | none yet |

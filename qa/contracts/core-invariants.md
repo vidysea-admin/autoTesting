@@ -50,6 +50,10 @@ control of it. Every criterion below is a cheap rule now that was unaffordable t
 - Secret values live only in the **repo-root `.env`** (one file for the whole repo, keys namespaced
   per project and declared in each project's `SecretRef[]`); a project can resolve only the keys it
   declares. Everything in that file is masked from logs, prompts, and artifacts, declared or not.
+  *Amended 2026-11-23 per D-143 (Approved-by Umesh):* one stated exception, to the store's WRITE gate only (`mongo-store.md` M56). A value that source code
+  declares public (`core.env.PUBLIC_ENV_KEYS`, one key today, a public login-page address) and that no other source holds is not refused by the store's
+  document and blob gates. Masking is unchanged: `Redactor.scrub`, prompt guards, logs, traces and reports still mask every `.env` value, public or not,
+  and no key is added to the set by that amendment (adding one is a reviewed source change).
 - Prompts and stored steps carry `{{SECRET:KEY}}` placeholders; substitution happens only at the
   moment of typing into the browser, scoped to that `SecretRef`'s `domains` (which lie within the
   project's `allowed_domains`).
@@ -980,3 +984,8 @@ judgements and only the second was wrong.
   compatible evidence reuse and representative checker mutation reruns; maker per-guard proof,
   mutation validity and mandatory combined integration/release full gates remain required.
   Changes-authorized: C7 and this amendment log only; no other criterion weakened.
+- 2026-11-23 · CRITICAL (D-143, Approved-by Umesh: "go with the  recommended way", chat 2026-11-23) · C5 gains a pointer-exception to `mongo-store.md` M56:
+  the store's document and blob write gates no longer refuse a value declared public in source (`PUBLIC_ENV_KEYS`) and held by no other source. Narrow by
+  construction: it changes what the store refuses to WRITE, never what is masked; every other `.env` value, every stored credential and session value
+  and the Mongo URI stay refused, and no key is added to the set. Changes-authorized: C5 and this log entry; the criterion itself is M56 in
+  `mongo-store.md`. **Links:** D-143; D-142; AT-086.

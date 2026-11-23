@@ -66,7 +66,7 @@ def test_a_redactor_that_cannot_be_built_means_rule_values_and_no_model_call():
 
     provider = StubProvider(reply=reply("Jane Roe"))
     el = ElementRef(role="textbox", name="Display name", selector="input.displayname", tag="input")
-    node = SimpleNamespace(elements=[el], title="T", id="n1")
+    node = SimpleNamespace(elements=[el], title="T", id="n1", url_template="")
 
     plan = explore_typing._form_plan(_rt(provider, broken), node)  # type: ignore[arg-type]
 

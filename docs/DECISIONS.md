@@ -3371,3 +3371,47 @@ No enforcement path.
 **Links:** D-134, D-137
 
 **Approved-by:** Umesh (chat 2026-11-22: "haan teeno theek karo")
+
+## D-142 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** Three things on 23 Nov 2026. Points 1 and 2 are Umesh's approvals: he pasted the two asks back and answered "hnn". Point 3 is a scope record by the maker, not a new approval.
+1. Copy of the `pathlynks` project definition and its two declared login keys into the deployed server's `autotester` store (gate G1): `autotester store migrate --project pathlynks --only projects,credentials --apply`. The dry run with `--check-remote` just before showed 68 to insert (66 documents and rows, 2 secrets), 0 conflicts, 0 blobs. The apply wrote 65, refused 3 (the `projects` row, the cases document, one bench document) and exited 1. It printed no reason. A read-only diagnosis found one cause for all three: the store's secret gate (`store/mongo_backend.py` `_guard`, value list from `store/mongo_routes.py` `repo_redactor`) refuses any document that contains a non-empty `.env` value, and the value of `PATHLYNKS_USER_LOGIN_URL`, which is also the project's `base_url`, is in all three. `core/env.py` `PUBLIC_ENV_KEYS` (AT-086) already declares that key a public URL and not a credential, but only `SecretStore.public_values()` reads that list; its docstring says every other masking path stays strict on purpose (C5). Whether the store gate should also read it is NOT decided here: it loosens a secret gate and is asked of Umesh separately. No second apply and no edit of the three documents or of `.env` to get around the gate. A re-run skips the 65 written documents. Until the `projects` row exists the project does not show on the site.
+2. One new source file, approved by name: `src/autotester/ui/crawl_runner.py`. Crawls started on the deployed site run in the background and get a Stop control.
+3. Scope record for D-141: the three crawler fixes needed in-place edits in existing files beyond D-141's list: `schema/screen_graph.py`, `schema/crawl_summary.py`, `store/crawl_store.py`, `browser/enumerate.js`, `stages/crawl_coverage.py`, `stages/explore.py`, `stages/explore_runtime.py`, `stages/explore_summary.py`. No new source file was created. Umesh was told in chat on 23 Nov; he has neither objected nor approved this list separately.
+
+**Why:** Umesh, 22 Nov: crawls belong on the deployed server, not on his laptop. Measured that day: the crawl start route runs the whole crawl inside one web request (`ui/routes_crawls.py`), the live service cuts a request at 300 s and gives CPU only during a request, there is no Stop control, and the server store held no project, login or approval. On 23 Nov the laptop's free memory stayed between 0.4 and 2 GB all morning, so a crawl cannot run there either. `ui/routes_crawls.py` (288 lines) and `ui/run_queue.py` (297) cannot take a runner inside the 300-line limit, so the runner needs its own module.
+
+**Result:** `/checker` writes the criteria for unit `crawl-runner` from the inbox item. A stop pressed by the user is a new stop reason, and the stop-reason and terminal-status sets in the contract are closed lists, so a criterion is needed before code. The maker builds after `wave/crawl-depth` merges, because both edit `stages/explore_runtime.py`. Resume from the saved frontier is not built. The crawl form gets the limits the command line already has (wall clock, stop when nothing new, minimum free memory). The Cloud Run settings this needs (CPU always allocated, one instance, a longer timeout) are a separate step: a dry run is shown first and it is applied only on Umesh's yes for that change.
+
+**Changes-authorized:**
+- New file `src/autotester/ui/crawl_runner.py` and its tests.
+- In-place edits for unit `crawl-runner`: `src/autotester/ui/routes_crawls.py`, `ui/crawl_view.py`, `ui/app.py`, `auth/policy.py` (the authorization class of the new stop route only), `stages/explore_runtime.py`, `stages/explore_status.py`, `stages/explore_summary.py`, `store/crawl_store.py`; the existing tests that post to the explore route; `tests/golden/ui_routes.json`.
+- In-place edits for unit `crawl-depth`: the eight files named in What 3.
+- `qa/contracts/`: amendment by `/checker`.
+- No other new source file.
+
+No enforcement path.
+
+**Links:** D-018, D-132, D-134, D-141
+
+**Approved-by:** Umesh (chat 2026-11-23: "hnn", in reply to the two asks in What 1 and 2). What 3 rests on D-141's approval and is the maker's record.
+
+## D-143 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The store's secret gate stops treating a value as secret when the value is declared public in source. `store/mongo_routes.py` `repo_redactor` (the value list behind the document gate `MongoBackend._guard` and the blob gate `_vet`) leaves out a repo `.env` value whose key is in `core/env.py` `PUBLIC_ENV_KEYS`, and only when the same value sits under no other, non-public key. Today that list holds one key, `PATHLYNKS_USER_LOGIN_URL`, the address of a public login page. Every other `.env` value, every stored credential, every stored browser-session value and the Mongo URI stay refused as now. After the change is on local master, the copy of D-142 What 1 is run again (`autotester store migrate --project pathlynks --only projects,credentials`): first the dry run with `--check-remote`, then `--apply` only if the dry run shows the three refused documents to insert, nothing else to insert, and 0 conflicts.
+
+**Why:** D-142 What 1: the copy of project `pathlynks` wrote 65 of 68 entries, and the gate refused the `projects` row, the cases document and one bench document, because each holds the project's `base_url`, which equals the `.env` value of `PATHLYNKS_USER_LOGIN_URL`. AT-086 already declared that key public for the UI submission guard and the browser fill path (`browser/secrets.py`), and `providers/litellm_provider.py` already skips `PUBLIC_ENV_KEYS` in the model-prompt gate; the store gate did not read the list. A read-only check on 23 Nov found: the migrate tool has no flag or allowlist for a public value; the deployed service carries no repo `.env` file, so its own gate does not treat this URL as secret and the refusal happens only on the machine that runs the copy; a crawl needs the `projects` row and, to run signed in, the cases document that holds the login case. The other route put to Umesh (he creates the project through the site's form) needs no code change but gives a project with no login case. He was shown both and chose this one.
+
+**Result:** `/checker` writes the criterion from the inbox item; which contract file is the checker's choice. The docstring of `PUBLIC_ENV_KEYS` says every other masking path stays strict (C5), so the checker either amends that criterion or writes a stated exception. The maker builds test-first, in place. A secret gate is loosened, so the manifest carries a `dual-trigger: security` line and two independent checkers judge the unit. This decision adds no key to `PUBLIC_ENV_KEYS`; widening that list stays a reviewed source change. No edit of `.env`, of the three project documents or of the migrate tool to get around the gate.
+
+**Changes-authorized:**
+- In-place edits: `src/autotester/store/mongo_routes.py` (`repo_redactor`); `src/autotester/core/env.py` (the `PUBLIC_ENV_KEYS` docstring, and the shared public-value rule if it would otherwise be written twice); `src/autotester/browser/secrets.py` (only to call the shared rule, no change of behaviour).
+- Tests of the store gate: the existing test files, or one new test file if those are at the 300-line limit.
+- `qa/contracts/`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-142, D-132, D-123, D-122
+
+**Approved-by:** Umesh (chat 2026-11-23: "go with the recommended way", in reply to the two routes; the recommended one was this code fix, then the same copy run again).
