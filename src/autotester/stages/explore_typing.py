@@ -182,7 +182,7 @@ def _form_order(elements: list[ElementRef]) -> list[int]:
     """X28(b): element positions with each form's fields together (forms in first-seen order, the
     fields in page order). Fields in no form share one group; with no form on the screen this is
     the page order unchanged."""
-    ixs = [getattr(el, "form_ix", -1) for el in elements]  # a stub element has no form
+    ixs = [el.form_ix for el in elements]
     first: dict[int, int] = {}
     for ix in ixs:
         first.setdefault(ix, len(first))
@@ -215,7 +215,7 @@ def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.Fo
     plan: dict[int, str | None] | None = None
     for position in _form_order(node.elements):
         el = node.elements[position]
-        chrome, ix = getattr(el, "chrome", False), getattr(el, "form_ix", -1)
+        chrome, ix = el.chrome, el.form_ix
         if _latched(rt):
             return typed
         # AT-533: the pre-pass consumes the per-node budget: typing stops at THIS node's cap

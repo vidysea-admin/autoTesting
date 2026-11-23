@@ -39,8 +39,8 @@ def test_typing_stops_before_any_followup_when_bound_latches(monkeypatch, reason
     rt = SimpleNamespace(policy=TYPED_POLICY, stop_reason=None,
                          frontier=CrawlFrontier(),
                          bounds=CrawlBounds(), reached=phase == "before")
-    node = SimpleNamespace(elements=[SimpleNamespace(role="textbox"),
-                                    SimpleNamespace(role="combobox")])
+    node = SimpleNamespace(elements=[SimpleNamespace(role="textbox", chrome=False, form_ix=-1),
+                                    SimpleNamespace(role="combobox", chrome=False, form_ix=-1)])
 
     def fill(*args):
         calls.append("fill")
