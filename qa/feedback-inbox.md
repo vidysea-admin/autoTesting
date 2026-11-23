@@ -6600,3 +6600,32 @@ Not established by the scout: whether the free-memory reading on Cloud Run refle
 10. DUAL CHECK: YES. Floor recomputed with `tick.mjs --route`: tier L, `dual: true`, rule `auth-secrets` on `src/autotester/auth/policy.py` (kind auth). The reading holds: the consent gate gets a new call site, a state-changing route and a thread that loads credentials. Expected manifest line: `dual-trigger: auth src/autotester/auth/policy.py:118` (the `_RUN` class holding `/explore`, where the stop route is added; re-cite the line after the edit). The .10-7 small-security waiver does not apply. Both coordinators judge under the manifest's pin.
 Build-map and inbox claims checked against code (none contradicted): the route runs inline at `ui/routes_crawls.py:226-272`; the engine check at `explore.py:260`; `LATCHED_BOUNDS` `explore_runtime.py:136` (the new reason is not added to it, since a stop is not a limit); the `bounded` set `explore_status.py:164`; `_STOP_CODES` `explore_summary.py:30-38`; the `/explore` class `auth/policy.py:118`.
 Scope note for the maker: X29 authorizes `ui/crawl_runner.py` as the only new source file; the in-place files are those D-142 names. If the "approval's allowance" for an empty wall-clock field needs a helper outside that list (`core/consent.py` or `stages/explore_consent.py`), ask for the list to be widened by a DECISIONS entry; do not edit them unasked. Not built: resume from the saved frontier. Unit not built; this fold authorizes it to PASS only with its own checker verdict.
+
+## 2026-11-23 — New unit `store-public-keys`: the store's secret gate honours `PUBLIC_ENV_KEYS` (D-143)
+
+Source: Umesh, chat, 23 Nov 2026; decision entry D-143. The facts below come from two read-only checks by the maker's agents (no test was run); the checker rules on each point.
+
+Owner words, verbatim:
+> "go with the  recommended way" (23 Nov)
+
+What he was replying to (the maker's summary of its own message, not his words): two routes. Route 1, recommended: a small code fix, so that the store gate lets through only values already written as public in code (today one, the Pathlynks login page address), with the gate unchanged for passwords and emails, and then the same copy run again. Route 2: he creates the project on the site himself.
+
+- Maker ask: write the criterion for unit `store-public-keys`. The maker builds only what the contract then says.
+- Approved scope (D-143): in-place edits in `store/mongo_routes.py` (`repo_redactor`), `core/env.py`, `browser/secrets.py` (only to share the one rule), and tests. No new source file. No key is added to `PUBLIC_ENV_KEYS`.
+
+Facts (read in code on 23 Nov):
+1. The document gate `MongoBackend._guard` (`store/mongo_backend.py:62-70`, called at lines 106, 121, 128, 192, 204, 218, 235) and the blob gate `_vet` (`store/blobs.py:118`, run at 168 and 220) refuse a write whose key or text contains any value from `repo_redactor` (`store/mongo_routes.py:189-198`).
+2. `repo_redactor` holds: every non-empty repo `.env` value (only when the file exists), every stored credential (labelled `KEY@store`, `core/env.py:261-264`), every stored browser-session value of 8 or more characters (`browser/profiles.py:200-224`), the Mongo URI, and `extra`.
+3. `PUBLIC_ENV_KEYS` (`core/env.py:289`, AT-086) holds one key, `PATHLYNKS_USER_LOGIN_URL`. Its docstring says only `SecretStore.public_values()` reads it and every other masking path stays strict (C5). In fact `providers/litellm_provider.py:56-63` also skips those keys by name in the model-prompt gate.
+4. The rule the browser side uses (`browser/secrets.py:264-275`): a value is public only when it sits under a public key and under no other, non-public key.
+5. Effect seen on 23 Nov: `store migrate --project pathlynks --only projects,credentials --apply` wrote 65 of 68 entries. The `projects` row, the cases document and one bench document were refused, because each holds the project's `base_url`, which equals that `.env` value. The tool printed no reason (`store/migrate_state.py:146-155` reports only "refused").
+
+Points for a ruling:
+1. **The rule.** `repo_redactor` leaves out a repo `.env` value whose key is in `PUBLIC_ENV_KEYS`, only when the same value sits under no other, non-public `.env` key. Maker's question: must the "no other key" test also cover stored credentials and stored session values, so that a value also held as a stored credential or session value stays refused? The maker reads yes.
+2. **Stored credentials under a public key name.** A stored credential is labelled `KEY@store`. Maker's reading: this rule never makes a value from the credential store public, whatever its key name, because that store holds what a person entered as a credential.
+3. **What must stay refused,** each with a falsifier: every other `.env` value; a stored credential; a stored session value; the Mongo URI; a public-key value that also sits under a non-public key.
+4. **Both gates or one.** A change in `repo_redactor` reaches the document gate and the blob gate alike. Maker's reading: intended. The checker rules whether the blob gate should keep the strict list.
+5. **One rule, one place.** The rule exists in `browser/secrets.py` today. The maker would share one function and not write the rule twice (design rule: one concept, one place). `core/env.py` is at the file-size limit, so where the shared function sits is the maker's to solve inside the three approved files.
+6. **The docstring** of `PUBLIC_ENV_KEYS` lists, after the change, every path that reads it. It is already inaccurate about the model-prompt gate.
+7. **A refusal names its reason.** Not asked for by Umesh. The migrate tool prints "refused" with no cause, which cost a diagnosis run. Maker's proposal: outside this unit, a candidate for the owner.
+8. **Check depth.** A secret gate is loosened. The maker reads that as a dual check with a `dual-trigger: security` line on `store/mongo_routes.py`; the checker says whether that holds and which line it cites.
