@@ -104,3 +104,11 @@ Red on a real detached worktree of origin/master `33a27f8a` (run alone, Git Bash
 | Baseline | Node id | Msg hash | Cause (one line) | Ticket |
 |---|---|---|---|---|
 | 33a27f8a | tests/test_browser_use_pin_telemetry.py::test_f2_no_telemetry_client_or_cloud_sync_is_constructed_by_an_agent | 45fab50719d7 | `AttributeError: 'NoneType' object has no attribute 'strip'` at test line 58 (a subprocess output is None); red with Git Bash on PATH too, so not the WSL-bash cause of the r9 note | none yet |
+
+## r14 note (2026-11-23, 6c on master 070e3f55, scoped basis D-144): inventory-crawl bound test, load/pace-sensitive
+
+Red on origin master `33a27f8a` with the same failure (crawl STOPPED_BOUND at 240.6 s with 75 of about 78 actions; log `scratchpad/inv-tmp/a.log`). On head `070e3f55` it passed once (crawl 238.1 s, 78 actions) and failed once (242.1 s, 74 actions) at the same per-action pace (about 3.05-3.27 s/action on both commits). It is also red in the one full run on `4b33b425` (free commit 459 MB), and passes alone when the box is quiet. Load/pace-sensitive, NOT a code defect: the bound is `240 * timing_scale()` (tests/test_crawl_inventory_live.py:52) and the crawl needs about 238 s here, so about 5% pace jitter flips it. Hash = first 12 hex of sha256 over the first assertion line `AssertionError: wall_clock_s` only (the following `E` lines carry a timestamp and a repr, so they are left out).
+
+| Baseline | Node id | Msg hash | Cause (one line) | Ticket |
+|---|---|---|---|---|
+| 33a27f8a | tests/test_crawl_inventory_live.py::test_a_logged_in_crawl_maps_every_route_and_names_the_one_it_refused | ee2c92109884 | thin wall-clock bound (240 s * timing_scale) vs a crawl of about 238 s; fails on origin master too; evidence scratchpad/inv-tmp/a.log; load/pace-sensitive, not a code defect | none yet |
