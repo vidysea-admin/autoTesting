@@ -93,7 +93,8 @@ def test_a_body_button_with_the_header_buttons_name_is_pressed_on_every_page(
         tmp_path: Path, site: Any) -> None:
     """(a)(4)(i): not chrome, so never shared: a "Notifications" button inside <main>."""
     pages = {p: page(f"<main><h1>Screen {p}</h1><a href='/a'>Page A</a>"
-                     f"<button type='button' onclick=\"b('note{p}')\">Notifications</button></main>")
+                     f"<button type='button' onclick=\"b('note{p}')\">Notifications"
+                     "</button></main>")
              for p in ("/", "/a")}
     s = site(pages)
     run(tmp_path, s, "depth-body")
@@ -193,8 +194,9 @@ def test_an_overlay_met_on_return_is_closed_once_and_the_rest_is_tried(
         tmp_path: Path, site: Any) -> None:
     """(c)(5): control A opens a tour overlay (Next, Skip) that the server shows again on a
     return. The server's first beacon is the close (a Skip), then B and C were pressed (the tour's
-    own screen is explored later, so Skip arrives again from it); the screen ends `explored`; no "lost this screen" NAVIGATION issue; the close is
-    an edge whose reason says `overlay closed on return`, counted in `overlays_closed`."""
+    own screen is explored later, so Skip arrives again from it); the screen ends `explored`; no
+    "lost this screen" NAVIGATION issue; the close is an edge whose reason says
+    `overlay closed on return`, counted in `overlays_closed`."""
     s = tour_site(site)
     crawl, store = run(tmp_path, s, "depth-tour")
     assert beacons(s)[0] == "skip" and {"B", "C"} <= set(beacons(s))  # the close, then B and C

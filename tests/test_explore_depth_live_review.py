@@ -47,7 +47,8 @@ TWO_FORMS = ("<main><h1>Two forms</h1><form method='post' action='/save'>"
              "<button type='submit'>Search</button></form></main>")
 
 
-def test_a_screen_the_submit_took_away_stops_the_typing(tmp_path: Path, site: Any) -> None:
+def test_a_screen_the_submit_took_away_stops_the_typing(
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(b)(6) lost_screen: once the first form is saved the server shows another page at "/"
     for good, so the crawl cannot return. The second form is NOT typed into (no fill edge on its
     field, nothing sent to /second), the first form is recorded submitted, and the loss is filed."""
@@ -85,7 +86,7 @@ SHIFT = ("<main><h1>Profile</h1><form method='post' action='/save'>"
 
 
 def test_a_form_inserted_above_does_not_change_which_submit_is_pressed(
-        tmp_path: Path, site: Any) -> None:
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(b)(1) "the submit button of the HTML form that holds the fields the crawl typed": a cookie
     form is inserted at the TOP of the page when the first field is typed, so the profile form is
     no longer `document.forms[0]`. The first thing the server receives is the profile form."""
@@ -111,7 +112,8 @@ ONLY = ("<main><h1>Only</h1><form method='post' action='/only'>"
         "<button onclick=\"b('cancel2');return false\">Cancel</button></form></main>")
 
 
-def test_the_save_is_pressed_not_the_cancel_that_comes_first(tmp_path: Path, site: Any) -> None:
+def test_the_save_is_pressed_not_the_cancel_that_comes_first(
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(b)(1): `<button>Cancel</button>` has no type, so it IS a submit button to the HTML spec;
     the crawl presses the Save before it, the server gets the form, and a form with nothing but a
     Cancel is recorded `no_submit_control` and nothing is sent (the conservative reading)."""
@@ -138,7 +140,7 @@ CLEARED = ("<main><h1>Signup</h1><form method='post' action='/save'>"
 
 
 def test_a_form_whose_values_a_navigation_cleared_is_not_submitted(
-        tmp_path: Path, site: Any) -> None:
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(b)(2) "with the typed values still in them": typing in City sends the page to /elsewhere;
     the crawl gets back to a form whose fields are empty. Pressing Save would send a form with
     only the later values, so it is not pressed: `lost_screen`, the closest of the closed set."""
@@ -165,7 +167,8 @@ STEPS_JS = ("function closeTour(){var v=document.getElementById('veil');if(v)v.r
             f"{json.dumps(STEP_ONE)});}}")
 
 
-def test_the_tour_step_returned_to_is_not_closed_over(tmp_path: Path, site: Any) -> None:
+def test_the_tour_step_returned_to_is_not_closed_over(
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(c)(4) last sentence: "Next" moves the open tour to step two ON THE SAME PAGE (no reload).
     Returning to the step-one screen finds the same page with another overlay; closing it would end
     the very state the return is after. Every close the crawl made is from the page that has no
@@ -185,7 +188,7 @@ def test_the_tour_step_returned_to_is_not_closed_over(tmp_path: Path, site: Any)
 
 
 def test_a_page_scoped_aside_button_is_shared_by_name_as_the_contract_says(
-        tmp_path: Path, site: Any) -> None:
+        tmp_path: Path, site: Any) -> None:  # noqa: F811
     """(a)(1) "an element ... inside a `<header>`, `<nav>` or `<aside>`" is chrome, and (a)(4)
     "Known limit, stated not hidden: a chrome button with an unchanged name whose effect depends on
     the screen is pressed once only". Two pages each have an `<aside>` button "Mark complete" that

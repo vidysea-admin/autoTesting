@@ -1,4 +1,4 @@
-"""X28(b) (D-141) review fixes: what a form's submit does when the page is not as the typing left it.
+"""X28(b) (D-141) review fixes: a form's submit when the page is not as the typing left it.
 
 Stubbed session (`depth_fake.DepthPage`); the page's own record of what a form carried
 (`page.requests`) is the ground truth. Each test is falsifiable both ways.
@@ -70,7 +70,7 @@ def test_a_cancel_like_button_before_the_save_is_not_the_submit(tmp_path: Path, 
 
 def test_a_form_with_only_a_cancel_like_button_has_no_submit_control(tmp_path: Path) -> None:
     """(b)(1)/(6), the conservative reading (a contract question): a Cancel is not pressed as the
-    form's submit, so the form is recorded `no_submit_control` and the click loop keeps the button."""
+    form's submit, so the form is recorded `no_submit_control`; the click loop keeps the button."""
     def seed(page: DepthPage) -> list[dict[str, Any]]:
         return [*_fields(0, "x"), _submit(0, "c", "Cancel")]
 
