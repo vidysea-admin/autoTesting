@@ -11,7 +11,12 @@ product. Every other stage replays what a human authored.
 under D-029 (X10-b), D-118 (X12 guidance carve-out), and D-134, D-135, D-136 (2026-11-14: typing on
 declared test accounts X21, AI-written typed values X19-X20, the saturated stop X22, memory safety
 X23-X25; X4, X5, X10-b, X12 and X18(e) amended in place), and D-137 (2026-11-22 fold: X21(a) and
-(d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26).
+(d)(2), X19(l)-(n), X20(g)-(k), X23 note, X26), and D-138 and D-139 (2026-11-22: X27, the opt-in
+view-only guard), and D-140 (2026-11-22: X27(o) case runs refused on a guarded project, X27(p)
+out-of-limit requests stopped at the network; X27(a), (d), (h), (i), (j), (m), (n) amended in place),
+and D-141 (2026-11-22: X28, the three crawl-depth fixes: shared page chrome pressed once, a filled form's
+submit pressed right after its fields, an overlay met on return closed once; X10-b's last paragraph
+amended; one point held for Umesh in X28(b)(5)).
 
 ## Purpose
 
@@ -157,7 +162,9 @@ when ALL FOUR hold, each alone being a refusal:
 Typed actions are first-class crawl actions: each records an edge (`FILL`/`SELECT`,
 `SAME_SCREEN` or `NAVIGATED`) and counts toward `max_actions` and the per-node cap (X4 binds
 typing exactly as it binds clicks). The click loop still runs after the pre-pass, so a filled
-form's submit is exercised under the same X5 matrix as before. The verify grep's exception is
+form's submit is exercised under the same X5 matrix as before. **Amended 2026-11-22 (D-141):** a
+filled form's submit is no longer left to the click loop: it is pressed right after the form's fields
+(X28(b)), under the same X5 matrix and the same typing gate. The verify grep's exception is
 exactly `explore_typing.py` — no other module may import or re-implement the typing behaviour
 (one concept, one place).
 
@@ -517,7 +524,11 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   item 4. *Re-derive:* for each form below, one regression test over `outbound(t)` of (g) with a
   stub redactor that has no declared secrets, asserting `outbound(t) != t` (the text "changes",
   so (h)-(k) apply to it) and that the digits or address do not survive in what the stub provider
-  receives; one mutation per form (remove its pattern, the test goes red). The check lives in
+  receives; one mutation per form (remove its pattern, the test goes red). **The mutation deletes that form's
+  pattern or branch from `stages/synthetic_guards.py` alone, with `core.redact.mask_pii` as shipped;
+  a test that stays green with that code removed does not count for the form, and the form then has
+  no (m) test** (clarified 2026-11-22, review point 7: the address-variant tests passed with
+  `_strip_format` removed because `mask_pii` already masked those variants). The check lives in
   `stages/synthetic_guards.py` and runs in the outbound mask after `mask_pii`: (g)'s
   `outbound(t)` becomes `extra_mask(core.redact.mask_pii(redactor.scrub(t)))`, where `extra_mask`
   is the function in that module that masks the forms below (the maker names it), and a text
@@ -541,21 +552,34 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   rule". This criterion is written to the meaning in the amendment brief, not to the text of the
   option. Umesh or the maker may contest it by feedback, and the checker re-reads it if the option
   text turns up.]** A *per-record screen* is one record page (one student profile, one lead, one
-  application), recognised by EITHER (1) a record id in the screen's URL path, which in this
+  application), recognised by ANY of (1) a record id in the screen's URL path, which in this
   system is a `{id}` segment in the node's `url_template` (X3: `/students/42` is
-  `/students/{id}`), OR (2) a person-name-shaped title: two or more words, each starting with a
+  `/students/{id}`), (2) a person-name-shaped title: two or more words, each starting with a
   capital letter and containing only letters, apostrophes or hyphens, optionally led by one of
-  `Edit`, `View`, `Profile`, `Details`, `Update` (`Priya Sharma`, `Edit Priya Sharma`). On such a
+  `Edit`, `View`, `Profile`, `Details`, `Update`, or by one capitalised word and a `:`, `-`, `–` or
+  `|` (`Priya Sharma`, `Edit Priya Sharma`, `Student: Priya Sharma`), OR (3) a person in the path:
+  the last segment of the screen's URL path is a slug of two or more words joined by `-` or `_`
+  (letters and digits only) and every one of its words occurs in the title, case-insensitively and
+  as a whole word (`/students/priya-sharma` with `Student: Priya Sharma`; (2)'s prefix and (3) added
+  2026-11-22, review point 6, D-135 and D-137: never a person's name). On such a
   screen the title is not sent to the model, not even when (g) leaves it unchanged, and the
   screen's route pattern (the node's `url_template`, for example `/students/{id}`) is sent in its
-  place, passed through the same `outbound` mask; the call still happens and every other part of
+  place, passed through the same `outbound` mask (for (3), the path with its slug segment replaced by
+  `{slug}`, so the name does not travel in the route either); the call still happens and every other part of
   the payload is as before. On every other screen (h) applies unchanged. **Falsifiable (stub
   provider):** a form on `/students/42` titled `Priya Sharma` sends a prompt that contains
   `/students/{id}` and not `Priya Sharma`; the same form on `/students/42` titled `Student profile`
   also omits that title (the URL alone is enough); the same form on `/profile` titled `Priya Sharma`
   omits the title and sends `/profile` (the name shape alone is enough); a form on `/students`
   titled `Students` still sends `Students` (the other direction); a form on `/students/{id}` whose
-  route pattern itself changes under (g) sends neither. This replaces the accepted-limit sentence
+  route pattern itself changes under (g) sends neither. **Added 2026-11-22 (review point 6):** a form
+  on `/students/priya-sharma` titled `Student: Priya Sharma` sends `/students/{slug}` and neither
+  `priya-sharma` nor `Priya Sharma`; the same title on `/profile` is omitted and `/profile` is sent
+  (the prefix does not hide the name shape); **the other direction:** a form on `/students` titled
+  `Students`, and one on `/students/new` titled `New student` (one-word slug, no whole-word match
+  for a name), still send their titles. A slug page that is not a person, `/courses/data-science`
+  titled `Data Science Courses`, also loses its title: the cost of a rule that cannot tell a course
+  from a person, accepted because a withheld title is not a leak. This replaces the accepted-limit sentence
   of (l) for per-record screens only: a name in an aria-derived label, or in a short select's
   options, is still not covered.
 - **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
@@ -569,15 +593,34 @@ reaches a field. Judged with stubs.
   field, ends up on `autotester.invalid` (case-insensitive; the local part is kept). **Falsifiable:**
   a stub reply `jane@gmail.com` is typed as `jane@autotester.invalid`; a non-address value in an
   email-type field is typed as an address on `autotester.invalid`; no typed string anywhere in the
-  crawl's edges contains an address on another domain.
+  crawl's edges contains an address on another domain. **Encoded forms (amended 2026-11-22,
+  review point 3; `serves:` O7, D-135, D-137 item 4).** A value is judged on its decoded text as well,
+  decoded as (j) decodes (HTML entities, percent-encoding, `\xNN` and `\uXXXX` escapes, at most 3
+  rounds), with the full-width at sign `＠` (U+FF20) read as `@`. When the decoded text holds an
+  address that is not on `autotester.invalid`, the typed value is the decoded text with every
+  address rewritten (the encoded real address is never typed); when no address appears after
+  decoding, the value is typed as it is. **Falsifiable, one test each:** `jane%40gmail.com`,
+  `jane\x40gmail.com`, `jane@gmail.com`, `jane&#64;gmail.com`, `jane&#x40;gmail.com`,
+  `jane&commat;gmail.com` and `jane＠gmail.com` are each typed as `jane@autotester.invalid` with no
+  `gmail.com` anywhere in the string; **the other direction:** `R&D`, `Tom &amp; Jerry`, `100%` and
+  `50%25 off` are typed unchanged.
 - **(b) Phone.** A phone field (type `tel`, or a name/label naming phone or mobile) is typed with
   the field's own existing value when it has one, else `0000000000` — never a model value and never
   any other number. The existing value is the account's own data (D-134) and is NOT sent to the model
   (X19(c)). **Falsifiable:** a stub reply `9876543210` for an empty phone field is typed
   `0000000000`; a field holding `9123456789` is typed `9123456789`.
-- **(c) Length.** Every typed value is at most the field's declared `maxlength`. The cap never
+- **(c) Length.** Every typed value is at most the field's declared `maxlength`, and at most **200
+  characters** when the field declares no `maxlength` or declares a larger one (amended 2026-11-22,
+  review point 4: the prompt asks for under 80 characters and nothing enforced it; "over-long value"
+  is what this criterion's own opening says a provider may never get into a field). The cap never
   breaks (a): a capped email still ends on `autotester.invalid` (the local part is shortened), and
   if the cap leaves no room for one the field is skipped rather than typed with another domain.
+  **Falsifiable:** a stub reply of 500 characters for a field with no `maxlength` is typed at 200
+  characters or fewer; with `maxlength` 1000 also at 200 or fewer; with `maxlength` 50 at 50 or
+  fewer; **the other direction:** a 150-character reply for a field with no `maxlength` is typed
+  whole. The non-ASCII half of the same review point is declined: (g)-(j) already catch the Unicode
+  forms that matter (digits, hosts, markup), and stripping non-ASCII would corrupt legitimate
+  names and a value a form accepts, which D-135 did not ask for.
 - **(d) Cache.** Values are cached per form, keyed by a hash of the field set (the same fields X19(c)
   sends, not the values), in the crawl directory under `projects/<slug>/crawl/<crawl_id>/`. The
   second occurrence of the same form in one crawl types identical values and makes no provider call.
@@ -623,12 +666,33 @@ reaches a field. Judged with stubs.
   `98765​43210`, `98765–43210` and `９８７６５４３２１０` typed into a free-text field are each
   typed with no digit other than `0`. **The other direction:** `Grade 9`, `Room 4 / Floor 2` and
   `Q4 2026` are typed unchanged (fewer than 8 digits).
+  **More separators (amended 2026-11-22, review point 3; D-137 item 4).** `,`, `;`, `|`, `*`, `\`
+  and the letter `x` or `X` also separate the digit groups of a run, with one condition that the
+  older separators do not have: the groups on **both sides** of such a character must each hold at
+  least 2 digits (so a list of single digits or a size such as `3x4` is not a run). **Falsifiable,
+  one test per character:** `98765,43210`, `98765;43210`, `98765|43210`, `98765*43210`,
+  `98765\43210`, `98765x43210` and `98765X43210` typed into a free-text field are each typed with no
+  digit other than `0`. **The other direction:** `1,2,3,4,5,6,7,8`, `Grade 9, Room 4`, `10,000`,
+  `5,00,000` and `3x4` are typed unchanged. `:` is **not** added (clock times and ratios such as
+  `10:30:45:12` would be zeroed): a stated limit, not covered, so `98765:43210` is typed as it is.
+  An accepted cost: `1920x1080` and `10,00,00,000` read as numbers of 8 or more digits and are zeroed.
 - **(h) The ISO-date exemption is for real dates only (AT-1449).** `serves:` O7. A value of the
   shape `dddd-dd-dd` is left alone only when it is a valid calendar date (year 1900 to 2100, month
   01 to 12, a day that exists in that month); `9123-45-67` and `1234-56-78` (8 digits, dialable in
   SG and HK) are zeroed by (g)'s rule like any other 8-digit run. **Falsifiable:** `2026-11-14`
   and `2024-02-29` stay; `2026-13-40`, `2025-02-29`, `9123-45-67` and `1234-56-78` become eight
-  zeros with their separators handled as (g).
+  zeros with their separators handled as (g). **A date stands alone (amended 2026-11-22, review point
+  2: confirmed as inside (g) and (h) as written, which say "a value of the shape" and "like any other
+  8-digit run", and now made unambiguous).** The exemption holds only when the date is not joined, by
+  the separators of (g), to another digit group; joined, the whole run is judged by (g). Two groups
+  may sit beside a date without joining it: another valid ISO date (`2026-11-14 2026-12-01`) and a
+  clock time of the form `HH:MM` or `HH:MM:SS`, hours 00-23, minutes and seconds 00-59
+  (`2026-11-14 09:30`, `2026-11-14 09:30:15`). **Falsifiable:** `9876-2026-11-14`,
+  `98765 2026-11-14`, `+91 2026-11-14`, `2026-11-14 98765` and `2026-11-14/98765` are each typed with
+  no digit other than `0` (the `+` may stay or go); `2026-11-14`, `2026-11-14 2026-12-01`,
+  `2026-11-14 09:30` and `DOB 2026-11-14, Grade 9` are typed unchanged. **Not decided here:** a
+  valid date written `15/08/2005`, `15.08.2005`, `15-08-2005` or `08/15/2005` stays zeroed as (g)
+  says; whether to exempt it is a HUMAN_GATE (inbox 2026-11-22, review point 5).
 - **(i) URL forms (AT-1449).** `serves:` O7. Today a URL is rewritten onto `autotester.invalid` only
   when it has `scheme://` or a leading `www.`. After this, in every typed free-text value, a host
   in each of these forms is rewritten onto `autotester.invalid` (the path may stay) and no real host
@@ -640,7 +704,13 @@ reaches a field. Judged with stubs.
   (`example%2Ecom`, `example&#46;com`) counts as its decoded self. **Falsifiable:** each form above
   is typed with no host other than `autotester.invalid`; **other direction:** `v1.2.3`, `3.5 GPA`,
   `e.g.`, `Dr. Singh` and a file name with a common document or image extension (`resume.pdf`,
-  `photo.png`, `notes.txt`, `data.csv`) are not rewritten.
+  `photo.png`, `notes.txt`, `data.csv`) are not rewritten. **International hosts (amended 2026-11-22,
+  review point 3):** a label may be Unicode letters or digits and hyphens (an IDN), the TLD may be
+  Unicode letters or an `xn--` punycode label, and the dot may be `.`, `。` (U+3002), `．` (U+FF0E)
+  or `｡` (U+FF61), so a host that is not ASCII is no way round. **Falsifiable:** `bücher.de/pay`,
+  `пример.рф`, `xn--bcher-kva.de`, `example。com` and `еxample.com` (Cyrillic `е`) are each typed
+  with no host other than `autotester.invalid`; **other direction:** `Dr. Müller`, `résumé.pdf` and
+  `v1.2.3` are not rewritten.
 - **(j) Encoded markup (AT-1449).** `serves:` O7. Today the `<`/`>` guard sees the raw characters
   only. After this, a value is guarded (X20's existing outcome for markup: the field's rule value
   instead) when, after decoding HTML entities (named, decimal and hex, applied until stable, at
@@ -655,8 +725,30 @@ reaches a field. Judged with stubs.
   `stages/synthetic_values.py` calls it from `guard_value` and stays at or below 300 lines; `doctor`
   (design rules) passes; X20(a)-(f) and every X19 criterion hold unchanged (the earlier tests stay
   green).
+- **(l) No typed value is a secret placeholder (amended 2026-11-22, review point 1; C5 in
+  `qa/contracts/core-invariants.md` and the Credentials section of `CLAUDE.md`: a secret is
+  substituted only from a stored step, never from text a model wrote).** `serves:` O7. A value
+  that the crawl's typing path would pass to `session.fill`, whatever its source (a model reply, the
+  per-crawl cache of (d), a replay or re-issue of a recorded value, or the rule table), is checked
+  **last, on the final string after every other guard and the cap**, and when it contains `{{` it is
+  not typed: the field takes its rule value (the outcome (j) gives markup), and the placeholder
+  resolver is never reached for it. The test is on the two characters, not on the exact placeholder
+  shape, so a near miss that a looser resolver might one day accept stops too. A cache row that holds
+  `{{` counts as a cache miss (the form is asked again or takes the rule values, X19(b), (e)), and a
+  recorded value that holds `{{` is not re-issued. The guard may live in `synthetic_values.py`,
+  `synthetic_guards.py` or at the typing seam in `explore_typing.py`; the criterion is judged on
+  what reaches `session.fill`. **Falsifiable (stub provider, stub session whose `fill` records its
+  argument, stub secrets whose `resolve` counts its calls):** a reply `{{SECRET:PATHLYNKS_USER_PASSWORD}}`
+  for a free-text field, a reply `Use {{SECRET:K}} here`, `{{secret:k}}` and a bare `{{` are each not
+  typed and `resolve` is called 0 times for them; a cache file seeded with `{{SECRET:K}}` for a form
+  types no `{{` and calls `resolve` 0 times; a recorded value `{{SECRET:K}}` is not replayed (`fill`
+  never receives it); a test that puts the check ahead of a later rewrite (so a rewrite could still
+  leave a `{{`) fails by mutation: the check is the last step before the value leaves the guard.
+  **The other direction, in the same test file:** the project's login case, run through `run_case`,
+  still fills `{{SECRET:PATHLYNKS_USER_PASSWORD}}` and `resolve` is called for it (X10-b(4), (f));
+  and `{ }`, `{x}`, `{"a": 1}` and `}}` typed as values are unchanged.
 **Verify (grep over a stubbed crawl's typed edges):** no email outside `autotester.invalid`, no
-dialable number, no value longer than its field's `maxlength`.
+dialable number, no value longer than its field's `maxlength` or 200 characters, no `{{`.
 
 ### X21 — Typing under a production approval needs the project's `crawl_typing` declaration
 (D-134 rule 1, Approved-by Umesh 2026-11-13. This amends D-029's dev-only condition and the last
@@ -824,6 +916,614 @@ Judged with a stubbed session; nothing here depends on the real machine.
   with X7's recovery and the crawl continues; a dead browser still ends the crawl as X24; a
   `NavigationRefused` is still `OFF_DOMAIN_REFUSED`. One test each.
 
+### X27 — A project can declare a view-only guard, and a guarded crawl cannot write
+(D-138 and D-139, Approved-by Umesh 2026-11-22: "hnn guard ka tareeka thik hai, bana do"; and D-140,
+Approved-by Umesh 2026-11-22: "haan teeno, bana do", which adds (o) and (p); unit
+`erp-view-guard`; `serves:` O4, an honest crawl, and D-053's rule that the supplied account is the
+scope. This adds a second, harder layer under X5 for a project whose target holds real staff, money
+approvals and real mail. X5's name-based deny-list is D-016's accepted limit: most write buttons on
+that target are plain click buttons whose names match no word. This criterion stops the write at the
+browser instead of guessing at the button.) **Criticality: HIGH.** It is a safety guard on a
+production target; D-139 names it a dual-check unit (`dual-trigger: security`), and removing or
+weakening any of (a)-(p) is a CRITICAL amendment (a human decides), never routine.
+**How it is judged (all of it, no live site).** A local fixture server that counts, by method and
+path, the requests it actually receives, plus a second fixture host and a minimal websocket
+endpoint that count what they receive, driven by a real Chromium through `BrowserSession`
+(X3's precedent). **The fixture server's own count is the ground truth.** A guard that counts a stop
+and still lets the request out must fail, so no sub-criterion below is proven by the guard's own
+counters alone. Each is falsifiable both ways: the thing is stopped, and the neighbouring thing that
+must still work is not. **Scope.** (a)-(n) and (p) govern crawls: the CLI crawl, and the crawl a UI
+Explore route starts. (o) governs ordinary case runs: on a project that declares the guard they are
+refused, at every entry point. `run_case` itself (E5) is unchanged by X27: it still performs exactly
+a case's steps, and the crawl still uses it for the project's login case. Role probes, the
+cross-role runner and the manual login (`autotester login`, a human signing in) are not ordinary case
+runs and are unchanged by X27; (o)'s caller inventory pins that.
+- **(a) Declaration: opt-in, per project; an undeclared project is unchanged.** One project field,
+  `Project.view_only_guard`, default `None`. `None` (absent, or `null` in the file) means no guard
+  and is omitted when the project is saved, never written as an empty object, so a project file that
+  never declared it loads and saves byte-identically (the pinned pre-G11 fixture,
+  `tests/test_multi_role_schema.py`). When declared it is a schema model (C1, `extra="forbid"`) with
+  three keys: `allowed_paths` (a non-empty list of path prefixes), `excluded_paths` (a list, default
+  empty), `refused_names` (a list of regular expressions, default empty). An unknown key is rejected
+  at load. **Regression check, its own test:** the same fixture crawl run for a project that does not
+  declare it behaves exactly as today in every respect (c)-(p) names: a POST fired by the fixture page
+  reaches the fixture server, a download is not cancelled by the guard, a page outside any path is
+  crawled and its document request reaches the fixture server (p), a button no default word matches
+  is pressed, an ordinary case run starts (o), the crawl summary has no guard section (it reads as not
+  declared), and the CLI summary line is byte-identical. The same test with the field declared flips
+  each of those.
+- **(b) Every entry point applies it, and a self-contradicting declaration is refused when the
+  project loads.** The CLI crawl command and the UI Explore route both read the declaration from the
+  project and pass it to the crawl; no entry point can start a crawl on a declaring project without
+  it, and none has its own switch to turn it off. A project that declares the guard together with
+  `write_policy` `test_account` or `allow_writes`, or together with `crawl_typing: true`, fails to
+  load, with a message that names both fields and says they contradict. (The guard is view-only, so a
+  policy that allows form submits or typing, even though a submit would be stopped, is a declaration
+  nobody can mean.) A guard with `write_policy` `read_only` (also the default when the field is
+  absent) and `crawl_typing` `None` or `false` loads. Also refused at load, each with a message naming
+  the key: an empty `allowed_paths`; a path that does not start with `/` or contains `?`, `#` or a
+  `..` segment; a `refused_names` entry that is not a valid regular expression or that matches the
+  empty string (it would refuse every control). The check is made again where the crawl starts, so a
+  policy built in code with `synthetic_typing` true or a writing `write_policy` is refused under (h)
+  and no action is taken. **Falsifiable:** each refused combination fails to load and a crawl on a
+  hand-built violating policy takes no action; each allowed combination loads and crawls.
+- **(c) The method stop: only GET, HEAD and OPTIONS leave.** Once armed (d), every request the
+  browser makes whose method is not GET, HEAD or OPTIONS is aborted before it leaves the machine,
+  to **every host**, not only the project's allowed domains (a write to any host is still a write
+  made by the crawl). The test is an allow-list on the method, so an unusual or lower-case method
+  (`patch`, `PROPFIND`) is stopped; GET, HEAD and OPTIONS pass. It covers every way a page sends a
+  request: `fetch`, `XMLHttpRequest`, a top-level form POST (also with `target=_blank`), a form POST
+  inside an iframe, `navigator.sendBeacon`, and a POST that a page fires while it is being left.
+  **Falsifiable (fixture count):** a page that sends POST, PUT, PATCH, DELETE, lower-case `patch` and
+  `PROPFIND` by each route above leaves the fixture server's count for each at 0 while the same page's
+  GET, HEAD and OPTIONS reach it (count at least 1); the same POST to the second fixture host, which is
+  not in the project's `allowed_domains`, is also at 0.
+- **(d) When it arms; the login case still works; once armed it stays armed.** With a login case,
+  the guard is installed before the login case's first request (h) but lets that case's own requests
+  through, and is armed when the login case has finished and **before the first action the crawl
+  itself originates**; there is no gap between the two. With no login case it is armed before the
+  first navigation. The path stop (p) arms at the same moment as the method stop and never earlier,
+  so the login case may pass through a page outside the limit (a sign-in redirect) and (j)(3)
+  covers where it lands; the login case itself is not an ordinary case run under (o). **Falsifiable:** the login case's POST reaches the fixture server (count 1) and
+  the login works; a POST fired by the post-login page after the case ended, and the first POST the
+  crawl causes, are at 0; with no login case, a POST the seed page fires as it loads is at 0. Nothing
+  disarms it: after an X7 recovery (back, the node's own URL, `base_url`) and after a re-login form
+  is met, a POST is still at 0. A crawl that ends at the login wall (X18) never arms and never needs
+  to.
+- **(e) It holds for every page, popup, tab and frame, and no other request hook is a way round.**
+  The stop is on the whole browser context, not on the first page. **Falsifiable:** a POST fired by a
+  popup opened with `window.open`, by a tab opened with `target=_blank`, by a page created after
+  arming, by an iframe and by a dedicated worker is at 0 in each case. With the existing role-probe
+  request hook (`HopWatch`) attached to the guarded page, a top-level form POST is still at 0: a
+  page-level handler that sends a request itself must not reach the network ahead of the guard.
+- **(f) A service worker is not a way round.** A guarded session runs no service worker: registration
+  is blocked, and a worker that an earlier unguarded session registered in the same browser profile
+  neither handles nor sends a request. **Falsifiable:** a first session without the guard registers a
+  worker that forwards a page's POST; a second, guarded session on the same profile directory loads
+  that page and its POST is at 0; a page that tries to register a worker in the guarded session gets
+  none.
+- **(g) Websockets are refused, not trusted.** The installed Playwright is 1.62.0 (`uv.lock`), which
+  has `route_web_socket` on both the page and the context (checked in the installed package), so
+  refusal is required here, not optional. After arming, no frame that a page sends over a websocket
+  reaches a server: a socket opened after arming is refused so the fixture's endpoint sees no
+  handshake, and a socket the login page opened earlier carries no page-to-server frame once armed.
+  Each refused socket is counted. If the websocket stop cannot be installed, (h) applies. The report
+  never says view-only for a transport the guard did not stop (m). **Falsifiable:** fixture endpoint
+  handshake count 0 and frame count 0 after arming, in both the new-socket and the earlier-socket
+  case; before arming (the login page) the same socket works.
+- **(h) Fail closed.** Every part of the guard (the request stop, the websocket stop, the
+  service-worker block, the download stop (k), the path stop (p)) is installed and confirmed active **before the first
+  browser navigation of any kind**, the login case's included. If any part cannot be installed or
+  confirmed, or the declaration or policy fails the check made at start (b), the crawl takes **no
+  action at all**: no navigation, no click, no login case. It closes the browser and ends non-completed
+  (status `aborted`) with a stop reason that carries the code `view_only_guard` and names the part
+  that failed, and the crawl summary's stop-code list gains `view_only_guard`. A request handler that
+  raises at run time aborts the request instead of letting it through, and counts it as stopped. A
+  context or page the session creates again during a crawl is guarded before any action on it, or the
+  crawl ends under the same code. **Falsifiable (fixture count and stub):** with the request route, the
+  websocket route, the path stop or the service-worker block made to raise on install, the fixture server receives
+  zero requests of any method, including the seed GET and the login case, the stop reason contains
+  `view_only_guard` and the part's name, and the crawl is not `completed`; with a handler forced to
+  raise on one POST, that POST is at 0; with a healthy install the same crawl runs to its normal stop.
+- **(i) The path limit is by whole path segments.** A path is **inside** when, after normalisation, it
+  equals or lies below one `allowed_paths` entry and does not equal or lie below any `excluded_paths`
+  entry, **at every reading of the path** (readings: below; amended 2026-11-22). Normalisation of one
+  reading: the query string and fragment are ignored; a backslash reads as a slash (what a browser
+  sends); dot segments are resolved; repeated slashes collapse; a `;parameter` suffix on a segment is
+  dropped; a trailing slash does not matter. Excluded paths are compared case-insensitively (a server may
+  ignore case), allowed paths case-sensitively, so a case variant is never read as inside by accident.
+  The limit applies by the same rule on every host the project allows. It is the one test that (j) and
+  (p) both use. **Falsifiable (table-driven,
+  with `allowed_paths` `/erp` and `excluded_paths` `/erp/admin`, `/erp/finance`):** inside: `/erp`,
+  `/erp/`, `/erp/staff/list`, `/erp/financials`, `/erp/finance-help`, `/erp/adminx`; outside: `/erpx`,
+  `/other`, `/ERP/x`, `/erp/admin`, `/erp/finance`, `/erp/finance/pnl`, `/erp/FINANCE/pnl`,
+  `/erp/./finance`, `/erp/a/../finance`, `/erp/%66inance`, `/erp//finance`, `/erp/finance;x=1`,
+  `/erp/finance?next=/erp/ok`, and, added 2026-11-22 (review point 8), `/erp/%2566inance`,
+  `/erp/%252566inance`, `/erp/%252525252566inance` (needs six decodings to settle),
+  `/erp/%252e%252e/finance` (a second decoding reads it as `/finance`, outside the allowed path),
+  `/erp/admin.`, `/erp/admin..`, `/erp/admin%20`, `/erp/finance%2e`, `/erp\finance`, `/erp.`; and
+  inside, added with them as the other direction: `/erp/staff%2520list`, `/erp/a.b`, `/erp/admin.x`,
+  `/erp/100%25`. A plain string-prefix reading fails it in both directions. **What the
+  limit does not do:** it does not stop a page's own background GET requests (an image, script,
+  stylesheet, font, or a plain `fetch`/XHR that is not a page-data request) unless their path lies
+  under an excluded path; (p) is the full rule (an inside page whose script GETs `/api/x`, outside the
+  allowed paths but under no excluded path, still loads and the GET is received). It cannot see a
+  fragment, so a product that routes by fragment (`/#/admin`) cannot be limited by path and a
+  project must not rely on it for that.
+  **Readings (amended 2026-11-22, inbox review point 8; D-139, D-140 point 3; this departs from
+  "percent-decoded once" and says so).** The ERP's server stack is not known, and a proxy and an
+  app that each decode would serve `/erp/finance` for `/erp/%2566inance`; so one decoding is not
+  enough to keep an excluded page out. A path is read as a series: **reading 1** is the path
+  percent-decoded once (the old rule, unchanged); each next reading decodes the previous one once
+  more, until a decoding leaves the text unchanged (the fixed point), **after at most 5 decodings**;
+  a path that is still changing after the 5th (a 6th would change it again, no fixed point) is
+  **outside**. Every reading is normalised as above. A path is inside only when **every reading** is
+  allowed and **no reading** is excluded. For the excluded test only, each segment of a reading
+  also loses its trailing dots and spaces (a segment left empty is dropped), because a server may
+  drop them: `admin.`, `admin..` and `admin ` (from `%20`) read as `admin`. **So the two tests now
+  differ, and this says how:** both are applied to every reading; only the excluded test strips
+  trailing dots and spaces (the allowed test does not, so `/erp.` is outside and is never read as
+  `/erp`). The maker asked that the allowed test stay at one decoding; applied to reading 1 alone it
+  would let `/erp/%252e%252e/finance` through (a double-decoding server reads it as `/finance`), so
+  it is applied to each reading, and reading 1 alone is as before. Every added reading can only add
+  a reason to stop, never remove one: a path that reading 1 calls outside stays outside. The
+  fixture server of the table's judging decodes each path to a fixed point and drops trailing dots
+  and spaces before it routes, the stack the rows suppose, so each outside row reaches the Finance
+  page (marker included) if it is let through.
+  **What is not a path (amended 2026-11-22, inbox review points 9 and 10).** The test takes a
+  string. A string that starts with exactly one `/` is a path. An absolute `http` or `https` URL
+  (the scheme in any case) is judged by its path; its host is X7's. **Any other string is not
+  judged and reads as outside the limit, not allowed and excluded**: a protocol-relative
+  `//h/erp/admin`, `blob:https://h/erp/admin`, a `data:`, `javascript:`, `file:`, `ftp:` or `ws:`
+  URL, a relative `erp/staff`, the empty string, and a string that cannot be parsed
+  (`http://[bad/erp/admin`). The test **never raises**: the `ValueError` that parsing a malformed URL
+  raises is an answer ("outside"), not an exception out of the walk or out of a link check; the
+  request handler's stop-on-raise of (h) stays as the second line. **Falsifiable (unit table, no
+  browser):** `is_inside`, `is_allowed` and `is_excluded` answer False, False, True for each string
+  above and raise for none; for `http://h/erp/staff` and `HTTPS://h/erp/staff/list` they answer True,
+  True, False; for `//h/erp/staff` they answer False, False, True (a caller that holds such a link
+  resolves it against the page first, (j)(2)).
+- **(j) The seed, the controls and the landing.**
+  1. **A seed outside the limit refuses to start.** A `base_url` (seed) whose path is not inside the
+     limit takes no action: `view_only_guard` stop reason naming the seed and the limit, as (h), zero
+     requests.
+  2. **A control whose target URL is known and lies outside is not pressed.** For a control that
+     carries its target (a link with an `href`, resolved against the page) on an allowed host, a target
+     outside the limit means zero click calls and zero requests for it; it is recorded as a refused
+     control with the reason "outside the path limit" and counted (m). A control whose target is not
+     known (a button, a script) is pressed as before and the next item covers it. An off-domain target
+     stays X7's, unchanged. **Which `href` is judged (amended 2026-11-22, review points 9 and 10):**
+     the `href` is resolved against the page first, so `//h/erp/admin` is judged as the
+     `https://h/erp/admin` it is. A resolved absolute `http` or `https` target is judged by (i). An
+     `href` that cannot be parsed or resolved (`http://[bad/erp/admin`) counts as outside: zero click
+     calls, recorded as a refused control with the reason "outside the path limit", counted, and no
+     exception out of the walk. An `href` that resolves to another scheme (`javascript:`, `mailto:`,
+     `tel:`, `data:`, `blob:`) is a script or a non-navigation, its target is not known, and it is
+     pressed as before, so a `javascript:void(0)` menu toggle still opens. **Falsifiable (fixture):**
+     `<a href="http://[bad/erp/admin">` and `<a href="//www.fixture.test/erp/finance/pnl">` get zero
+     click calls and the fixture count for that path is 0; `<a href="javascript:void(0)">` and
+     `<a href="//www.fixture.test/erp/financials">` are pressed.
+  3. **A landing outside the limit is recorded, returned from, and read for nothing.** This is the
+     second layer behind (p): (p) keeps the request for an excluded page from leaving, and this rule
+     still holds for what (p) cannot see (a client-side route change that makes no request, a page
+     whose data a script already holds, a sign-in redirect before (p) is armed) and when the network
+     stop is not in force. If an action (or the login case) ends with the document outside the limit
+     (a redirect, a client-side route),
+     the crawl records it as an out-of-limit page, runs X7's recovery (back, the node's own URL,
+     `base_url`), creates no node from it, enumerates and presses nothing on it, and stores **no
+     screenshot and no page text**: no DOM text, title, console text, response body or observation of
+     that page reaches a node, an issue or a file, because it can hold staff personal data. What is
+     kept is the count and the URL passed through the existing scrub path with its query string and
+     fragment dropped. The crawl continues.
+  **Falsifiable (fixture):** a seed at `/erp/finance` refuses to start with the fixture count at 0; a
+  link to `/erp/finance/pnl` is never clicked and the fixture sees no request for that path from the
+  crawl; a button whose click only changes the address with `history.pushState` to `/erp/finance/pnl`
+  and writes the marker text `STAFF-SALARY-MARKER` into the page with its own script (no request is
+  made, so (p) cannot see it) is recorded once, the marker string appears in nothing the crawl wrote
+  (search the whole crawl output tree), no node exists for it, and the crawl goes on to the next
+  screen; a button whose click makes the server redirect to `/erp/finance/pnl` ends the same way
+  (recorded, no node, marker nowhere) with the fixture's count for that path at 0 under (p); the other
+  direction, a link to `/erp/financials` is pressed and its page is stored. The pushState case is
+  run with the network stop in force, so this layer is proven on its own.
+- **(k) Downloads are off.** A download started by any action, from any page, popup or tab (a
+  server `Content-Disposition: attachment` reply, a link with `download`, a client-built blob), is
+  cancelled; no file is written to disk (the browser's download location and the project tree are
+  empty of it), and the stop is counted (m). It is neither an errored edge nor a product issue.
+  **Falsifiable:** a server-sent attachment, a `blob:` download and a download started in a popup each
+  leave no file anywhere under the run's directories and add one to the downloads count; the other
+  direction, a page that merely shows the same data inline is crawled normally.
+- **(l) Project-declared refused names add to the default deny-list; they never remove one.** Every
+  `refused_names` pattern is matched against a control's name the same way the default patterns are,
+  and the result is in force wherever a control may be pressed, **including a control a model ordered
+  (X12)**: a model orders controls and never chooses or performs one, and a refused name stays refused
+  whatever the order. A control that matches is not pressed (zero click calls) and is recorded as a
+  refused control with the reason "project-declared name", listed with the default refusals (X16).
+  The defaults (D-016's deny-list and X6's never-click list) stay in force with an empty declared list
+  and with any declared list; there is no key that loosens them (an `allow_*` or `remove_*` key is an
+  unknown key, refused at load under (a)). **Falsifiable:** a fixture button named `Mark Paid`, which
+  no default word matches: pressed for a project that does not declare the guard, not pressed when
+  `refused_names` holds `\bmark paid\b` (and likewise `Start Batch`, `Close Batch`, `Notify`, `Sync
+  Now`); a `Delete` button is refused with an empty declared list; `Log out` is refused with any list.
+- **(m) The honest record: what the guard stopped is counted, named and kept apart from bugs.**
+  1. **Counts by kind.** The crawl summary carries, for a project that declares the guard, one block
+     with the exact number of: requests stopped (by method), websockets refused, downloads cancelled,
+     out-of-limit pages, requests stopped at the path limit (p) (split by class: under an excluded
+     path, outside the allowed paths), and refused controls (split by reason: outside the path limit,
+     project-declared name). A request is counted once: a request that both fails the method test and
+     lies outside the limit counts under its method, so the totals add up to the stops the fixture
+     server did not see. A declared guard that stopped nothing shows zeros, never an absent block; an undeclared
+     project shows no guard section, so a reader can tell "not guarded" from "guarded, nothing
+     stopped". A `crawl.json` written before the block loads as undeclared. The block is written
+     incrementally and survives a crash (X11).
+  2. **What was stopped, safely.** Alongside the counts, a list of stops grouped by method and URL
+     (scrubbed, with the query string and fragment dropped) and the node id they happened on, with a
+     count per group, capped at 200 groups, with the totals exact beyond the cap. It never holds a
+     request body, a header or a cookie. A declared secret or an email in a stopped POST body appears
+     nowhere on disk.
+  3. **Every surface that lists a crawl's result shows it.** The CLI summary line, the crawl page and
+     the workbook, each saying "stopped by the guard" in those words and never "failed", "error" or
+     "bug": the CLI line carries the counts of (1) when the guard is declared and is byte-unchanged when
+     it is not; the crawl page has its own stat and card; the workbook has its own sheet, `Stopped by
+     the guard`, and summary rows. The text states the guard's limit as a fixed line, present only when
+     declared: it stops HTTP(S) requests whose method is not GET, HEAD or OPTIONS, websockets, and
+     requests for pages outside the path limit; a GET that changes server state and is not under an
+     excluded path is not stopped; any other transport is not covered; so the report never
+     says more than "view-only by method".
+  4. **Not an issue, not a tool failure, not noise.** A request the guard aborted fires the browser's
+     request-failed event; the crawl tells its own aborts from real failures, so a guard stop files no
+     `CrawlIssue`, adds nothing to `tool_failures` (X16) and adds nothing to the third-party noise count
+     (X9); this holds for a path-limit stop (p) as for a method stop, including the browser error page
+     a stopped document request leaves behind. **The other direction, on a guarded project:** a first-party GET that returns 404, and a GET
+     whose connection the fixture server resets, are filed as issues exactly as on an undeclared project.
+  5. **A real bug is told apart from the guard's own effect, and nothing is hidden.** Each recorded
+     screen carries the number of guard stops (requests, path-limit requests, websockets, downloads) that happened on it: the
+     screen the action was pressed from and the screen it landed on. An issue seen on a screen where that
+     number is above zero is still recorded, still counted in `issues`, and carries the label "seen on a
+     screen where the guard stopped N request(s)" on every surface that lists issues; the summary also
+     says how many issues carry it. An issue on a screen with no stop carries no label.
+     **Falsifiable:** a fixture page that loads its data by POST on load (stopped, so it shows an error
+     banner) and also logs an unrelated console error: that issue is labelled, the stop is counted, and
+     the banner is not an issue by itself; a second page with no stop and a 404 image: its issue has no
+     label.
+- **(n) Unchanged.** X7 (host re-check), X21 (typing declaration), X6 (never-click list), the signed
+  `RunApproval` and its production flag, and the D-016 deny-list all stay as written. The guard adds
+  to them and removes nothing; a guarded crawl still needs a valid approval, and a production approval
+  stays `production: true`. E5 and `team-foundation.md` TF1 and TF2 stay as written for a project that
+  does not declare the guard; for one that does, (o)'s refusal is made first and the TF1 and TF2
+  checks then never run (nothing to run).
+- **(o) On a guarded project an ordinary case run is refused, at every entry point, before anything
+  starts.** (D-140 point 2. The maker put it: "Guard wale project par normal test case runs bhi band
+  karu? ... Meri salah: haan, band."; Umesh: "haan teeno, bana do". Placed here and not in
+  `team-foundation.md` because X27 owns the declaration and the refusal is a property of the
+  declaration; TF1 and TF2 are unchanged and carry a one-line pointer here.)
+  1. **The rule.** A project that declares the guard accepts no ordinary case run: a run of its
+     cases, all or a chosen few, from any trigger (the UI Run button, the queue, the Test button, the
+     scheduler, the CLI, MCP, the orchestrate pipeline). The refusal is the **first gate**, ahead of
+     every TF1 and TF2 check (no cases, no provider, credentials, approval), so a guarded project with
+     no cases, no provider or no approval still gets this reason. It is made when the request arrives
+     and again when a queued run starts (hosting HO19), so a run queued before the declaration was
+     added is refused at its start. Before it: no run directory, no browser, no provider call.
+  2. **A named reason, one wording.** The message carries the code `view_only_guard`, the project's
+     slug, and says that case runs are refused on a project that declares `view_only_guard` and that
+     removing the declaration from the project file lifts the refusal. One constant, used by every
+     entry point.
+  3. **Every entry point, one test each,** with the browser and provider seams counting starts and
+     calls (both 0) and, where a fixture server is wired, its request count (0): the UI
+     `POST /projects/{slug}/run` (`ui/routes_runs.py::trigger_run`: HTTP 403 with the reason, nothing
+     queued); a queue entry that was queued before the declaration existed (`_run_queued` ->
+     `launch_run`: ends `refused`); the Test button (`ui/routes_team_run.py::press_test`: its existing
+     refused-launch path); the scheduler tick (`cli_schedule.py`, `stages/schedule_wiring.py`: the slot
+     is recorded refused with the reason, no `Run`); `autotester run <slug>` (`cli_run.py::regress_cmd`
+     through `run_service.run_regression`: exit code `ExitCode.REFUSED`, the report names the reason),
+     and its `--dry-run`, which also reports the refusal and lists no case (a dry run that listed
+     cases would promise a run that cannot start); the MCP `run_tests` tool (`mcp_server.py`, the same
+     report as the CLI); and the orchestrate pipeline's EXECUTE stage
+     (`stages/orchestrate_execute.py::execute_pipeline_batch`), which runs cases in a browser without
+     going through `prepare_run`: refused with the same reason before its `execution-progress` file is
+     written. A project without the declaration runs through each of these as today (the other
+     direction, (a)).
+  4. **Neither a product failure nor a tool failure.** A refusal leaves no `Run`, no `RawResult`, no
+     `Verdict`, no bug-loop event, nothing in `tool_failures`, and is in no pass, fail, inconclusive
+     or blocked total. Each surface uses the code it already uses for a refusal: HTTP 403, queue state
+     `refused`, `ExitCode.REFUSED`; `TEST_FAILED`, `INFRA`, `INTERNAL`, `USAGE` and `INCONCLUSIVE` are
+     each a failure of this line. At the orchestrate stage the record is the one a missing approval
+     leaves there today, with no new state.
+  5. **No exemption and no switch.** The refusal is lifted only by removing the declaration from the
+     project file. There is no CLI option, environment variable, request parameter or header, trigger
+     value, queue field, UI control or per-case marker that lifts it. No case is exempt: the project's
+     public-page cases, and the login case run alone, are refused too ("normal test case runs bhi
+     band"; nothing narrower was approved). **Falsifiable:** every entry point of 3, called with each
+     trigger value, with a slot key, with a priority filter that selects only one case (the login
+     case; a public-page case) and with an environment variable named to look like an override, is
+     refused with the browser seam at 0; the same project file with the declaration removed starts the
+     run (browser seam at 1) at the same entry point.
+  6. **The crawl's own login keeps working, in the same test.** The crawl signs in by running the
+     project's login case through `run_case` inside the crawl session, not through the launcher, and
+     (o) leaves that path alone. On one guarded fixture project, in one test: `launch_run` is
+     refused (browser seam 0) and the crawl's login case POST reaches the fixture server (count 1)
+     and signs in ((d)). Neither half can pass by switching the other off.
+  7. **A new entry point cannot slip past.** A test pins every non-test module under `src/` and
+     `scripts/` that calls `run_case`, `run_and_grade_case`, `run_and_grade_case_resilient`,
+     `execute_pipeline_batch` or `launch_run`, or constructs a `BrowserSession`, in a table whose
+     every row says one of: refused under (o) (with its test id); the crawl or its login case
+     ((d)); or not an ordinary case run, with the reason (the role probes and `cross_role_runner`
+     (no caller today), `autotester login` (a human signs in), the agent layer's `_run_case` (no
+     production caller), and a script that builds its own demo project in code, naming it). A caller
+     not in the table fails the test. **Falsifiable:** a stub module that calls `launch_run` and is not
+     in the table fails it; deleting the refusal from any one entry point of 3 fails that entry
+     point's test.
+- **(p) A request for a page outside the limit is stopped at the network, so the page's content
+  never reaches the browser.** (D-140 point 3. The maker put it: "Admin / Finance page ko khulne se
+  pehle hi network par rok du? ... pehle hi rok do, taaki wo data browser tak aaye hi nahi."; Umesh:
+  "haan teeno, bana do".) It is the first layer; (j)(3) stays as the second. It is armed with the
+  method stop (d), applies on every host the project allows, uses (i)'s test of inside and outside,
+  and is part of the fail-closed install (h).
+  1. **What is stopped.** A request is aborted before it leaves the machine when (A) its path lies
+     **under an excluded path**: every request of any resource type and any method, so the document,
+     an iframe, a `fetch` or XHR, a script, a prefetch, a beacon, the data fetch a Next.js app makes
+     for an in-app navigation (a GET on the same path with the `_rsc` query parameter or the `RSC: 1`
+     header) and an API path that sits under an excluded prefix are all stopped; or (B) its path is
+     **outside the allowed paths** and it is a **page request**: a document request (the main frame,
+     a popup, a new tab, an iframe) or a page-data request (a `fetch` or XHR carrying the `_rsc`
+     query parameter or the `RSC: 1` header, prefetches included). Everything else on a host the
+     project allows passes, whatever its path: images, stylesheets, scripts, fonts, media and plain
+     `fetch` or XHR calls (a site logo, a favicon, `/_next/static/...`, `/api/x`) outside the allowed
+     paths and under no excluded path, because stopping them changes how an allowed page looks and
+     they hold no excluded page. A host the project does not allow is not governed by the path limit
+     (X7 and (c) as before). A request is counted once, under its method if (c) already stops it.
+     **Only absolute http(s) request URLs are judged (amended 2026-11-22, review point 10).** (p)
+     asks (i)'s test only for an absolute `http` or `https` request URL. A request with another
+     scheme (`data:`, `blob:`, `about:`) is not judged by (p), is not stopped by it and is not
+     counted (a `data:` image still loads; a `blob:` built in the page makes no network request);
+     `ws:` and `wss:` are (g)'s. Because (i) reads every non-path form as outside, this sentence is
+     what keeps those requests passing. **Falsifiable:** a stub request for
+     `data:image/png;base64,AAAA`, `blob:https://www.fixture.test/1` and `about:blank` is
+     continued, not aborted, and no counter moves; in the fixture a page with a `data:` image and a
+     `blob:` image loads both.
+  2. **Redirects.** A redirect hop is a request. An inside request answered with a redirect to an
+     excluded or outside path has the follow-up request stopped before it leaves; the fixture's count
+     for the target path is 0. If the browser layer cannot stop a hop before it is sent, (p) is unmet
+     for that case and the unit says so; it is never relaxed to "recorded after".
+  3. **The ground truth is the fixture server's own count per path**, not the guard's counter.
+     **Falsifiable:** for each outside row of (i)'s path table (the non-path strings of (i) are no
+     request), sent as a document request (as the browser
+     sends the URL; a row the browser rewrites before sending is judged by the request it really
+     makes), the count is 0 and the marker `STAFF-SALARY-MARKER`, which the fixture serves on those
+     paths, appears in nothing the crawl wrote; for each inside row the count is at least 1 and the
+     page is stored. Also, by count: an inside page whose script prefetches
+     `/erp/finance?_rsc=x` with `RSC: 1`, at load and on a click, leaves that path at 0, while the
+     same fetch to the inside `/erp/staff/list?_rsc=x` reaches it; `GET /erp/finance/api/data` (under
+     an excluded path) is 0; `GET /api/x` as a plain `fetch`, and a logo image under no allowed path,
+     reach the fixture (at least 1); `GET /other` as a document is 0 and `GET /other?_rsc=1` as a
+     `fetch` is 0; a `window.open('/erp/finance')` and an `<iframe src="/erp/finance/pnl">` are 0.
+  4. **What follows a stop.** A stopped document request leaves the browser on its own error page; the
+     crawl treats the action as a landing outside the limit ((j)(3)): recorded once as an out-of-limit
+     page, X7's recovery runs, no node, no screenshot, no page text (the error page's text
+     included). A stopped request that is not a document (a prefetch, a fetch) does not fail the
+     action; the page carries on. Each is counted and listed per (m), is not an issue, a tool failure
+     or noise, and adds to the screen's stop number ((m)(5)).
+  5. **Not decided here.** Whether an API prefix that serves Admin or Finance data but sits outside the
+     declared excluded paths should be added to them is the project file's declaration, not this
+     criterion; (p) stops what the declaration names, and the report line of (m)(3) says a GET not
+     under an excluded path is not stopped.
+
+### X28 — Depth: the per-screen limit goes to a page's own controls, a filled form is submitted, an overlay met on return is closed once
+(D-141, Approved-by Umesh 2026-11-22: "haan teeno theek karo"; unit `crawl-depth`; `serves:` O4, an
+honest and complete crawl, and D-134 rule 2, explore the whole portal. Why: the 22 Nov typed crawl of
+Pathlynks, `crawl_01M81MVR3DS8CDGH8MKD8854TF`, typed 24 values on 13 screens, pressed no submit
+control, carried 168 holes `bound:per_node_action_cap` (the header and sidebar use the 25 up on every
+screen), left "Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` with no
+edge, abandoned its six `aborted_error` screens after a "Take a tour" press, and its 40 recorded
+screens were 16 page routes.) Three fixes, each judged on its own, then the records and what must not
+move. **Criticality: HIGH.** (b) makes the crawler press submit controls on production test accounts,
+which no earlier criterion let it do; removing or weakening (e) is a CRITICAL amendment (a human
+decides), never routine.
+**How it is judged.** (a)-(c) and (e) with a stubbed session for the logic, and each at least once with
+a local fixture site driven by a real Chromium through `BrowserSession` (X3's precedent). **The fixture
+server's own record of the requests it received, with the field values each carried, is the ground
+truth for (b)**; the crawl's own counters alone prove nothing. Every sub-criterion is falsifiable both
+ways: the thing happens, and the neighbouring thing that must not happen does not. Sabotage per part:
+turning the part off (or widening it) must fail a named assertion. No model is involved in any of it
+(X12, X19(f)): none of the three decisions reads a model reply.
+- **(a) Shared page chrome is pressed once in the whole crawl and never spends a screen's limit.**
+  1. **Words.** A control is **chrome** when it sits inside a page header, navigation or sidebar: a
+     `<header>`, `<nav>` or `<aside>` element, or an element with role `banner`, `navigation` or
+     `complementary`, or inside one. Two controls are **the same control** when role, accessible name
+     and, for a link, resolved target are equal (the selector is not part of it: it carries
+     positions). A chrome control is **tried** when it was pressed or typed with an outcome other than
+     `errored`. A chrome control the crawl has already tried is **shared**. (The chrome test and the
+     identity are the checker's choice, so that "looks alike but leads elsewhere" can be falsified;
+     the maker may contest them by feedback.)
+  2. **Once.** Over the whole crawl, a chrome control has at most one press edge whose outcome is
+     not `errored`. **Falsifiable (fixture):** four pages each with the same header (links Home and
+     Help, a button Notifications) and the same sidebar (a link to each page): `edges.jsonl` holds
+     one such edge per control, not four, and every screen the pressed links reach is still found
+     exactly once. A crawl whose pages repeat their chrome ends with fewer actions than the
+     pre-amendment crawl of the same fixture; every action counts toward `max_actions` as before.
+  3. **The limit is the page's own.** A press or a typed field of a chrome control, including the one
+     that is the first of its kind, counts toward no screen's `per_node_action_cap` and is not
+     counted in the number coverage reads as tried on the screen (`bound:per_node_action_cap` appears
+     on a screen only when the crawl really stopped for the limit there). **Falsifiable:** limit 3, a
+     screen with 5 controls of its own and 6 chrome controls: 3 of its own controls are tried on
+     the first screen visited and on every later one; limit 25 and a screen whose 10 own controls are
+     all tried: it carries no `bound:per_node_action_cap` hole, although chrome presses were made
+     from it. The old behaviour (chrome first, own controls cut off) fails both.
+  4. **Not the same control, still tried.** (i) A control outside chrome (page body) with the same
+     role and name on three screens, leading to three different pages, is pressed on each of the
+     three. (ii) A chrome link with the same name as another screen's but a different target is
+     pressed on the screen where its target differs. (iii) A control that is in the header on one
+     screen and in the body of another is pressed on the screen where it is in the body. **Known
+     limit, stated not hidden:** a chrome button with an unchanged name whose effect depends on the
+     screen is pressed once only; chrome links are told apart by target.
+  5. **A refusal is never a skip.** A chrome control the deny rules refuse (never-click such as
+     Logout, account destroy, the destructive list under `TEST_ACCOUNT`, an off-domain link) is
+     recorded refused on every screen where it appears, exactly as today, and never as shared. One
+     that the destructive list only reorders (`ALLOW_WRITES`, PS2) is parked once in the whole crawl
+     and pressed once at the end, not once per screen. A try that ended `errored` does not make
+     the control shared: it is tried again on the next screen it appears on.
+  6. **Typing.** A typeable chrome field (a header search box) is typed once, with its form's submit
+     pressed in that visit (b); on later screens it is skipped as shared.
+  7. **Records.** (i) Every skipped appearance is a row in a list of its own in the coverage record
+     (outside `holes`): the screen id, the selector, the name and the screen id on which the control
+     was pressed. None carries a reason beginning `bound:`. (ii) A chrome control counts once in
+     `controls_discovered` and once in `controls_exercised`, at the screen where it was pressed; its
+     skipped appearances are in neither, so V7(c)'s books still balance and the percentage never
+     counts a press that was not made. (iii) `crawl.json` carries the number of skipped
+     appearances as `shared_skipped` (the name is the checker's choice). This reads
+     `coverage.md` V7(a)'s "every distinct candidate control on every screen reached" as
+     "every distinct control, a shared one once"; V7 needs a pointer line (a checker follow-up).
+  8. **No chrome, no change.** A fixture with no header, nav or aside produces the same
+     `nodes.jsonl` and `edges.jsonl` as before this amendment.
+- **(b) On a project with typing on, a form's submit is pressed right after its fields are filled,
+  with the typed values still in them.** (Applies where X10-b types: `crawl_typing`, not `READ_ONLY`.
+  With typing off nothing is "right after" anything and the click loop treats every control exactly
+  as before.)
+  1. **Which control.** A form's submit control is the submit button of the HTML form that holds the
+     fields the crawl typed (a `button` of type submit, one with no type, or an `input` of type
+     submit, inside that form), looked up on the page as it is after the typing, so one that was
+     disabled or absent until the form was valid counts. A button outside every form is not one: it
+     stays in the click loop. Two forms on one screen: each form whose fields were typed gets its own
+     submit; a form none of whose fields was typed is left to the click loop.
+  2. **When, and with what in the fields.** The press comes after the last field of that form is
+     typed and before any other press on that screen. **Falsifiable (fixture):** a form with two
+     text fields and a select, a submit button and, beside it, three other buttons: the fixture
+     server receives the form exactly once, carrying each typed value (the post-guard value
+     in `typed_values.jsonl`, X20(e)), and in `edges.jsonl` the submit edge comes after the form's
+     `fill`/`select` edges and before any other `click` edge from that screen. The same with a field
+     whose accessible name is its own value (an unlabelled text input, so typing changes the screen's
+     signature): the request still carries every value, so the typing may not reload the page
+     between a field and the submit. A page that clears its fields on a reload shows it.
+  3. **It counts and it is bounded.** The press spends one action (`max_actions`) and one of the
+     screen's own limit (it is the page's own control, (a)(3)); a bound that latched before it (X4)
+     stops it, and the form is recorded not submitted with reason `bound:<name>`. A press that
+     lands off-domain is `OFF_DOMAIN_REFUSED` with a `NAVIGATION` issue, then recovery, no node
+     (X7); one that navigates to a new screen enqueues that screen like any press.
+  4. **Recorded as a submit.** The edge of this press carries a mark of its own, a field and not a
+     phrase in free text, saying it is a submit (`is_submit`, the name is the checker's choice);
+     it is absent or false on every other edge, a graph written before loads, and the same mark sits
+     on a submit pressed by any other path. A report can therefore state how many submits were
+     pressed without parsing words.
+  5. **A submit the destructive list names is not pressed at once. HUMAN_GATE.** If the submit
+     control's name matches the destructive list (X5; today `submit` and `send` are on it, as are
+     `pay`, `approve`, `publish`, `delete`), it is **not** pressed right after the typing: it takes
+     the path it has today (parked, pressed once at the end of the crawl under `ALLOW_WRITES`; refused
+     under `TEST_ACCOUNT`; never under `READ_ONLY`) and its form is recorded `not submitted` with
+     reason `deferred_destructive`. This holds until Umesh answers the question below; a "Save
+     Changes", "Find Best Matches", "Search", "Apply" or "Update" is not on the list and is pressed
+     at once. **Why held.** PS2 (`permission-surface.md`, D-040 verbatim) says every destructive
+     action comes after every non-destructive one and "a unit may not re-scope or soften it; changing
+     it needs a superseding decision"; D-134 allows submitting but lists the deny-list as unchanged;
+     D-141 records that Umesh's line did not answer the question. **The question for Umesh:** *Demo
+     account par jis button ka naam Submit ya Send hai, kya wo form bharte hi turant dabaye? Abhi ye
+     crawl ke aakhir mein dabte hain (D-040, "destructive last"). Turant dabane ke liye D-040 ko
+     supersede karna padega. Option A: haan, sirf Submit aur Send, aur sirf us form ka jo abhi bhara
+     gaya; Pay, Delete, Approve, Publish, Logout pehle jaise. Option B: nahi, Submit/Send aakhir mein
+     hi. Dhyan: counsellor ya student account par /messages ka "Send" bhara hua synthetic message us
+     insaan ko bhejega jo conversation mein dusri taraf hai.* If A, the checker writes the amendment
+     (a one-line change here and in PS2's amendment log, under a superseding decision); if B, this
+     part stays as written. **Falsifiable (both directions):** a form whose submit is "Save changes"
+     is pressed at once; the same form with the submit named "Submit", and again "Send", is not
+     pressed at once, is recorded `deferred_destructive`, and is pressed (as today) only after every
+     non-destructive control of the crawl; "Pay now" and "Delete" as a form's submit behave as
+     "Submit" does.
+  6. **A form filled and not submitted says why.** For every form with at least one typed field the
+     crawl keeps one record of its own in the crawl directory (one JSON line per form, `forms.jsonl`;
+     the name is the checker's choice) carrying the crawl id, the screen id, the number of fields
+     typed, whether it was submitted, the id of the submit edge when it was, and, when it was not,
+     exactly one reason from this closed set: `no_submit_control` (the form has none, or the typed
+     fields sit in no form); `submit_unavailable` (not visible, disabled or covered when its turn
+     came); `refused:<rule>` (never-click, account destroy or the deny list refused it, the rule named
+     as the refusing edge names it); `deferred_destructive` (5); `bound:<name>` (3); `lost_screen`
+     (the crawl could not return to the screen before the press); `off_domain` (a typed action of the
+     form ended off-domain, X7, so the form is not submitted). **Falsifiable, one fixture per reason,
+     and the books:** `forms_filled == forms_submitted + forms_not_submitted` on a fixture where at
+     least four reasons occur; a record with no reason, or one outside the set, fails.
+- **(c) A return that lands on the same page with an overlay open closes the overlay once, and the
+  screen's remaining controls are tried.** (The "Take a tour" case: the press opens a tour layer, the
+  crawl records it as a new screen, and its return then went back off the page and abandoned the
+  screen.)
+  1. **When.** Only when the return lands on a page whose templated URL path equals the screen's
+     (X3's `url_template`) and the page shows an overlay (an element with role `dialog` or
+     `alertdialog`, or `aria-modal="true"`, or a full-page veil that covers the screen's own
+     controls, the state `_report_overlay` already reports as AT-227) and the screen's own signature
+     does not match. A landing on a different `url_template` closes nothing and ends as today.
+  2. **What is pressed.** One control inside the overlay, visible, enabled and not covered, whose
+     accessible name, folded as the deny-list folds names, equals one of: `skip`, `skip tour`, `skip
+     the tour`, `close`, `close tour`, `close dialog`, `dismiss`, `dismiss tour`, or whose
+     `aria-label` is `Close` (the set is the checker's choice; Umesh named "Skip / Close"). The whole
+     name must equal one of them: "Skip to main content" and "Close account" are not. If several,
+     the first in page order. If none, nothing is pressed and the return ends as today.
+  3. **Once.** At most one close press per return, whatever rung of the return it falls on (before
+     the back step, after it, or after the reload). **Falsifiable:** an overlay that comes back at
+     once (and one that a reload of the page shows again) is closed once per return, the return
+     then ends as today, and the close control is pressed at most once for that return (fixture
+     count). It is an action under X4: checked before the press and counted toward `max_actions`; it
+     spends none of the screen's own limit.
+  4. **The screen is the screen only on a full match.** After the close the browser is on the screen
+     only when its structural signature equals the screen's id, X3 whole, with no tolerance for a
+     near match. **Falsifiable:** a fixture whose page, after the overlay is closed, differs from
+     the recorded screen by one control: the return does not accept it, the press is still recorded,
+     and the screen ends as lost (5). The tour overlay's own state (what "Take a tour" opened) stays
+     a screen of its own as X3 says; returning to it with its overlay open closes nothing.
+  5. **When it works.** **Falsifiable (fixture):** a page with controls A (opens a tour overlay with
+     Next and Skip, which a reload shows again), B and C: after A the overlay is closed once, B and C
+     are pressed, the screen ends `explored` (not `aborted_error`), no "lost this screen"
+     `NAVIGATION` issue is filed, and the closing press is an edge from the screen whose reason
+     says `overlay closed on return` (the text is the checker's choice) and which `crawl.json` counts as
+     `overlays_closed`. The old behaviour (back, reload, replay, abandon) fails it.
+  6. **When it does not.** A return that lands on a different page, or on the right page whose overlay
+     has no control (2) or whose only dismiss control is refused by the safety rules (never-click,
+     account destroy, the destructive list: a control named "Delete tour"; and a "Close" that is
+     behind the veil), ends as it does today: the screen is `aborted_error`, a `NAVIGATION` issue
+     is filed, no close is pressed.
+  7. **A failed return says where it landed.** The text a failed return records (the `ReturnLost`
+     edge's reason, the `NAVIGATION` issue, and the cause kept for the crawl's own use) names the
+     templated URL path and the screen id of the page it landed on, the id the crawl's own identity
+     function gives that page (X3), after the last rung tried. **Falsifiable:** a return whose back
+     step lands on an already crawled page Q: the reason contains Q's `url_template` and Q's node
+     id; one that lands on an unknown page contains its template and the id it would be given. On a
+     project with the X27 guard declared the record holds nothing that X27(j)(3) withholds (a
+     template and an id, no page text).
+- **(d) The three fixes show in the crawl's own records.** `crawl.json` and the crawl summary written
+  at the end (`explore_summary.write`) carry these whole numbers, and each equals what the graph
+  holds: `shared_skipped` (a), `forms_filled`, `forms_submitted`, `forms_not_submitted` (b), and
+  `overlays_closed` (c). **Falsifiable:** each number on the (a), (b) and (c) fixtures equals a count
+  made from `edges.jsonl`, the form records and the coverage record; a crawl written before them
+  loads with `0`, which is not a measurement (the same limit X16 records as AT-124).
+  Not required: the UI crawl page and the workbook (X16's surfaces) showing them; they read
+  `crawl.json` and may show them later.
+- **(e) Every safety rule still holds, one test each, both directions.** (1) **Never-click** names
+  (X6): a shared control named Logout, a form's submit named "Log out" and an overlay's close control
+  named "Sign out" are not pressed; the first is refused on every screen (a)(5), the second records
+  the form `refused:never-click pattern (logout/sign-out)`, the third leaves the return as in (c)(6).
+  (2) **The destructive list** (X5) is unchanged: (b)(5) holds, `TEST_ACCOUNT` still refuses a
+  control the list names and `ALLOW_WRITES` still parks it last. (3) **Payment** (F-108, X21(d)(2)):
+  a form's submit that sends the browser to an off-domain gateway is `OFF_DOMAIN_REFUSED`, no node,
+  recovery; a same-origin "Pay now" as a form's submit is parked by (b)(5) like any name on the list;
+  a same-origin "Pay now" outside a form is as X21(d)(2)(i) says. (4) **The host is re-checked** after
+  a typed action, after the submit press and after the close press (X7). (5) **Typing only where the
+  project allows it** (X10-b, X21): a project without `crawl_typing` types nothing, and then no
+  form is "submitted right after typing": the same fixture gives the same fields, edges and requests as
+  before this amendment; `READ_ONLY` with `crawl_typing` true types nothing and still refuses a
+  form submit (X5); a project with the X27 guard cannot have typing on (X27(a)), so (b) cannot
+  apply there, while (a) and (c) apply and every X27 stop holds (a close press or a chrome press
+  that issues a POST is stopped at the network). (6) **The signed approval** (D-018) is checked
+  before the first press of any kind, and an unsigned or invalid one is refused whether or not (a)-(c)
+  would apply. (7) **No screen is "the same" on a partial match** (X3): (c)(4). (8) **Typed values** are
+  the guarded values of X19 and X20 and nothing else; a submit carries no raw secret and no address
+  off `autotester.invalid`. (9) **Every bound** (X4, X22, X25) fires at the same points, and a press made
+  by (a), (b) or (c) is an action for them.
+- **(f) Defaults, determinism, and what is not claimed.** (a) and (c) are on for every crawl and (b)
+  is on for every crawl that types; none is opt-in. **Falsifiable:** a fixture with no chrome
+  landmark, no typed form and no overlay gives the same `nodes.jsonl` and `edges.jsonl` as before
+  this amendment, and two crawls of any of the fixtures above give the same edges in the same order
+  (X12). **Not claimed:** that a pressed submit sent no data that matters (a typed synthetic value
+  that is saved changes the demo account's own data, which D-134 accepts: "jo user hai vo test demo
+  user hi hai"); that a skipped shared control would behave the same on every screen (a)(4); that
+  the saturation stop (X22) now fires, since an overlay state is still a screen of its own; or that
+  the per-screen limit is settable from the command line, which was not asked and is not part of the
+  three fixes.
+
 ## No-fire list (do not raise these as findings)
 
 - Filling forms with synthetic data, and vision-guided action choice — both rejected by D-015/X10.
@@ -834,6 +1534,19 @@ Judged with a stubbed session; nothing here depends on the real machine.
   production target is allowed for a project that declares `crawl_typing` (X21) — neither is a
   finding; a model-written value that reaches a field unguarded, or typing on an undeclared
   production project, is.)*
+- Under a declared view-only guard (X27): a page that loads its data by POST showing empty or an
+  error is the guard's expected effect, counted and labelled, not a finding; a GET that changes
+  server state and is under no excluded path is outside what the guard stops (stated in its report
+  line); the refusal of case runs on a guarded project (X27(o)) is not a finding either, and neither
+  is the four public-page cases or the login case run alone being refused there; an Admin or Finance
+  API prefix missing from a project's `excluded_paths` is the project file's matter (X27(p)(5)), not a
+  defect of the guard. *(Removed 2026-11-22, D-140: "a case run on a guarded project is not made
+  view-only by X27". A case run on a guarded project is now refused, so that entry no longer holds.)*
+- Under X28: a skipped shared control (X28(a)) is not a hole of the per-screen limit and not a missed
+  control; a form whose submit is named on the destructive list and was not pressed at once
+  (`deferred_destructive`, X28(b)(5)) is held for Umesh's answer, not a finding; an overlay closed on
+  return (X28(c)) is the crawler's own press, not a product issue; a chrome button whose effect varies
+  by screen being pressed once is the stated limit of X28(a)(4).
 - A stop with `saturated` leaving screens queued is not a "bound hidden as completion" (X22): it is
   Umesh's rule 2, and the queued nodes stay recorded.
 - Resuming an interrupted crawl, parallel tabs, and CI triggers — not built, not claimed.
@@ -1251,3 +1964,143 @@ Judged with a stubbed session; nothing here depends on the real machine.
   amendment authorizes none of them to PASS without their own checker verdict. Units named for
   the maker: `synthetic-guards` (X19(m), X19(n), X20(g)-(k): AT-1436, AT-1449, the title rule) and
   `d137-fixes` (X26: AT-1447); X21 needs no build.
+
+- 2026-11-22 · routine (adds criteria and tightens; enables no outward-facing action) · /checker
+  (contract maintenance, D-138 and D-139; inbox section "2026-11-22 — ERP view-only guard") ·
+  **X27 added: an opt-in, per-project view-only guard for crawls**, sub-criteria (a)-(n), authorized
+  by D-139 (Approved-by Umesh 2026-11-22). Rulings on the five approved parts: (1) the method stop
+  is an allow-list (GET, HEAD, OPTIONS pass; anything else, including lower-case and unusual
+  methods, is stopped) to every host, armed after the login case and before the crawl's first own
+  action, held for popups, tabs, frames and workers, with service workers blocked and websockets
+  refused (Playwright 1.62.0 in `uv.lock` has `route_web_socket`, so refusal is required, not
+  optional); (2) the path limit is by whole segments, with a normalisation list and a fixed
+  inside/outside table, a seed outside it refuses to start, a control with a known outside target is
+  not pressed, a landing outside it is recorded and returned from with no screenshot or page text
+  stored; (3) downloads are cancelled and nothing is written; (4) declared refused names add to the
+  defaults and can never remove one; (5) every stop is counted by kind, shown on every surface that
+  lists a crawl, and is neither an issue, a tool failure nor noise, with an issue seen on a screen
+  where the guard stopped something kept and labelled. **Tightened beyond what Umesh was shown,
+  nothing relaxed:** the guard is refused at load with any `write_policy` other than `read_only` (not
+  only `allow_writes`) and with `crawl_typing: true`; the method test is an allow-list; the guard fails
+  closed before the login case; excluded paths match case-insensitively. **Unchanged:** X5, X6, X7, X21,
+  the signed approval and the D-016 deny-list. **Left to the maker's reading:** the names of the
+  three declaration keys beyond `view_only_guard` itself are the checker's choice, listed so the
+  maker builds to them; the cap of 200 stop groups is the checker's choice. Unit not yet built;
+  this amendment authorizes it to PASS only with its own dual-check verdicts.
+
+- 2026-11-22 · routine (tightens and adds criteria; enables no outward-facing action) · /checker
+  (contract maintenance, D-140; inbox section "2026-11-22 — ERP view-only guard, follow-up (D-140)") ·
+  **X27 amended for two points Umesh approved ("haan teeno, bana do")**: (o) added: on a project that
+  declares the guard an ordinary case run is refused at every entry point (UI Run, queue start, Test
+  button, scheduler, CLI and its dry run, MCP, and the orchestrate EXECUTE stage, which the maker's
+  list lacked) before any other gate, with one named reason, as a refusal and never a product or tool
+  failure; lifted only by removing the declaration; no case exempt; the crawl's login case unaffected
+  and tested in the same test; a caller-inventory test stops a new entry point slipping past. (p)
+  added: a request for a page outside the limit is stopped at the network, armed with the method stop
+  and part of the fail-closed install: every request under an excluded path (including the Next.js
+  `_rsc` data fetch and API paths under an excluded prefix), and documents and page-data requests
+  outside the allowed paths; sub-resources and plain fetches elsewhere pass; redirect hops are
+  requests; judged by the fixture server's own per-path count. (j)(3) kept as the second layer, with
+  a pushState case that proves it alone. Amended in place: header and X27 intro (scope), (a), (d), (h),
+  (i) tail, (j)(3), (m)(1), (m)(3), (m)(4), (m)(5), (n). The no-fire entry "a case run on a guarded
+  project is not made view-only by X27" is removed; it no longer holds. `team-foundation.md` TF2 gets a
+  pointer line. **Left open for Umesh (not invented):** whether the ERP project's `excluded_paths`
+  should also list the API prefixes that serve Admin or Finance data (needs the ERP route list); and
+  whether the four public-page cases should have a way to run on the ERP project (today they are
+  refused with the rest, as his words say). Rulings on the seven maker notes are in the inbox
+  section's Status line. Units not yet built.
+
+- 2026-11-22 · routine (adds to what is stopped and withheld; weakens no guard, enables no
+  outward-facing action; one point left HUMAN_GATE because it would relax a guard) · /checker
+  (contract maintenance; inbox section "2026-11-22 — Review findings on `synthetic-guards` and on
+  `erp-view-guard` stage 1a", ten points, the maker's asks; no words of Umesh in it) · authority per
+  change: **X20(l) added** (point 1: C5 in `core-invariants.md`, the Credentials section of
+  `CLAUDE.md`, X10-b(4); a value a model wrote, a cache row or a replay is never resolved as a
+  secret; the maker's ask adopted with two additions, the check is last on the final string and a
+  cache row holding `{{` is a miss). **X20(h) clarified** (point 2: the maker's reading confirmed, a
+  date is exempt only when not joined to another digit group, with a date range and a clock time
+  allowed beside it). **X20(a), (g), (i) tightened** (point 3, D-137 item 4: encoded addresses
+  decoded as (j) decodes; `, ; | * \ x X` join digit groups when both groups hold 2 or more digits,
+  `:` left out and stated; IDN hosts and the other dots). **X20(c) tightened** (point 4, D-135's
+  "over-long value": 200 characters when no `maxlength`; the non-ASCII half declined with its
+  reason). **Point 5 HUMAN_GATE, not decided** (exempting a valid `15/08/2005`-style date relaxes
+  a guard D-137 approved; X20(g) as written keeps zeroing it). **X19(n) widened** (point 6, D-135 and
+  D-137, the standing rule that a person's name is never sent: a `Label:` prefix on a name-shaped
+  title, and a slug segment whose words are all in the title; the route is sent with the slug
+  as `{slug}`). **X19(m) clarified** (point 7: the contract already asked for a mutation per form,
+  now says the mutation removes the module's own code with `mask_pii` as shipped). **X27(i)
+  amended** (point 8, D-139 and D-140 point 3: "percent-decoded once" is replaced by a series of
+  readings to a fixed point, at most 5 decodings, no fixed point is outside; trailing dots and
+  spaces dropped for the excluded test only; the allowed test is applied to every reading too, a
+  step beyond the maker's ask because `/erp/%252e%252e/finance` would otherwise pass; table rows
+  added both ways, and the fixture is stated to decode and strip like the stack the rows suppose).
+  **X27(i), (j)(2) amended** (points 9 and 10: the path test never raises; a string that is not an
+  absolute `http(s)` URL or a single-slash path reads as outside, not allowed and excluded; an
+  unparsable `href` is not pressed; a `javascript:`, `mailto:`, `tel:`, `data:` or `blob:` `href`
+  is not a known target and is pressed as before). **X27(p)(1) amended** (point 10: the network
+  stop asks only absolute `http(s)` request URLs, so `data:`, `blob:` and `about:` keep loading).
+  X27(a)-(h), (k)-(o) are byte-unchanged. The 200-character figure, the separator set, the slug
+  rule, the 5-decoding bound and the clock-time exception are the checker's choices, written so the
+  maker builds to them or contests them by feedback. Units not yet re-checked: `synthetic-guards` and
+  `erp-view-guard` stage 1a build to this text.
+
+- 2026-11-22 · routine for (a) and (c) (they add presses the crawler makes inside what is already
+  allowed and relax no guard); **(b) is gated** (one sub-part held for a human decision because it
+  would re-scope D-040/PS2) · /checker (contract maintenance, **under D-141**; inbox section
+  "2026-11-22 — Three crawler fixes for depth (D-141): shared controls once, submit after typing,
+  overlay closed on return"; Approved-by Umesh 2026-11-22 "haan teeno theek karo", D-141) · **X28
+  added** (unit `crawl-depth`), with **X10-b's last paragraph amended** to point at X28(b) (the submit
+  is no longer left to the click loop; the X5 matrix and the typing gate are unchanged) and one
+  no-fire line. The facts the maker quoted were re-read from the crawl files of
+  `crawl_01M81MVR3DS8CDGH8MKD8854TF` (24 typed values on 13 screens, no edge for "Save Changes" or
+  "Find Best Matches", 168 `bound:per_node_action_cap` holes, six `aborted_error` screens, four
+  "Take a tour" presses each followed by a failed return, 40 nodes on 16 url templates, 25
+  controls present on all 40 screens) and the three code limits were confirmed in
+  `explore_node.py` (one shared per-screen budget, `tried + typed`), `explore_typing.py` (typing
+  ends before the click loop, nothing presses a submit), `explore_traversal.py`
+  (`defer_destructive` parks any name on the deny list, `submit` and `send` among them) and
+  `explore_return.py` (`return_to` goes back and reloads before it ever looks at an overlay, and
+  records only "a different screen"). **Rulings on the six maker notes:** (1) Submit/Send at once:
+  HUMAN_GATE, not covered by D-134 or D-141 (D-134 allows submitting but lists the deny-list as
+  unchanged, D-141 records that the question was not answered, and PS2 is `[D-040 verbatim]` and
+  needs a superseding decision), so X28(b)(5) is written to be buildable and safe until he
+  answers: a submit whose name is on the destructive list takes today's path and its form is
+  recorded `deferred_destructive`; any other name is pressed at once; the exact question is in
+  X28(b)(5). (2) The 22 Nov facts: COVERED, verified as above, used as the regression anchors in
+  the header of X28. (3) No mark for a submit: AMEND, X28(b)(4) (a mark of its own on the edge) and
+  X28(b)(6) (one record per filled form, submitted or with exactly one reason, and the books
+  `forms_filled == forms_submitted + forms_not_submitted`); the other half of the note, a link from
+  a network row to the press, is not written (the mark plus the per-form record say which form was
+  submitted and when; "no data was sent" cannot be claimed from either and the criterion does not
+  claim it, X28(f)). (4) `return_to` records only "a different screen": AMEND, X28(c)(7), the
+  templated path and the screen id of the landing. (5) The per-screen limit has no command-line
+  switch: DECLINED for this unit (not one of the three approved fixes, D-141 allows `cli_crawl.py`
+  only where the limit itself is touched, the default stays 25, nothing waits on it); an optional
+  question for Umesh when he next looks at the crawl flags. (6) The saturation stop counts node
+  ids and never fires with overlay states counted as screens: DECLINED for this unit (X22 is not
+  touched by D-141; counting only new page routes would change what D-134 rule 2 means by "same thing
+  repeating" and is Umesh's call if he wants it; X28(f) says it is not claimed). **Choices beyond
+  the inbox item, written so the maker builds to them or contests them by feedback:** the chrome
+  test (header, nav, aside, or role banner, navigation, complementary) and the control identity
+  (role, name, link target, no selector) in X28(a)(1); that a chrome control never spends any screen's
+  limit, the screen of its first press included (Umesh's second sentence, "tab 25 ki had page ke apne
+  button par lagegi", read in full, wider than the maker's "another screen's"); that a try that
+  ended `errored` does not make a control shared; that a shared control is counted once in
+  `controls_discovered` and `controls_exercised` (this reads `coverage.md` V7(a) for chrome; the
+  V7 pointer line is a follow-up, this fold being limited to `explore.md`); the closed reason set
+  of X28(b)(6); that a form with no submit control, or whose typed fields sit in no form, is
+  recorded `no_submit_control`; the overlay test and the close-control name set (skip, skip tour, skip
+  the tour, close, close tour, close dialog, dismiss, dismiss tour, aria-label Close, whole-name
+  match) in X28(c); that the close press is an action under X4 and costs none of the screen's
+  limit; at most one close press per return; the record names (`is_submit`, `forms.jsonl`,
+  `forms_filled`, `forms_submitted`, `forms_not_submitted`, `shared_skipped`, `overlays_closed`,
+  the reason text `overlay closed on return`). **Left open:** the HUMAN_GATE above; whether the
+  UI crawl page and the workbook should show the new numbers (not required, X28(d)). **Scope
+  note for the maker:** D-141 `Changes-authorized` names `explore_return.py`, `explore_typing.py`,
+  `explore_node.py`, `explore_traversal.py`, and `schema/crawl.py` and `cli_crawl.py` only where
+  the limit is touched; X28 also needs an edge mark (`schema/screen_graph.py`), the crawl counts
+  (`schema/crawl.py`), the shared list in the coverage record (`stages/crawl_coverage.py`), a
+  header/nav/aside signal from the page (`browser/enumerate.js` and `ElementRef`), and a store write
+  for `forms.jsonl`: none is named by D-141, so the maker asks Umesh to widen it by a DECISIONS
+  entry before editing them, or builds to a narrower reading and files it. Unit not yet built;
+  this amendment authorizes it to PASS only with its own checker verdict.

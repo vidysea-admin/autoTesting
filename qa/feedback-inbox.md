@@ -6355,3 +6355,139 @@ Context (maker): both coordinators passed, cycle 0. Their verdicts are `qa/verdi
    - Maker note on item 1(c), added before the fold (the maker's own reading, not a review quote): a placeholder that shows an example email or phone number (for example "name@example.com" or "+91 98765 43210") is common on sign-up and profile forms. Under (c) as asked, every such form would fall to rule values, which undoes D-135 for those forms. The ai-engineer review also said of today's whole-form fallback: "Dropping just that field from `asked`, as already done for selects, keeps the other values." Two narrower readings that send no more than (c) does: a placeholder that changes under (a) is sent as an empty string and the field is still asked; a name or label that changes under (a) drops only that field from the ask. The checker decides which reading the criterion requires.
 
 **Status:** folded 2026-11-14 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(g)-(l) (item 1, with the placeholder note ruled: a changed placeholder is sent empty and its field still asked; a changed name or label drops that field only; the whole-form fallback for a declared secret is kept) and X20(e) (item 2: scrub path, EVIDENCE issue on a failed write, phone marker). Item 3 (digit rule, ISO-date exemption, URL rewrite, encoded markup, `providers/anthropic.py` timeout) written as no criterion: candidates for Umesh, and a new module for the guard items needs his OK.
+
+## 2026-11-22 — ERP view-only guard (D-138, D-139): Umesh's choice and the mechanism he approved, for a criterion in `qa/contracts/explore.md`
+
+1. **Where the ERP crawl runs.** Asked "ERP crawl kahan chalana hai?" with four options, Umesh, verbatim:
+   > "Live, login ke saath"
+   The option he picked read, verbatim: "Tum ek alag test login doge (Center Manager, ek khaali test centre). Sirf dekhna, type/submit nahi; Admin aur Finance pages bahar. Pehle guard ka code badalna padega taaki Start/Close Batch, Mark Paid, Notify jaise buttons na dabein."
+
+2. **The guard mechanism.** The maker showed him these four parts, verbatim:
+   > "1. Network par rok. Login ke baad browser se ERP ko jaane wali har POST / PUT / PATCH / DELETE request wahin rok di jaayegi. ERP ke code mein saare 116 write calls inhi chaar type ke hain, GET se ek bhi write nahi hota. Yaani galti se koi button dab bhi jaaye to server tak kuch nahi pahunchega."
+   > "2. Path ki had. Crawl sirf `/erp` ke andar rahega; `/erp/admin` aur `/erp/finance` bahar."
+   > "3. Downloads band. Excel / CSV export mein logon ka data hota hai."
+   > "4. Button ke naam ki list badi hogi (Start / Close Batch, Mark Paid, Notify, Sync Now jaise), doosri parat ke roop mein."
+   > "Iska ek asar: jo page apna data POST se laata hai wo khaali ya error dikha sakta hai. Report mein use "guard ne roka" likha jaayega, bug nahi gina jaayega."
+   Umesh, verbatim:
+   > "hnn guard ka tareeka thik hai, bana do"
+
+   - Maker ask: criteria for a view-only guard that a project declares (opt-in, so a project that does not declare it behaves exactly as today), each falsifiable in both directions:
+     - (a) the method stop of part 1, armed once the login case has finished (from the start when there is no login case), so the login's own POST still works;
+     - (b) the path limit of part 2, with declared excluded paths;
+     - (c) the download stop of part 3;
+     - (d) project-declared refused names on top of the default deny-list, part 4;
+     - (e) the honest record: what the guard stopped is counted and named in the crawl summary and report, and is neither a product issue nor a tool failure.
+
+   - Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+     - A method stop that only covers one page would miss a popup or a new tab, and a service worker can send a request the page-level hook never sees. `src/autotester/browser/role_probe.py:166` already hooks requests with `page.route("**/*", ...)` for role probes.
+     - If the guard is declared and cannot be installed, the safe outcome is that the crawl does not take its first action.
+     - A websocket can carry a write that has no HTTP method. Whether the ERP uses one was not checked.
+     - A path limit read as a plain string prefix would let `/erp/financials` through or keep `/erp/finance-help` out; the two excluded paths are whole path segments.
+     - Declaring the guard together with `ALLOW_WRITES` contradicts itself.
+     - Sizes today: `browser/session.py` 298 lines, `browser/role_probe.py` 293, `schema/project.py` 297, `schema/crawl.py` 299. A new source file needs Umesh's OK by name; the maker asks him before one is created.
+     - `Project.allows_domain` (`schema/project.py:294`) is a suffix match, so the ERP project will declare `www.vidysea.com` only.
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-139) -> `qa/contracts/explore.md` X27(a)-(n). The five asks: (a) the method stop -> X27(c) to (h); (b) the path limit -> X27(i) and (j); (c) the download stop -> X27(k); (d) declared refused names -> X27(l); (e) the honest record -> X27(m); the opt-in declaration (a project that does not declare it behaves as today) -> X27(a) and (b); "unchanged" -> X27(n). Rulings on the seven maker notes: (1) popup, new tab, service worker and `role_probe.py:166` hook -> accepted and tightened: X27(e) (context-wide stop, and with the `HopWatch` hook attached a top-level POST is still stopped, because its `route.fetch` would otherwise send it ahead of the guard) and X27(f) (service workers blocked, including one left in the profile by an earlier unguarded session); (2) fail closed -> accepted, X27(h), and widened to cover the login case, so nothing is sent if the guard cannot be confirmed; (3) websocket -> refusal required, not optional: the installed Playwright is 1.62.0 (`uv.lock`) and its package has `route_web_socket` on both page and context, X27(g), and the report states what is not covered, X27(m)(3); (4) path read as a plain prefix -> rejected, X27(i) is by whole segments with a normalisation list and a table that fails the prefix reading in both directions; (5) guard with `ALLOW_WRITES` -> accepted and tightened, X27(b) refuses it at load with `test_account` too and with `crawl_typing: true`; (6) file sizes and a new source file -> no contract line (the contract names no file; a new file needs Umesh's OK by name, asked by the maker); (7) `allows_domain` is a suffix match -> no amendment to it (X7, unchanged); X27(i) applies the path limit on every host the project allows, and the ERP project declaring `www.vidysea.com` only is a project-file matter.
+
+## 2026-11-22 — ERP view-only guard, follow-up (D-140): case runs refused on a guarded project; out-of-limit pages stopped at the network
+
+The maker put three points to Umesh, verbatim:
+> "1. **Do nayi code files banau?** Purani files 300-line ki had par hain (`session.py` 298, `project.py` 297, `crawl.py` 299).
+>    - src/autotester/browser/view_only_guard.py: browser par rok lagana (requests, websocket, service worker, downloads) aur roki gayi cheezon ki ginti.
+>    - src/autotester/schema/view_only_guard.py: project ka guard declaration aur "ye path andar hai ya bahar" ka test."
+> "2. **Guard wale project par normal test case runs bhi band karu?** X27 sirf crawl ko view-only banata hai; UI ka Run button ERP par ab bhi likh sakta hai. Meri salah: haan, band."
+> "3. **Admin / Finance page ko khulne se pehle hi network par rok du?** Abhi ka rule: page khul jaaye to turant wapas, bina screenshot ya text ke. Meri salah: haan, pehle hi rok do, taaki wo data browser tak aaye hi nahi."
+
+Umesh, verbatim:
+> "haan teeno, bana do"
+
+- Maker ask: amend X27 for points 2 and 3, each falsifiable in both directions:
+  - (a) on a project that declares the guard, an ordinary case run is refused at every entry point before a browser starts, with a named reason, and the refusal is recorded as neither a product failure nor a tool failure;
+  - (b) a request for a path outside the limit is stopped at the network, so the excluded page's content never reaches the browser.
+  - The no-fire entry "case runs on a guarded project are not made view-only" no longer holds.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - The crawl signs in by running the project's login case. A refusal of case runs must not stop that.
+  - The ERP project's four public-page cases live in the same project, so they are refused too. Umesh's words were "normal test case runs bhi band".
+  - The refusal is lifted only by removing the guard declaration from the project file. No flag was asked for or approved.
+  - Entry points the maker knows of: `src/autotester/ui/routes_runs.py::trigger_run` and the CLI run command. The cross-role runner (`stages/cross_role_runner.py::run_scenario`) has no caller today. The checker may know more.
+  - The ERP is a Next.js App Router app. A click on an in-app link changes the address without a document request and fetches the page's data by GET on the same path (`?_rsc=`). A stop on document requests alone would not keep an excluded page's data out, and the existing rule for landing outside the limit (X27(j): recorded, returned from, no node, no screenshot, no page text) is still needed as the second layer.
+  - Whether the network stop also covers API paths that serve an excluded page (for example a GET under `/erp/api/` used only by Finance) was not asked of Umesh. The declared excluded paths are `/erp/admin` and `/erp/finance`.
+  - Same-host requests outside `/erp` (a site logo, a favicon) are not excluded pages. Stopping them is safe but can change how a page looks.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-140) -> `qa/contracts/explore.md` X27(o) (point 2) and X27(p) (point 3), with X27(a), (d), (h), (i), (j)(3), (m), (n) amended in place and the no-fire entry on case runs removed; a pointer line in `team-foundation.md` TF2. Placed in `explore.md`, not the launcher contract, because X27 owns the declaration. Rulings on the seven maker notes: (1) login case -> the crawl signs in through `run_case` inside the crawl session, not the launcher, so it keeps working; X27(o)(6) tests refusal and login in one test. (2) the four public-page cases -> refused too, and the login case run alone, no per-case exemption (X27(o)(5)); nothing narrower was approved. (3) lifting -> only by removing the declaration from the project file; no flag, env var, parameter, trigger value or UI control (X27(o)(5)). (4) entry points -> the maker's list was short: also queue start, Test button, scheduler, `--dry-run`, MCP `run_tests`, and `autotester orchestrate`'s EXECUTE stage (`orchestrate_execute.py::execute_pipeline_batch`), which runs cases without `prepare_run`; `run_scenario` has no caller and stays out, pinned by a caller-inventory test (X27(o)(3), (7)). (5) Next.js `_rsc` -> stopped: every request under an excluded path of any type, and documents and page-data requests outside the allowed paths; redirect hops count as requests; (j)(3) stays as the second layer with its own pushState test (X27(p)(1)-(4)). (6) API paths -> stopped only when under a declared excluded path; adding an Admin or Finance API prefix is the project file's declaration, not invented here (X27(p)(5)); open for Umesh. (7) same-host requests outside `/erp` -> sub-resources and plain fetches pass; documents and page-data requests outside the allowed paths are stopped (X27(p)(1)). Open for Umesh: the ERP project's API prefixes for `excluded_paths`; and whether the four public-page cases need another way to run.
+
+## 2026-11-22 — Review findings on `synthetic-guards` and on `erp-view-guard` stage 1a (maker asks; no words of Umesh in this item)
+
+Source: read-only reviews by `senior-software-engineer` and `ai-engineer` of `wave/synthetic-guards` at `1908d719`, a read-only verification on master, and a `senior-software-engineer` review of `wave/erp-view-guard` at `db2bd1c2`. Nothing here was said by Umesh. The checker rules on each point. A point that needs his decision is to be marked HUMAN_GATE, not decided.
+
+### Part 1: typed values (X19, X20)
+
+1. **A secret placeholder in a value is typed as the real secret.** Verified on master by reading the code:
+   - `stages/synthetic_values.py::_guard_text` (`:144-152`) lets a value such as `{{SECRET:PATHLYNKS_USER_PASSWORD}}` through. The `{{SECRET` check at `:82-83` looks at the field's own text, not at the value.
+   - `stages/explore_typing.py:131-132` passes the value to `session.fill`. `browser/session.py:188-195` resolves the placeholder for the current host and types the real secret.
+   - The same path serves a value read back from the per-crawl cache (`_cached`, `:256-263`) and the replay fill (`explore_replay.py:114`).
+   - Counted in the two 22 Nov crawls: 0 of 30 typed values and 0 of 20 cached values contain `{{`. It has not happened.
+   - Maker ask: a criterion that a value the crawler types from a model reply, from the cache or from replay never contains `{{`; such a value is replaced by the rule value. Falsifiable both ways: the reply `{{SECRET:K}}` for a free-text field is not typed and `secrets.resolve` is not called for it; the crawl's login case still fills its secrets.
+2. **A dialable number hides beside an ISO date.** `synthetic_guards.zero_digits` (`:199-207`): `9876-2026-11-14`, `98765 2026-11-14` and `+91 2026-11-14` come back unchanged. The code before this unit zeroed all three. The maker reads this as inside X20(g)/(h) as written and will fix it and add the test. The ask is only for the checker to confirm that reading.
+3. **Forms outside the listed ones.** Each survives today:
+   - separators: `98765,43210`, `98765|43210`, `98765x43210`, `98765*43210`;
+   - addresses: `jane%40gmail.com`, and the `\x40` and `&#64;` spellings, keep the real domain;
+   - hosts: an IDN or look-alike host without a scheme, such as `bücher.de/pay`.
+   Maker ask: say which of these X20 covers, and add rows for the ones it should.
+4. **No length limit when the field has no `maxlength`.** A 500-character reply is typed. The prompt asks for under 80 characters and ASCII; nothing enforces either.
+5. **Dates written dd/mm/yyyy are zeroed.** `15/08/2005` and `15.08.2005` become `00000000` since `.`, `/` and `_` became separators. This follows X20(g) as written. Maker ask: keep, or exempt a valid date. A date-of-birth text field gets an invalid value today, and the form may refuse it.
+6. **A person's name in a screen title on a route that is not templated.** `/students/priya-sharma` with the title `Student: Priya Sharma` is not name-shaped by `is_name_shaped`, so the title is sent. The standing rule (D-135, D-137) is that only labels, types, options and a screen label go out, never a person's name.
+7. **A weak test.** The X19(m) address-variant tests still pass with `_strip_format` removed, because `mask_pii` already masks those variants. The maker will strengthen them. No ask.
+
+### Part 2: path test of the view-only guard (X27(i), X27(h), X27(p))
+
+8. **Decoding once.** X27(i) says percent-decode once. `/erp/%2566inance` then reads as `%66inance`, inside the limit. A proxy and an app that each decode would serve the Finance page for it. The same holds for a trailing dot or space (`/erp/admin.`, `/erp/admin%20`) on a server that drops them. The ERP's server stack is not known here. Maker ask: for the excluded test only, decode until the text stops changing (bounded), and drop trailing dots and spaces from a segment. The allowed test stays as it is. This only widens what is stopped.
+9. **A malformed URL raises.** `normalise_path("http://[bad/erp/admin")` raises `ValueError`. In the request handler X27(h) turns that into a stop. A link-target check that passes a raw `href` would crash. Maker ask: a row that an unparsable URL counts as excluded and not allowed.
+10. **Forms that are not http(s).** `//h/erp/admin` and `blob:https://h/erp/admin` are not excluded by `is_excluded` (they are also not inside). Maker ask: a row that the network stop of X27(p) judges only absolute http(s) request URLs, and that any other form the guard is asked about counts as outside.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(m), X19(n), X20(a), (c), (g), (h), (i), (l) and X27(i), (j)(2), (p)(1). Rulings, one per point:
+1. AMEND: new X20(l). No typed value, from a model reply, the cache, a replay or the rule table, contains `{{` on the final string; a cache row holding it is a miss; the login case still fills its secrets (judged in the same test).
+2. AMEND (clarify): reading confirmed inside X20(g)/(h). A valid ISO date is exempt only when not joined to another digit group; a date range and a clock time may sit beside it. Rows in (h).
+3. AMEND: X20(a) decodes encoded addresses (`%40`, `\x40`, `&#64;`, `＠`); X20(g) adds `, ; | * \ x X` between groups of 2+ digits (`:` left out, stated); X20(i) covers IDN hosts and the `。` dots.
+4. AMEND: X20(c) caps at 200 characters when there is no `maxlength` (or a larger one). The ASCII-only half is DECLINED (it would corrupt legitimate values; (g)-(j) catch the Unicode forms that matter).
+5. HUMAN_GATE: may a valid calendar date written `15/08/2005`, `15.08.2005`, `15-08-2005` or `08/15/2005` be typed as it is, as `2026-11-14` already is, or stay zeroed so a date-of-birth text field may refuse it? Recommendation: exempt a valid date that stands alone, as X20(h) does for ISO (day-first and month-first dates start with 0 to 3, less dial-shaped than an ISO date). Until Umesh answers, X20(g) as written keeps zeroing it.
+6. AMEND: X19(n) also withholds a title on a `Label: Name` shape and on a slug route whose words are all in the title; the route is sent with `{slug}`.
+7. COVERED by X19(m)'s "one mutation per form"; clarified that the mutation removes the module's own code with `mask_pii` as shipped, so a test that stays green does not count.
+8. AMEND: X27(i) now reads the path as a series of decodings to a fixed point (at most 5; no fixed point is outside) and drops trailing dots and spaces for the excluded test only. The two tests now differ in that one respect. The checker also applies the allowed test to every reading (beyond the ask), or `/erp/%252e%252e/finance` would pass. Table rows added both ways.
+9. AMEND: X27(i) says the path test never raises and an unparsable string reads as outside; X27(j)(2) says an unparsable `href` is not pressed.
+10. AMEND: X27(i) says any string that is not an absolute `http(s)` URL or a single-slash path reads as outside (not allowed, excluded); X27(p)(1) says the network stop asks only absolute `http(s)` request URLs, so `data:`, `blob:`, `about:` still load; X27(j)(2) keeps `javascript:`, `mailto:` and similar hrefs pressed as before.
+
+## 2026-11-22 — Three crawler fixes for depth (D-141): shared controls once, submit after typing, overlay closed on return
+
+The maker put three points to Umesh, verbatim:
+> "1. **Har screen par sirf 25 actions ki had.** Ye code mein fixed hai, command se badli nahi ja sakti (crawl.py:70). Har page ke header aur sidebar ke hi ~25 button hain, to had wahin khatam ho jaati hai. Page ke apne button zyadatar dabte hi nahi."
+> "2. **"Bharo, phir submit karo" wala step hai hi nahi.** Fields bhar jaate hain, par submit button line mein peeche reh jaata hai. `/settings` ka "Save Changes" aur `/resource-library` ka "Find Best Matches" kabhi dabe hi nahi. Submit / Send naam ke button crawl ke aakhir ke liye rakh diye jaate hain, aur wo aakhir aaya hi nahi."
+> "3. **"Take a tour" dabate hi screen chhoot jaati hai.** Tour ka overlay khulta hai, tool use nayi screen samajh leta hai, wapas nahi aa pata aur poori screen chhod deta hai. Isi wajah se "40 screens" asal mein lagbhag 16 pages hain; baaki overlay aur dialog ki ginti hai."
+> "**Had:** header/sidebar ke button poore crawl mein ek baar dabein, har screen par nahi. Tab 25 ki had page ke apne button par lagegi."
+> "**Submit:** fields bharne ke turant baad usi form ka submit dabe. Iske saath ek sawaal: demo account par Submit / Send naam ke button bhi turant dabne du? Pay, Delete, Logout pehle jaise ruke rahenge."
+> "**Tour:** wapas aate waqt overlay ek baar band kare (Skip / Close), phir aage badhe."
+
+Umesh, verbatim:
+> "haan teeno theek karo"
+
+- Maker ask: criteria for the three fixes, each falsifiable in both directions:
+  - (a) a control that belongs to the shared header or sidebar is tried once in the whole crawl and does not use up another screen's per-screen limit; a control that only looks alike but leads elsewhere on another screen is still tried there;
+  - (b) on a project with typing on, after a form's fields are filled its submit control is pressed in the same visit, with the typed values still in the fields; the stops that exist today still hold (never-click names such as Logout, the destructive list, payment stopping at the gateway, the host re-check after a typed action); a form whose submit is stopped is recorded as filled and not submitted, with the reason;
+  - (c) when a return lands on the same page with an overlay open, the overlay is closed once and the screen's remaining controls are tried; a return that lands on a different page still ends as it does today; no screen is accepted as "the same" on a partial match.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - Umesh's line did not separately answer the question about controls named Submit or Send. The maker reads D-134 ("type and submit allowed" on the test demo accounts) as covering it. Today `defer_destructive` parks such names until the end of the crawl.
+  - Facts from the 22 Nov crawl `crawl_01M81MVR3DS8CDGH8MKD8854TF` (read-only digs): 24 values typed on 13 screens, no submit control pressed; "Save Changes" and "Find Best Matches" have no edge and carry the hole reason `bound:per_node_action_cap`; all six `aborted_error` nodes follow a "Take a tour" press or a press made inside the tour; 40 node ids are 16 URL templates.
+  - The data has no mark for a submit: no edge kind and no link from a network row to a press. A report can say "no submit control has an edge", not "no data was sent". A criterion that a submit press is recorded as such would close that.
+  - `return_to` writes only "a different screen" when it fails, without the id or template it landed on. Recording both would make the next failure readable.
+  - The per-screen limit has no command-line switch. Umesh's earlier rule (D-134) is no fixed cap while screens remain; whether the per-screen limit should also be settable was not asked.
+  - The saturation stop counts node ids. With overlay states counted as screens it never fires (longest gap 32 actions on 22 Nov), which is why the runs use `--stop-after-no-new 0`.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-141) -> `qa/contracts/explore.md` X28(a)-(f) (unit `crawl-depth`), with X10-b's last paragraph pointing at X28(b) and one no-fire line. The three asks: (a) shared header and sidebar controls once -> X28(a); (b) submit right after typing -> X28(b); (c) overlay closed on return -> X28(c); records -> X28(a)(7), (b)(4), (b)(6), (c)(7), (d); "unchanged" -> X28(e). Rulings on the six maker notes:
+1. HUMAN_GATE (not decided): D-134 allows submitting but lists the deny-list as unchanged, D-141 records that Umesh did not answer, and PS2 (`permission-surface.md`, D-040 verbatim) needs a superseding decision to move a destructive-named action earlier. X28(b)(5) is buildable and safe until he answers: a form's submit whose name is on the destructive list (`submit` and `send` are) takes today's path and its form is recorded `deferred_destructive`; any other name (Save Changes, Find Best Matches) is pressed at once. Question for Umesh, in X28(b)(5): may a control named Submit or Send be pressed right after its form is filled (Option A: only those two names, only that form; Pay, Delete, Approve, Publish, Logout as before) or stay last (Option B)? Note for him: on /messages, "Send" would send a synthetic message to the other person in the conversation.
+2. COVERED: the 22 Nov facts were re-read from the crawl files and match (24 typed values on 13 screens, no edge for Save Changes / Find Best Matches, 168 `bound:per_node_action_cap` holes, six `aborted_error` screens, 40 nodes on 16 templates); they are the anchors in X28's header.
+3. AMEND: X28(b)(4) a mark of its own on a submit edge; X28(b)(6) one record per filled form, submitted or with exactly one reason, and `forms_filled == forms_submitted + forms_not_submitted`. A link from a network row to a press is not written; the criterion claims no more than "which form was submitted".
+4. AMEND: X28(c)(7) a failed return names the templated path and the screen id of the page it landed on.
+5. DECLINED for this unit: a command-line switch for the per-screen limit is not one of the three approved fixes, the default stays 25 and nothing waits on it. Optional question for Umesh later.
+6. DECLINED for this unit: the saturation stop (X22) is untouched by D-141; counting only new page routes would change what D-134 rule 2 means by "same thing repeating", so it is his call; X28(f) says it is not claimed.
+Choices beyond the ask (maker may contest by feedback): chrome test and control identity (X28(a)(1)); chrome never spends any screen's limit, the first screen's included; an `errored` try does not make a control shared; a shared control counts once in discovered and exercised (a V7(a) pointer line is a follow-up); the closed reason set in X28(b)(6); the overlay close-name set and one close press per return (X28(c)(2), (3)); the record names. Scope: D-141 `Changes-authorized` does not name `schema/screen_graph.py`, `stages/crawl_coverage.py`, `browser/enumerate.js` / `ElementRef` or a store write for `forms.jsonl`, and names `schema/crawl.py` only where the limit is touched; the maker asks Umesh to widen it by a DECISIONS entry before editing them.

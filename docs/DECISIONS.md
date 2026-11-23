@@ -3273,3 +3273,101 @@ No enforcement path.
 **Links:** D-134, D-135, D-136, D-094, D-106, D-128, AT-1435, AT-1436, AT-1447, AT-1449, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-14, verbatim quotes above)
+
+## D-138 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh added the centre ERP (https://www.vidysea.com/erp, project `erp`) as a second AutoTester target and chose where its first crawl runs. Asked "ERP crawl kahan chalana hai?" with four options, he picked "Live, login ke saath". That option was described to him as: he supplies a separate test login (Center Manager, one empty test centre); view only, no typing and no form submit; the Admin and Finance pages stay out; the guard code is changed first so buttons such as Start/Close Batch, Mark Paid and Notify are not pressed. Earlier the same day he said: "even add the new tool named ERP ... cross validate bhi kar sakte hain. Along with path links."
+This lifts the ERP park of D-052 for this one scope only (a view-only width crawl). The rest of D-052 stands.
+
+**Why:** The width question Umesh asked for Pathlynks (how many screens the crawler really covers) can be cross-checked on the ERP, because its code is on this machine (`D:/erp/center-erp`): 31 routes, of which a Center Manager reaches 15. AutoTester knows 5 of the 31 today. The live ERP has real staff, cost approvals and real mail. A review agent read the guard on 2026-11-22 (`src/autotester/schema/crawl.py:30`): under `read_only` it refuses real form submits and controls matching 19 destructive words, and most ERP write buttons are plain click buttons whose names match none of them. A click-everything crawl would press lifecycle, money and notify buttons, so the guard changes before any crawl.
+
+**Result:** Order of work. None of it has started.
+1. Umesh creates the test login and enters it under the key names `ERP_EMAIL` and `ERP_PASSWORD`, and states its role and centre. No agent types or prints the values.
+2. A guard unit through maker-checker, edited in place. The mechanism is shown to Umesh first and no code is written before his yes. Proposed: after login the crawl session refuses every request to the product host that is not GET or HEAD (all 116 write calls found in the ERP code are POST, PATCH, PUT or DELETE); a path scope keeps the crawl inside `/erp` and out of `/erp/admin` and `/erp/finance`; downloads are refused; more refused button words are a second layer.
+3. `projects/erp/project.json`: `allowed_domains` only `www.vidysea.com`, `production: true`, `write_policy` stays `read_only`, typing stays off, and a human-authored login case.
+4. A one-day signed crawl approval granted by Umesh in chat, then the crawl through `autotester explore erp`, never alongside another crawl.
+5. After the run the result is compared with the route list read from the ERP code. That list is never fed into the crawl.
+The backlog pause in `qa/.paused` stays; this is approved scoped work. Project `vidysea-erp` is a stale duplicate; retiring it is asked separately.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`, new criteria for the view-only guard, by `/checker`.
+- `projects/erp/project.json` (the fields in Result 3) and a login case for project `erp`.
+- The existing crawl guard modules, edited in place, only after Umesh approves the mechanism: `src/autotester/schema/crawl.py` (deny patterns), `src/autotester/schema/project.py` (a path scope or deny field), and the browser session module that owns request handling.
+
+No new source file. No enforcement path.
+
+**Links:** D-052, D-018, D-053, D-134, D-137, `qa/gates/erp-credentials.md`, `qa/gates/write-policy-tier.md`
+
+**Approved-by:** Umesh (chat 2026-11-22, option "Live, login ke saath")
+
+## D-139 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved the mechanism of the ERP view-only guard that D-138 left open. Shown the four parts in chat, he answered: "hnn guard ka tareeka thik hai, bana do". The four parts as shown to him:
+1. Network stop: after login, every POST, PUT, PATCH or DELETE request the browser sends to the ERP is stopped before it leaves.
+2. Path limit: the crawl stays inside `/erp`; `/erp/admin` and `/erp/finance` are out.
+3. Downloads off.
+4. A longer list of refused button names (Start / Close Batch, Mark Paid, Notify, Sync Now and the like) as a second layer.
+He was also told the side effect: a page that loads its data by POST can show empty or an error, and the report says "stopped by the guard", not a bug.
+
+**Why:** A refused-word list alone guesses which buttons write, and the ERP's write buttons have names no list holds in full. All 116 write calls found in the ERP code use POST, PATCH, PUT or DELETE and none uses GET, so stopping those methods at the browser keeps a crawl view-only even when a button is pressed. The word list, the path limit and the download stop cover what the method stop does not: pages that should not be opened, and files that hold personal data.
+
+**Result:** One maker unit, `erp-view-guard`, with a dual check because it is a safety guard on a production target (`dual-trigger: security`). `/checker` writes the criteria first. The guard is opt-in per project, so no existing project changes behaviour; `projects/erp/project.json` then declares it. The session and schema modules are at the 300-line cap, so a new source file is likely; it is asked of Umesh by name before it is created.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`: new criteria for the view-only guard, by `/checker`.
+- In-place edits on the crawl guard path: `src/autotester/schema/project.py`, `src/autotester/schema/crawl.py`, `src/autotester/stages/explore_consent.py`, `src/autotester/browser/session.py`, the explore stage modules that decide whether a control is pressed and that write the crawl summary, and their tests.
+- `projects/erp/project.json`: the guard declaration, `allowed_domains` only `www.vidysea.com`, `production: true`.
+- `docs/ARCHITECTURE.md`, the execution and security model section: one paragraph naming the guard.
+
+No enforcement path.
+
+**Links:** D-138, D-016, D-018, D-053
+
+**Approved-by:** Umesh (chat 2026-11-22: "hnn guard ka tareeka thik hai, bana do")
+
+## D-140 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh answered three open points of the ERP view-only guard (D-139, contract X27) with one line: "haan teeno, bana do". The three points as shown to him:
+1. Two new source files, asked by name because `browser/session.py` (298 lines), `schema/project.py` (297) and `schema/crawl.py` (299) are at the 300-line limit: `src/autotester/browser/view_only_guard.py` (puts the stops on the browser: requests, websocket, service worker, downloads; keeps the counts of what was stopped) and `src/autotester/schema/view_only_guard.py` (the project's guard declaration and the test of whether a path is inside the limit).
+2. On a project that declares the guard, ordinary test case runs are refused too. X27 as first written made only the crawl view-only, so the Run button could still write on the ERP.
+3. An Admin or Finance page is stopped at the network before it opens, in place of opening it and going straight back.
+
+**Why:** No existing module has the guard's job or the room for it. A guard that covers the crawl but not the Run button leaves the same account able to write through the other door. And when an excluded page opens, its data has already reached the browser even if no screenshot or text is kept; stopping the request keeps it out.
+
+**Result:** `/checker` amends X27 for points 2 and 3. The maker builds unit `erp-view-guard` in two stages: first the two new modules and their tests; then the wiring into `browser/session.py`, the crawl stages and the run entry points, after the `wave/d137-fixes` fix commit, because both change `browser/session.py`. Dual check as in D-139.
+
+**Changes-authorized:**
+- New files `src/autotester/browser/view_only_guard.py` and `src/autotester/schema/view_only_guard.py`, and their tests.
+- `qa/contracts/explore.md`, and the contract that governs case runs if the checker places point 2 there: amendment by `/checker`.
+- In-place edits at the case-run entry points, `src/autotester/ui/routes_runs.py` and the CLI run command, and their tests.
+- Everything D-139 authorized stands.
+
+No enforcement path.
+
+**Links:** D-138, D-139
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno, bana do")
+
+## D-141 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved three crawler fixes with one line: "haan teeno theek karo". The three points as shown to him:
+1. A fixed limit of 25 actions per screen (`schema/crawl.py:70` `per_node_action_cap`, no command-line switch). The header and sidebar controls of every page use it up, so a page's own controls are mostly never pressed. Fix shown: header and sidebar controls are pressed once in the whole crawl, not on every screen, so the limit goes to the page's own controls.
+2. No "fill, then submit" step. Fields are filled, the form's submit control waits in line behind the other controls and is not reached ("Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` were never pressed on 22 Nov). Controls named Submit or Send are parked until the end of the crawl. Fix shown: right after the fields are filled, the same form's submit is pressed.
+3. "Take a tour" opens an overlay that the crawler counts as a new screen. It cannot return and abandons the screen: all six abandoned screens of the 22 Nov crawl, and its 40 recorded screens are about 16 pages. Fix shown: on return, close the overlay once (Skip or Close), then continue.
+
+In the same message the maker asked whether controls named Submit or Send may be pressed at once on the demo account, with Pay, Delete and Logout staying stopped. Umesh's line did not answer that separately. The maker reads D-134 (type and submit allowed on the test demo accounts) as covering it; `/checker` rules on that reading.
+
+**Why:** The 22 Nov uncapped, typed crawl of production Pathlynks typed 24 values, submitted no form, and explored 10 of the 39 known student screens. Read-only digs traced that to these three code limits, not to the product or to the time given.
+
+**Result:** `/checker` writes the criteria in `qa/contracts/explore.md`. The maker builds one unit, `crawl-depth`, with tests first; then review, check, merge, and a fresh crawl under a new one-day approval. Test runs wait until no crawl is running, because a crawl runs alone on this machine.
+
+**Changes-authorized:**
+- In-place edits in `src/autotester/stages/explore_return.py`, `explore_typing.py`, `explore_node.py` and `explore_traversal.py`; where the limit itself is touched, `src/autotester/schema/crawl.py` and `src/autotester/cli_crawl.py`; their existing test files.
+- `qa/contracts/explore.md`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-134, D-137
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno theek karo")
