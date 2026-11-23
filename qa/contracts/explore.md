@@ -458,6 +458,14 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   body text, or any `{{SECRET:KEY}}` or resolved secret. **Falsifiable:** a fixture form whose field
   already holds `EXISTING-VALUE-123`, whose page body contains `BODY-TEXT-456` and which declares a
   secret-bearing field — the prompt string the stub receives contains none of the three.
+  **Title and route (clarified 2026-11-23, review of code `38818873`; already inside this
+  criterion's "never carries any `{{SECRET:KEY}}`", now with its outcome).** A screen title, or a
+  route pattern sent in its place under (n), that holds `{{` (the two characters, as X20(l)) is sent
+  as the empty string and the call still happens (as (h) for a changed title). **Falsifiable (stub
+  provider):** a form titled `Welcome {{SECRET:K}}`, and a form whose `url_template` is
+  `/a/{{SECRET:K}}` on a name-shaped title, each give a prompt string that does not contain
+  `{{SECRET:K}}` and still make one call; a title `Courses` and a route `/students/{id}` are sent
+  as before (a single `{` is not a placeholder).
 - **(d) Redactor gate.** `redactor.assert_clean` runs on the full prompt BEFORE the call. If it
   raises, the provider is not called and the form takes the rule values (the same fallback as (e)).
   **Falsifiable:** a stub redactor that raises leaves the provider's call count at 0.
@@ -512,6 +520,15 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   **The other direction:** a select labelled `Grade` with five options (`Grade 9` to `Grade 12`,
   `Other`) is still asked, its options are in the prompt and its reply is typed as the matching
   option.
+  **Whatever the field's `role` (clarified 2026-11-23, review of code `38818873`; already inside
+  "a select" and (g)).** A field that carries option texts is a select for (g) and for this
+  criterion whether it is a `<select>` element or has an explicit `role` attribute (`combobox`,
+  `listbox`, `menu` or any other value): its option texts are masked, capped at 20 and judged by
+  (1)-(3) exactly as above. **Falsifiable (stub provider, one test per role):** a `<select
+  role="listbox">`, a `<select role="menu">` and a `<select role="combobox">`, each with an option
+  `9876543210`, each with 21 options, and each labelled `Student` with five plain options, are each
+  left out of the prompt and the first option is picked; the same three with five options
+  labelled `Grade 9`...`Other` are each asked, options in the prompt.
 - **(l) Stated limits, not covered.** A pattern cannot find a person's name that has no email,
   phone or name-field shape: in a screen title, in an aria-derived name or label, or in the options
   of a short select whose label is not a person word. Those are sent as they are. The criterion
@@ -582,6 +599,44 @@ with a stubbed `Provider` and a stubbed session; no live browser, key or network
   from a person, accepted because a withheld title is not a leak. This replaces the accepted-limit sentence
   of (l) for per-record screens only: a name in an aria-derived label, or in a short select's
   options, is still not covered.
+  **Route segments (amended 2026-11-23, review of code `38818873`, item 1; `serves:` O7, D-135,
+  D-137 items 3 and 4). This paragraph replaces the one-slug-segment rule above wherever they
+  differ.** Whenever (n) withholds the title, for any of its three reasons, the route pattern sent
+  in its place is the node's `url_template` with its path judged segment by segment (split on `/`).
+  A segment that is wholly a `{...}` placeholder (`{id}`, `{uuid}`, `{slug}`) is kept. Any other
+  segment becomes `{slug}` when EITHER (A) the title is name-shaped under (n)(2) and the segment
+  holds two or more words, at least two of which are, case-insensitively and as whole words, among
+  the title's *name words*; OR (B) it is the LAST segment, holds a letter, and holds a digit or a
+  `-`, `_` or `.` between two letters or digits. A segment's words are its parts split at `-`, `_`,
+  `.`, `+`, a space, `%20` and every change between letters and digits; the title's name words are
+  its words after the lead of (n)(2) (`Edit`, `View`, `Profile`, `Details`, `Update`, or one
+  capitalised word and its `:`, `-`, `–` or `|`) is dropped, and a word counts only from 2 letters.
+  Every other segment is kept, so the model still sees what the form is for (`students`, `edit`,
+  `profile`, `new`). The result goes through the same `outbound` mask, and the route is empty when
+  the mask changes it. The rule reads the title and the template only and calls no model.
+  **Falsifiable (stub provider), each on a screen whose title is withheld:** `/students/priya-sharma-42`
+  with `Student: Priya Sharma` sends `/students/{slug}`; `/students/priya-sharma/edit` with the same
+  title sends `/students/{slug}/edit` (a name that is not the last segment, by (A)); `/students/priya.sharma`
+  and `/students/psharma42` with `Priya Sharma` send `/students/{slug}`; `/students/{id}/notes/jane_doe`
+  with `Student profile` (withheld by reason (1), the title is not name-shaped so (A) cannot apply)
+  sends `/students/{id}/notes/{slug}` by (B). In every case the prompt contains none of `priya`, `sharma`,
+  `jane`, `doe` or `psharma42`. **The other direction:** `/profile` with `Priya Sharma` sends
+  `/profile`; `/students/{id}` is sent as it is; `/students/overview` with `Students Overview`
+  sends `/students/overview` (a one-word segment is never rewritten by (A)); `/students/new` with
+  `New student` sends its title as above.
+  **Stated limits, not covered (review of code `38818873`, items 1 and 2).** A one-word segment
+  that is a bare name or first name and carries no digit or joiner (`/students/psharma`,
+  `/students/priya`) is sent as it is, because a route word cannot be told from a person's name
+  without a model or a list. A title that holds a name behind a greeting, a separator or a suffix
+  (`Welcome, Priya Sharma`, `Dashboard | Priya Sharma`, `Priya Sharma (Student)`,
+  `Priya Sharma, MBA`) or only a first name (`Student: Priya`) is sent as it is when (g) leaves
+  it unchanged and none of (n)(1)-(3) holds, and a test that pins a first-name title as sent stays
+  right. This is the limit D-137 item 3 accepted for other products; on the Pathlynks test demo
+  accounts the demo user's own data may reach the model (D-134, D-135). The proposed rule "send a
+  title only when it appears on two or more distinct nodes of the crawl" is declined: it depends on
+  crawl order (a first-seen screen would lose its title, a repeated record title would pass),
+  it makes two runs of one form differ, and it withholds every title on a first visit. A wider
+  name-shape for titles is a candidate for Umesh, not built here.
 - **Out of scope here:** guidance ordering (`crawl-guidance.md`) is a separate provider use; X19 does
   not widen it and each run uses its own provider chain.
 
@@ -603,7 +658,15 @@ reaches a field. Judged with stubs.
   `jane\x40gmail.com`, `jane@gmail.com`, `jane&#64;gmail.com`, `jane&#x40;gmail.com`,
   `jane&commat;gmail.com` and `jane＠gmail.com` are each typed as `jane@autotester.invalid` with no
   `gmail.com` anywhere in the string; **the other direction:** `R&D`, `Tom &amp; Jerry`, `100%` and
-  `50%25 off` are typed unchanged.
+  `50%25 off` are typed unchanged. **Stated limit, not covered (review of code `38818873`, item
+  5).** An address written with spaces round its parts (`priya @ gmail . com`) is not an address a
+  mail server accepts and is read as free text here: it is typed as written. The outbound mask of
+  X19(m)(5) does know that form, because a person's address must not reach the model; the reply
+  is a value the model invented, and the Verify line below greps for deliverable addresses. A
+  widening is Umesh's call, not built here. **An email-type field and digits:** a reply
+  `9876543210@gmail.com` is typed `9876543210@autotester.invalid`; this criterion keeps the local
+  part and does not ask for its digits to be zeroed (a digit-only local part on `.invalid` dials
+  no one), and (g) below speaks of free-text fields.
 - **(b) Phone.** A phone field (type `tel`, or a name/label naming phone or mobile) is typed with
   the field's own existing value when it has one, else `0000000000` — never a model value and never
   any other number. The existing value is the account's own data (D-134) and is NOT sent to the model
@@ -676,6 +739,12 @@ reaches a field. Judged with stubs.
   `5,00,000` and `3x4` are typed unchanged. `:` is **not** added (clock times and ratios such as
   `10:30:45:12` would be zeroed): a stated limit, not covered, so `98765:43210` is typed as it is.
   An accepted cost: `1920x1080` and `10,00,00,000` read as numbers of 8 or more digits and are zeroed.
+  **Confirmed conformant, and limits not covered (review of code `38818873`, item 6).** A date-time
+  with a `Z` or an offset (`2026-11-14T09:30:00Z`) is not the bare date of (h) and its digits are
+  zeroed: nothing here asks for it to be kept. Not covered, typed as written: the characters `+`,
+  `#` and `[` between digit groups (`98765+43210`), and digit groups written as percent or entity
+  codes (`98765%2043210`; `zero_digits` does not decode, as (g) does not ask it to). A form whose
+  server decodes before it dials is the cost; widening is Umesh's call.
 - **(h) The ISO-date exemption is for real dates only (AT-1449).** `serves:` O7. A value of the
   shape `dddd-dd-dd` is left alone only when it is a valid calendar date (year 1900 to 2100, month
   01 to 12, a day that exists in that month); `9123-45-67` and `1234-56-78` (8 digits, dialable in
@@ -2104,3 +2173,4 @@ turning the part off (or widening it) must fail a named assertion. No model is i
   for `forms.jsonl`: none is named by D-141, so the maker asks Umesh to widen it by a DECISIONS
   entry before editing them, or builds to a narrower reading and files it. Unit not yet built;
   this amendment authorizes it to PASS only with its own checker verdict.
+- 2026-11-23 · routine (tightens X19(n) and clarifies X19(c), (k) and X20(a), (g); weakens no guard, enables no outward-facing action) · /checker (contract maintenance; inbox section "2026-11-23 — Two reviews of the `wave/synthetic-guards` fix round (code `38818873`)", six points and four "being fixed" notes, the maker's asks; owner rule D-134/D-135 quoted there, no new words of Umesh) · authority per change: **X19(n) amended** (item 1, confirmed in `stages/synthetic_guards.py::slug_route` and `screen_label`: only the last segment is rewritten, only when every word is in the title, and a per-record screen otherwise sends its route whole, so `/students/priya-sharma-42` and `/students/priya-sharma/edit` carry the name; D-135 and D-137 items 3 and 4: a person's name is never sent; the code review's "any last segment with a letter" is declined because it breaks the existing `/profile` row and tells the model nothing, the AI review's "any segment that shares a word with the title" is declined because it turns `/students/overview` into `/{slug}/{slug}`; the written rule is (A) two or more name words in a multi-word segment, (B) the last segment with a digit or a joiner, and nothing else). **X19(n) stated limits** (items 1 and 2: a bare one-word segment and the greeting, separator, suffix and first-name title shapes are sent, the limit D-137 item 3 accepted; the crawl-wide "two or more nodes" title rule is declined because it depends on crawl order and makes two runs differ; a wider name shape is a candidate for Umesh). **X19(c) clarified** (note 1: a title or route holding `{{` is sent empty and the call still happens). **X19(k) clarified** (note 2: any field with option texts is a select whatever its `role`). **Item 3 (wider person words) NOT amended:** it is the owner decision already queued as AT-1442, because the words cost coverage (User type, Lead source selects); the reviewers' extra words are added to that row. **X20(a) stated limit** (item 5: a spaced address in a reply is typed as written; and note 3: a digit-only local part in an email field is not asked to be zeroed, `(a)` keeps the local part). **X20(g) stated limits** (item 6: the Z-suffix date-time zeroed is conformant; `+`, `#`, `[` and percent or entity digit codes are not covered). **Item 4 (model-call time limit for every provider) is not in this contract** (outside the unit's files; AT-1455, queued as a candidate). **Note 4** (two tests green with the `{{` gate deleted; a file-level `noqa`): X20(l) already requires each listed case to go red with the gate deleted, so a test that does not is not one of them, and nothing forbids it existing; the `noqa` is ruff's and `doctor`'s to judge, no criterion speaks of it. The segment rule, its word split and the two-word minimum are the checker's choices, written so the maker builds to them or contests them by feedback. Unit not re-checked by this amendment; `synthetic-guards` keeps its own checker verdict.

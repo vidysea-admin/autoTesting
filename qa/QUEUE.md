@@ -416,6 +416,13 @@ Report: `qa/verdicts/sweep-2026-10-01-bounded-goal-triage.md`. Preserve all olde
 
 AT-113 cycle3 STALLED + FAIL remains held on `qa/gates/at113-cycle3-recovery.md` (Decision pending). No additional cycle, contract weakening or release. T-165 pending makes T-176/T-166/T-168 dependent, not free. T-171 is already done with checked-PASS cycle2; missing done_check/ledger metadata is separate debt, NOT a task-resume instruction. Other independent work continues; the whole reusable platform/two-target acceptance objective is unchanged. Uncovered sweep dimensions are listed in the report.
 
+## Candidates (human picks) — 2026-11-23 synthetic-guards review (checker, from the inbox item on code `38818873`)
+
+Never built until a human moves one out of this section with `approved: <date>`.
+
+- AT-1455 — the time limit on the typed-value model call is not enforced for every provider: `providers/anthropic.py:82` calls `client.messages.create` with no timeout, `ollama_cloud.py` has none, only `litellm_provider.py` and `gemini.py` apply the budget to the transport (`core/attempts.py:56` says it does not cancel an active socket); a hung call stalls the crawl and a failed call is not remembered, so every repeat of a form waits again; no test blocks a real transport. Outside the `synthetic-guards` files and no contract criterion yet; own unit (providers), contract to be written when picked.
+- AT-1442 (existing row, extended 2026-11-23) — owner decision on wider person words for select labels: the two reviews of code `38818873` add `advisor`, `manager`, `reviewer`, `recruiter`, `agent`, `approver` and `created by`; the cost is the one already named (User type, Lead source, Student ID selects stop being asked). Umesh decides; X19(k) stays as written.
+
 ## Candidates (human picks) — 2026-11-14 crawl build D-134/D-135/D-136 close-out (maker, from the PROPOSED-ISSUE lines of the crawl-ai-values, crawl-values-privacy and crawl-memory-safety verdicts plus review findings)
 
 Never built until a human moves one out of this section with `approved: <date>`. AT-1435..AT-1453 are minted now. The PII-in-title/placeholder/option finding of crawl-ai-values is FIXED by unit crawl-values-privacy and gets no row. Security and HUMAN_GATE rows first.
