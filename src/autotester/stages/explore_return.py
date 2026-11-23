@@ -134,8 +134,7 @@ def _landed_on(rt: ExploreRuntime) -> str:
 
 
 def _dismiss_control(elements: list[ElementRef]) -> ElementRef | None:
-    """X28(c)(2): the first visible, enabled, uncovered control inside an overlay whose whole
-    folded name is a dismiss word."""
+    """X28(c)(2): the first usable control inside an overlay whose WHOLE folded name is a word."""
     for el in elements:
         if el.overlay and crawl_coverage.is_candidate(el) and (
                 normalise_label(el.name).casefold() in _DISMISS_NAMES):
@@ -149,9 +148,12 @@ def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
     The usual refusals, bound check and host re-check apply; one action, none of the screen's cap."""
     from autotester.stages.explore_node import add_issue, record_edge  # lazy: it imports us
 
-    if rt.overlay_pressed:
-        return False
-    obs = observe(rt.session)
+    try:
+        if rt.overlay_pressed:
+            return False
+        obs = observe(rt.session)
+    except Exception:
+        return False  # a page that cannot be observed is reported by the ladder's own rungs
     here = node_from(obs, rt.crawl.id, rt.project.slug, node.depth)
     if here.id == node.id or here.url_template != node.url_template:
         return False

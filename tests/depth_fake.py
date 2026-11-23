@@ -94,6 +94,7 @@ def crawl_page(tmp_path: Path, page: DepthPage, *, bounds: CrawlBounds | None = 
                write_policy: WritePolicy = WritePolicy.READ_ONLY,
                store: ProjectStore | None = None) -> tuple[Any, ProjectStore, DepthPage]:
     tmp_path.mkdir(parents=True, exist_ok=True)
+    write_policy = policy.write_policy if policy else write_policy
     project = make_project(write_policy)
     session, _unused = make_session(tmp_path, project)
     session._page = page

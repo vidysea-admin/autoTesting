@@ -36,8 +36,7 @@ if TYPE_CHECKING:
 
 
 def capture(rt: ExploreRuntime, node: ScreenNode) -> str | None:
-    """Screenshot this node through the session (masked, B7). Never fatal, never silent
-    (AT-114): a failure is filed as an EVIDENCE issue (the tool's own, not a product bug)."""
+    """Screenshot this node (masked, B7). Never fatal, never silent (AT-114): EVIDENCE issue."""
     try:
         return rt.session.screenshot(f"node-{node.id[-6:]}").path
     except Exception as exc:
@@ -78,7 +77,9 @@ def record_edge(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, action: Ac
     edge = ScreenEdge(crawl_id=rt.crawl.id, from_node=node.id, to_node=to_node,
                       action=action, target=el.selector, name=el.name, outcome=outcome,
                       reason=" ".join(cause.split())[:MAX_REASON_CHARS] if cause else cause,
-                      error_class=error_class)
+                      error_class=error_class,  # X28(b)(4): a submit pressed, by any path
+                      is_submit=True if el.is_form_submit and outcome in crawl_coverage.PERFORMED
+                      and action in (Action.CLICK, Action.NAVIGATE) else None)
     rt.store.add_edge(persisted.scrubbed(rt, edge))
     rt.edges += 1
     return edge
@@ -210,11 +211,7 @@ def _candidate_denial(rt: ExploreRuntime, node: ScreenNode, el: ElementRef) -> b
 
 
 def _report_overlay(rt: ExploreRuntime, node: ScreenNode) -> None:
-    """File ONE issue naming the controls this screen covered up (AT-227).
-
-    Report covered controls without hiding the obstruction; reachable overlay
-    controls remain candidates for ordinary exploration.
-    """
+    """File ONE issue naming the controls this screen covered up (AT-227)."""
     covered = [el for el in node.elements if el.visible and el.enabled and el.obscured]
     if not covered:
         return
@@ -251,11 +248,15 @@ def _click_loop(rt: ExploreRuntime, node: ScreenNode, typed: int) -> bool:
             break
         if not crawl_coverage.is_candidate(el) or _candidate_denial(rt, node, el):
             continue
-        tried += 1 + ((node.id, el.selector) in rt.revealed_by)  # its toggle re-press costs one
+        if explore_traversal.shared_skip(rt, node, el):  # X28(a): chrome already tried; (b): submit
+            continue
+        # its toggle re-press costs one; a chrome control spends no screen's limit (X28(a)(3))
+        tried += (1 + ((node.id, el.selector) in rt.revealed_by)) * (not el.chrome)
         if explore_traversal.defer_destructive(rt, node, el):  # PS2: crawl-global, drained last
             continue
         rt.frontier.spend_action()
         edge = try_action(rt, node, el)
+        explore_traversal.note_tried(rt, node, el, edge.outcome)
         grown = rt.nodes.get(node.id, node).elements  # controls a layout toggle just revealed
         queue += explore_safety.destructive_last(grown[seen:], rt.policy)
         seen = len(grown)
@@ -268,7 +269,7 @@ def _click_loop(rt: ExploreRuntime, node: ScreenNode, typed: int) -> bool:
         if not return_to(rt, node):
             record_edge(rt, node, el, Action.BACK, EdgeOutcome.ERRORED,
                         f"could not return to this screen: {why_lost(rt)}",
-                    error_class="ReturnLost")
+                        error_class="ReturnLost")
             add_issue(rt, node.id, IssueKind.NAVIGATION,
                       "lost this screen mid-exploration — remaining controls not "
                       f"tried: {why_lost(rt)}")
