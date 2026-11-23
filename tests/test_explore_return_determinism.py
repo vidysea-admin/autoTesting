@@ -222,7 +222,7 @@ def _lost_runtime() -> tuple[SimpleNamespace, SimpleNamespace]:
     session = SimpleNamespace(current_url=lambda: "https://elsewhere.test/",
                               go_back=lambda: None, goto=lambda url: None,
                               settle=lambda timeout_ms=0: None)
-    node = SimpleNamespace(id="n-target", depth=1, url_example=BASE)
+    node = SimpleNamespace(id="n-target", depth=1, url_example=BASE, elements=[])
     rt = SimpleNamespace(session=session, bounds=SimpleNamespace(settle_ms=0),
                          project=SimpleNamespace(base_url=BASE), return_error=None,
                          nodes={}, discovery={"n-target": SimpleNamespace(from_node="n-from")})

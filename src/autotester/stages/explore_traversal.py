@@ -214,10 +214,14 @@ def _submit_for(rt: ExploreRuntime, run: FormRun) -> tuple[ElementRef | None, st
     """(the form's submit as the page is NOW, or None and the reason it cannot be pressed). A
     Cancel/Reset-like button is not the submit (X28(b)(1)); a form whose typed values a reload
     cleared (`cleared`) has nothing left to send."""
-    if run.lost or run.off_domain or run.cleared:
-        return None, "off_domain" if run.off_domain and not run.lost else "lost_screen"
+    if run.lost:
+        return None, "lost_screen"
+    if run.off_domain:
+        return None, "off_domain"
     if run.ix is None or run.ix < 0:
         return None, "no_submit_control"
+    if run.cleared:
+        return None, "lost_screen"
     mine = [e for e in observe(rt.session).elements if e.is_form_submit and e.form_ix == run.ix
             and not _CANCEL_LIKE.match(normalise_label(e.name).casefold())]
     if not mine:
