@@ -6555,3 +6555,34 @@ Being fixed by the maker now under the current text (say so if the checker reads
 5. LEAVE, stated limit in X20(a): a spaced address in a reply is typed as written; not a deliverable address; widening is Umesh's call.
 6. CONFORMANT, no change: stated in X20(g) with the not-covered separators (`+`, `#`, `[`, percent or entity digit codes).
 "Being fixed now": (1) `{{SECRET:` in a title or route: inside X19(c) already; its outcome (sent empty, call still made) and a falsifier are now written. (2) Option texts of a non-combobox role: inside X19(g) and (k) already ("a select"); clarified in (k) with one test per role. (3) `9876543210@gmail.com` in an email field: NOT required by the text (X20(a) keeps the local part, (g) speaks of free-text fields); the maker may drop it or keep it if the (a) falsifiers stay green; no test is owed. (4) Tests green with the gate deleted: X20(l) requires each listed case to go red with the gate deleted, so such a test is not one of them, but no criterion forbids it existing; the file-level `noqa` is no criterion's concern (ruff and `doctor` judge it).
+
+## 2026-11-23 — New unit `crawl-runner`: a crawl started on the deployed site runs in the background and can be stopped (D-142)
+
+Source: Umesh, chat, 22 and 23 Nov 2026; decision entry D-142. The points below come from a read-only build map by the maker's scout (no test was run); the checker rules on each.
+
+Owner words, verbatim:
+> "वो ऑलरेडी सर्वर में डिप्लॉयड है, तो वो सर्वर से करना चाहिए। तो इस सिस्टम की मेमोरी से क्या काम है?" (22 Nov, after a crawl on his laptop stopped for low memory)
+> "nhi agar portal remaining hai tho run hota jaayee esse cap mat lgao but same chiz repeat ho tho rukk jaayee" (14 Nov, recorded as D-134)
+> "hnn" (23 Nov, in reply to the maker's ask: "Server par lamba crawl aur Stop button ke liye ek nayi file src/autotester/ui/crawl_runner.py.")
+
+- Maker ask: write the criteria for unit `crawl-runner`. The maker builds only what the contract then says. A stop pressed by the user is a new stop reason, and X4's stop reasons and the `terminal_status` bound set are closed lists, so code waits for the criterion.
+- Approved scope (D-142): one new source file, `src/autotester/ui/crawl_runner.py`, and in-place edits in `ui/routes_crawls.py`, `ui/crawl_view.py`, `ui/app.py`, `auth/policy.py` (the new stop route's authorization class only), `stages/explore_runtime.py`, `stages/explore_status.py`, `stages/explore_summary.py`, `store/crawl_store.py`, the tests that post to the explore route, and `tests/golden/ui_routes.json`. No other new source file.
+
+Measured on 22 Nov (read-only):
+- The crawl start route (`ui/routes_crawls.py:226-272`) runs the whole crawl inside the one web request.
+- The live service cuts a request at 300 s and gives CPU only during a request (2 CPU, 4 GiB, 1 to 3 instances, no volume). Its store is Mongo.
+- A crawl has no Stop control. The crawl form lacks the stop-when-nothing-new and minimum-free-memory limits the command line has.
+
+Behaviours proposed by the maker (each is a proposal, not Umesh's words):
+1. **Start returns at once.** The route keeps the consent preflight and every refusal it has today, then redirects; the crawl runs on a background thread in the same process. The engine's own consent check (`stages/explore.py:260`) still runs inside the thread, and the thread uses the same crawl policy and the same browser session build as the route does today.
+2. **One crawl at a time.** A second start while a crawl is running is refused (409, plain message); nothing is queued. Proposed default, owner's call: a start is also refused while a case run is RUNNING, because one instance has 4 GiB.
+3. **Stop.** A control on the crawl page and a POST route with the same authorization class as starting a crawl. It sets a per-crawl stop flag in the store; the engine reads it before every node and every action. The crawl ends with a new stop reason `stopped_by_user`. It is a bound, never a completed crawl, and coverage names what was left unreached. Proposed default: a failed read of the flag is ignored and the crawl continues.
+4. **A lost process.** The runner touches a lease every 15 s. A crawl whose lease is stale is finalised as aborted, with "not resumed" in its reason, at boot, at the next start and on Stop. Resume from the saved frontier is not in this unit (D-142).
+5. **Form limits.** Wall clock, stop after N actions with nothing new, minimum free memory. The scout proposed defaults of 3600 s, 50 and 500 MB. Maker's note against the first: D-134 says no fixed cap while screens remain, so the default wall clock should be the approval's remaining validity, and the nothing-new limit is what ends a crawl. The route clamps the wall clock to the approval's `expires_at`, so a crawl never runs past its approval. Proposed default: an approval revoked mid-run does not stop the crawl.
+6. **Errors in the thread.** `SecretStore.load` moves into the thread. Any error text that is stored or shown is scrubbed first. A thread that dies leaves the crawl in a terminal state with a reason, never RUNNING for ever.
+7. **Who pressed Stop** is written to the audit log only, not into the crawl summary (proposed default).
+8. **Words shown for a user stop** on the crawl page: the checker's choice.
+9. **Not in this unit:** the Cloud Run settings a long crawl needs (CPU always allocated, one instance, a longer request timeout). They are a deployment step with a dry run and Umesh's yes. Until then a crawl longer than 300 s on the live service is not proven, and no criterion should claim it.
+10. **Check depth.** The consent gate gets a new call site and a state-changing route is added. The maker reads that as a dual check with a `dual-trigger: security` line; the checker says whether that reading holds and which line it cites.
+
+Not established by the scout: whether the free-memory reading on Cloud Run reflects the 4 GiB limit; what one store read per action costs in time; which existing tests use a store other than `ProjectStore`.
