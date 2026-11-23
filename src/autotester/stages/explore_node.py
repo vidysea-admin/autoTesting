@@ -74,12 +74,13 @@ def record_edge(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, action: Ac
                 outcome: EdgeOutcome, reason: str | None = None,
                 to_node: str | None = None, error_class: str | None = None) -> ScreenEdge:
     cause = rt.session.secrets.scrub_optional(reason)  # scrub BEFORE capping
+    submitted = crawl_coverage.SUBMIT_PRESSED
     edge = ScreenEdge(crawl_id=rt.crawl.id, from_node=node.id, to_node=to_node,
                       action=action, target=el.selector, name=el.name, outcome=outcome,
                       reason=" ".join(cause.split())[:MAX_REASON_CHARS] if cause else cause,
                       error_class=error_class,  # X28(b)(4): a submit pressed, by any path
-                      is_submit=True if el.is_form_submit and outcome in crawl_coverage.PERFORMED
-                      and action in (Action.CLICK, Action.NAVIGATE) else None)
+                      is_submit=True if (el.is_form_submit and outcome in submitted
+                                         and action in (Action.CLICK, Action.NAVIGATE)) else None)
     rt.store.add_edge(persisted.scrubbed(rt, edge))
     rt.edges += 1
     return edge

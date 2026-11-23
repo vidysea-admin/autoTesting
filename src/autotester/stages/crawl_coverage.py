@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 OVERLAY_CLOSED = "overlay closed on return"
 """X28(c)(5): the reason a close press's edge carries; `_tried` and `overlays_closed` read it."""
 PERFORMED = frozenset({EdgeOutcome.NAVIGATED, EdgeOutcome.SAME_SCREEN, EdgeOutcome.DIALOG})
+SUBMIT_PRESSED = PERFORMED | {EdgeOutcome.OFF_DOMAIN_REFUSED}
+"""X28(b)(3)/(4): a submit that was pressed, even one that landed off-domain, is marked."""
 REFUSED_BEFORE_TRYING = frozenset({EdgeOutcome.DENIED_POLICY, EdgeOutcome.SKIPPED_UNNAMED})
 REASONS = ("bound:", "policy:", "unnamed", "off_domain", "error", "login_wall", "not_visited",
            "skipped_unchanged", "not_reached", "saturated")

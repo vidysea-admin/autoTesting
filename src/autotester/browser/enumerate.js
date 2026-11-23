@@ -211,13 +211,22 @@
     return !(ref && ref.innerText);
   }
 
-  // X28: page chrome (header / nav / aside, or the matching ARIA landmark) and the index of the
-  // enclosing <form> in document.forms (-1 = none). Both are in-memory only on the Python side.
+  // X28: page chrome (header / nav / aside, or the matching ARIA landmark) and the identity of the
+  // enclosing <form> (-1 = none). Both are in-memory only on the Python side. A form's id is given
+  // the first time it is seen and kept for the life of the page, in a registry the page cannot
+  // enumerate: its place in document.forms would shift when a form is inserted earlier (a cookie
+  // form that appears after typing), and the crawl would press the wrong form's submit.
   const CHROME = 'header, nav, aside, [role="banner"], [role="navigation"], ' +
     '[role="complementary"]';
   function formIndex(el) {
     const form = el.form || el.closest("form");
-    return form ? Array.from(document.forms).indexOf(form) : -1;
+    if (!form) return -1;
+    if (!window.__autotesterForms) {
+      Object.defineProperty(window, "__autotesterForms", { value: { ids: new WeakMap(), next: 0 } });
+    }
+    const reg = window.__autotesterForms;
+    if (!reg.ids.has(form)) reg.ids.set(form, reg.next++);
+    return reg.ids.get(form);
   }
 
   const SELECTOR = "a, button, input, select, textarea, [onclick], [tabindex]";

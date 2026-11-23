@@ -41,6 +41,7 @@ other action: `drain_deferred` obeys `explore.stop_reason` and adds no bound.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -54,7 +55,12 @@ from autotester.schema.screen_graph import (
     SharedSkip,
 )
 from autotester.stages import crawl_coverage, explore_runtime
-from autotester.stages.explore_safety import deny_reason, destructive_last, is_destructive
+from autotester.stages.explore_safety import (
+    deny_reason,
+    destructive_last,
+    is_destructive,
+    normalise_label,
+)
 
 if TYPE_CHECKING:
     from autotester.stages.explore_runtime import ExploreRuntime
@@ -168,13 +174,15 @@ def note_tried(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, outcome: Ed
 
 @dataclass
 class FormRun:
-    """The form the typing pre-pass is filling right now (X28(b)): its index in `document.forms`,
-    how many of its fields were typed, and what happened that decides why it was not submitted."""
+    """The form the typing pre-pass is filling right now (X28(b)): its id on this page (the
+    `form_ix` enumerate.js gives it), how many of its fields were typed, and what happened that
+    decides why it was not submitted. `lost` outlives the form: the screen itself is gone."""
 
     ix: int | None = None
     typed: int = 0
     off_domain: bool = False
     lost: bool = False
+    cleared: bool = False  # a typed value was lost to a reload mid-form (the page moved on)
 
     def note(self, ix: int, edge: ScreenEdge | None) -> None:
         """Count one typed field of form `ix` (an errored or refused one is not typed)."""
@@ -193,17 +201,25 @@ def finish_form(rt: ExploreRuntime, node: ScreenNode, run: FormRun, *, at_cap: b
         rt.store.add_form(FormRecord(
             crawl_id=rt.crawl.id, node_id=node.id, fields_typed=run.typed,
             submitted=edge is not None, submit_edge=edge.id if edge else None, reason=reason))
-    run.ix, run.typed, run.off_domain = None, 0, False
+    run.ix, run.typed, run.off_domain, run.cleared = None, 0, False, False
     return spent
 
 
+_CANCEL_LIKE = re.compile(r"^(cancel|close|back|go back|reset|clear|discard|dismiss|abort|"
+                          r"decline|skip|never mind|no thanks|not now)")
+"""A form button that undoes what was typed: whole folded name starts with one of these words."""
+
+
 def _submit_for(rt: ExploreRuntime, run: FormRun) -> tuple[ElementRef | None, str]:
-    """(the form's submit as the page is NOW, or None and the reason it cannot be pressed)."""
-    if run.lost or run.off_domain:
-        return None, "lost_screen" if run.lost else "off_domain"
+    """(the form's submit as the page is NOW, or None and the reason it cannot be pressed). A
+    Cancel/Reset-like button is not the submit (X28(b)(1)); a form whose typed values a reload
+    cleared (`cleared`) has nothing left to send."""
+    if run.lost or run.off_domain or run.cleared:
+        return None, "off_domain" if run.off_domain and not run.lost else "lost_screen"
     if run.ix is None or run.ix < 0:
         return None, "no_submit_control"
-    mine = [e for e in observe(rt.session).elements if e.is_form_submit and e.form_ix == run.ix]
+    mine = [e for e in observe(rt.session).elements if e.is_form_submit and e.form_ix == run.ix
+            and not _CANCEL_LIKE.match(normalise_label(e.name).casefold())]
     if not mine:
         return None, "no_submit_control"
     el = next((e for e in mine if crawl_coverage.is_candidate(e)), None)
@@ -238,6 +254,7 @@ def _press_submit(rt: ExploreRuntime, node: ScreenNode, run: FormRun, at_cap: bo
     rt.pressed_submits.add((node.id, el.selector))
     note_tried(rt, node, el, edge.outcome)
     if not return_to(rt, node):
+        run.lost = True  # the typing must stop: the next field would go into a page that is not it
         explore_node.add_issue(rt, node.id, IssueKind.NAVIGATION,
                                f"could not return to this screen after its submit: {why_lost(rt)}")
     return edge, None, int(not el.chrome)

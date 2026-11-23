@@ -22,7 +22,8 @@ from autotester.schema.screen_graph import ElementRef, ScreenNode
 from autotester.stages import crawl_coverage, explore_replay, explore_runtime
 from autotester.stages import explore_summary as persisted
 from autotester.stages.crawl_coverage import OVERLAY_CLOSED
-from autotester.stages.explore_safety import deny_reason, normalise_label
+from autotester.stages.explore_runtime import browser_is_dead, closed_error, crashed_error
+from autotester.stages.explore_safety import deny_reason, link_is_safe, normalise_label
 from autotester.stages.screen_identity import is_layout_toggle, node_from
 
 if TYPE_CHECKING:
@@ -145,9 +146,13 @@ def _dismiss_control(elements: list[ElementRef]) -> ElementRef | None:
 def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
     """X28(c): on `node`'s page (same templated path) with an overlay open and the signature not
     matching: press ONE dismiss control, once per `return_to`; True only on a FULL id match (X3).
-    The usual refusals, bound check and host re-check apply; one action, none of the cap."""
-    from autotester.stages.explore_node import add_issue, record_edge  # lazy: it imports us
+    The usual refusals (a policy deny, an off-domain link), bound check and host re-check apply;
+    one action, none of the cap. A node that is itself an overlay state closes nothing (X28(c)(4)),
+    and the press is drained like any action (its console and network lines are its own)."""
+    from autotester.stages.explore_node import add_issue, drain, record_edge  # lazy: imports us
 
+    if any(e.overlay for e in node.elements):  # X28(c)(4): the tour's own state stays as it is
+        return False
     try:
         if rt.overlay_pressed:
             return False
@@ -161,7 +166,8 @@ def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
     if el is None or explore_runtime.stop_reason(rt):  # not a candidate (is_candidate)
         return False
     if deny_reason(el, rt.policy, page=node.url_template + node.title,
-                   destroy_ctx=getattr(rt.session, "destroy_ctx", None)) is not None:
+                   destroy_ctx=getattr(rt.session, "destroy_ctx", None)) is not None or (
+            el.href and not link_is_safe(el, rt.project, rt.session.current_url())):
         return False
     rt.overlay_pressed = True
     rt.frontier.spend_action()
@@ -169,6 +175,7 @@ def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
         rt.session.click(el.selector)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
         check_destination(rt.project, rt.session.current_url())  # X7
+        drain(rt, node.id)
     except NavigationRefused as exc:
         add_issue(rt, node.id, IssueKind.NAVIGATION, str(exc))
         record_edge(rt, node, el, Action.CLICK, EdgeOutcome.OFF_DOMAIN_REFUSED,
@@ -257,29 +264,6 @@ def _fingerprint(rt: ExploreRuntime, depth: int) -> str:
     return node_from(observe(rt.session), rt.crawl.id, rt.project.slug, depth).id
 
 
-def _closed_error(exc: BaseException) -> bool:
-    """Whether `exc` LOOKS like Playwright's closed-target error: the trigger to look, not proof."""
-    return ("has been closed" in str(exc)
-            or any(c.__name__ == "TargetClosedError" for c in type(exc).__mro__))
-
-
-def _crashed_error(exc: BaseException) -> bool:
-    """A renderer that crashed (OOM-killed: "Page crashed" / "Target crashed"). Unlike a closed
-    page, `is_closed()` stays False, and every later call on that page raises again: proof."""
-    return "Page crashed" in str(exc) or "Target crashed" in str(exc)
-
-
-def browser_is_dead(session: object) -> bool:
-    """X24 (D-136): whether the crawl session's main page is really closed. A closed popup or
-    secondary tab leaves it alive; a probe that itself fails is dead. Only the page is probed:
-    `BrowserSession.start` makes a persistent context, whose `.browser` is always None."""
-    page = getattr(session, "_page", None)
-    try:
-        return page is None or bool(getattr(page, "is_closed", lambda: False)())
-    except Exception:
-        return True
-
-
 def _recover(rt: ExploreRuntime) -> None:
     """Last resort: put the browser back on the base URL. A failure here is
     the most serious thing that can happen mid-crawl — every screen visited
@@ -292,7 +276,7 @@ def _recover(rt: ExploreRuntime) -> None:
         rt.session.goto(rt.project.base_url)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
     except Exception as exc:
-        if _crashed_error(exc) or (_closed_error(exc) and browser_is_dead(rt.session)):
+        if crashed_error(exc) or (closed_error(exc) and browser_is_dead(rt.session)):
             raise
         rt.return_error = (f"{rt.return_error or 'return failed'}; recovery to "
                            f"{rt.project.base_url} also failed — "

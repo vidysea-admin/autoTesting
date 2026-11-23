@@ -15,6 +15,8 @@ inside `_bootstrap_login`, so `explore.md` X1's verify grep is unaffected.
 NOT a schema model, for the reason the original docstring gave: it duplicates
 no persisted shape (C1). Nothing here reaches disk except through the `Crawl`
 envelope and the JSONL the store writes.
+X24's three closed-or-crashed-browser probes (`closed_error`, `crashed_error`,
+`browser_is_dead`) live here too: moved from `explore_return.py` at its cap (D-141).
 """
 
 from __future__ import annotations
@@ -202,3 +204,26 @@ def close_on_low_memory(rt: ExploreRuntime) -> None:
     if rt.stop_reason == "low_memory":
         with contextlib.suppress(Exception):
             rt.session.close()
+
+
+def closed_error(exc: BaseException) -> bool:
+    """Whether `exc` LOOKS like Playwright's closed-target error: the trigger to look, not proof."""
+    return ("has been closed" in str(exc)
+            or any(c.__name__ == "TargetClosedError" for c in type(exc).__mro__))
+
+
+def crashed_error(exc: BaseException) -> bool:
+    """A renderer that crashed (OOM-killed: "Page crashed" / "Target crashed"). Unlike a closed
+    page, `is_closed()` stays False, and every later call on that page raises again: proof."""
+    return "Page crashed" in str(exc) or "Target crashed" in str(exc)
+
+
+def browser_is_dead(session: object) -> bool:
+    """X24 (D-136): whether the crawl session's main page is really closed. A closed popup or
+    secondary tab leaves it alive; a probe that itself fails is dead. Only the page is probed:
+    `BrowserSession.start` makes a persistent context, whose `.browser` is always None."""
+    page = getattr(session, "_page", None)
+    try:
+        return page is None or bool(getattr(page, "is_closed", lambda: False)())
+    except Exception:
+        return True

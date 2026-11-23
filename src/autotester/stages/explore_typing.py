@@ -199,7 +199,7 @@ def _close_form(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.For
 def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     """X10-b: synthetic eligible-field typing before clicks; return typed count (a page-chrome
     field counts toward no screen's limit, X28(a)(3); a form's submit pressed at once, X28(b),
-    counts as one)."""
+    counts as one). Never a password or an upload: `typing_target_allowed` refuses both."""
     if not typing_allowed(rt.policy):
         return _record_typing_denials(rt, node)
     run = explore_traversal.FormRun()
@@ -207,29 +207,51 @@ def type_form(rt: ExploreRuntime, node: ScreenNode) -> int:
     return _close_form(rt, node, run, typed)
 
 
+def _after_typing(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.FormRun,
+                  el: ElementRef, edge: ScreenEdge | None) -> bool:
+    """True when the typing must stop after `el` was typed: a bound latched (X4), or the crawl
+    could not return to the screen. Else, X28(b)(2): a same-screen typed field leaves its values
+    in the form, no reload; any other typed action moved the page, so the values typed before it
+    in this form are gone (`run.cleared`) and the crawl returns to the screen."""
+    if _latched(rt):
+        return True
+    if _heartbeat_due(rt):  # AT-483: typing shares the click loop's liveness heartbeat
+        heartbeat(rt)
+    if _latched(rt):
+        return True
+    if el.form_ix >= 0 and edge is not None and edge.outcome is EdgeOutcome.SAME_SCREEN:
+        return False
+    run.cleared |= edge is not None and edge.outcome in crawl_coverage.PERFORMED
+    if return_to(rt, node):
+        return False
+    run.lost = True
+    add_issue(rt, node.id, IssueKind.NAVIGATION,
+              "could not return to this screen after typing — remaining "
+              f"fields not typed: {why_lost(rt)}")
+    return True
+
+
 def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.FormRun) -> int:
     """The typing loop (policy/targets rechecked; AT-534 refusals kept; AT-533/X4 budgets shared;
     every bound stops typing, heartbeat and restoration). Returns early with a form still open in
-    `run`: `type_form` then presses its submit or records why not (X28(b)(6))."""
+    `run`: `type_form` then presses its submit or records why not (X28(b)(6)). It also returns
+    when `run.lost`: no field is typed into a page that is not the screen."""
     typed = 0
     plan: dict[int, str | None] | None = None
     for position in _form_order(node.elements):
         el = node.elements[position]
-        chrome, ix = el.chrome, el.form_ix
-        if _latched(rt):
-            return typed
         # AT-533: the pre-pass consumes the per-node budget: typing stops at THIS node's cap
-        if typed >= rt.bounds.per_node_action_cap:
+        if _latched(rt) or typed >= rt.bounds.per_node_action_cap:
             return typed
         if not crawl_coverage.is_candidate(el) or not typing_target_allowed(el):
             continue
-        if not typing_allowed(rt.policy):  # re-check: the gate cannot be outlived
+        if not typing_allowed(rt.policy) or _latched(rt):  # the gate cannot be outlived; X4
             return typed
-        if _latched(rt):  # X4: no FILL once any bound latched
-            return typed
-        if run.typed and ix != run.ix:  # a new form: the open one is submitted first
+        if run.typed and el.form_ix != run.ix:  # a new form: the open one is submitted first
             typed = _close_form(rt, node, run, typed)
-        if chrome and explore_traversal.shared_skip(rt, node, el):  # X28(a)(6): typed once
+            if run.lost:  # its submit left a page the crawl could not get back from
+                return typed
+        if el.chrome and explore_traversal.shared_skip(rt, node, el):  # X28(a)(6): typed once
             continue
         if plan is None:  # X19: one model call per form, after every stop check
             plan = _form_plan(rt, node)
@@ -237,25 +259,13 @@ def _type_fields(rt: ExploreRuntime, node: ScreenNode, run: explore_traversal.Fo
                 return typed
         if plan.get(position) is None:  # X20: a field the guards skip is no action, no edge
             continue
-        typed += not chrome
+        typed += not el.chrome
         rt.frontier.spend_action()
         edge = _attempt(rt, node, el, plan[position])
-        run.note(ix, edge)
-        if chrome and edge is not None:
+        run.note(el.form_ix, edge)
+        if el.chrome and edge is not None:
             explore_traversal.note_tried(rt, node, el, edge.outcome)
-        if _latched(rt):
-            return typed
-        if _heartbeat_due(rt):  # AT-483: typing shares the click loop's liveness heartbeat
-            heartbeat(rt)
-        if _latched(rt):
-            return typed
-        if ix >= 0 and edge is not None and edge.outcome is EdgeOutcome.SAME_SCREEN:
-            continue  # X28(b)(2): typed values stay in the form until its submit, no reload
-        if not return_to(rt, node):
-            run.lost = True
-            add_issue(rt, node.id, IssueKind.NAVIGATION,
-                      "could not return to this screen after typing — remaining "
-                      f"fields not typed: {why_lost(rt)}")
+        if _after_typing(rt, node, run, el, edge):
             return typed
     return typed
 
