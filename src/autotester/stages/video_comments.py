@@ -15,7 +15,12 @@ from datetime import UTC, datetime
 
 from autotester.auth import db
 from autotester.auth.store import auth_store, on_mongo, video_tx
-from autotester.schema.video_share import MAX_COMMENT_CHARS, MIN_COMMENT_CHARS, VideoComment
+from autotester.schema.video_share import (
+    MAX_COMMENT_CHARS,
+    MIN_COMMENT_CHARS,
+    VideoComment,
+    comment_pin,
+)
 from autotester.stages.video_access import clean_email
 from autotester.stages.video_pointers import MAX_POINTER_NOTE_CHARS, parse_pointers
 
@@ -53,21 +58,26 @@ def clean_text(raw: object) -> str:
 
 
 def _row(row: Mapping[str, object]) -> VideoComment:
-    return VideoComment(id=row["id"], slug=row["slug"], video_id=row["video_id"],
-                        author=row["author"], at_s=row["at_s"], text=row["text"],
-                        created_at=row["created_at"], edited_at=row["edited_at"],
-                        pointer_line=row["pointer_line"])
+    fields = VideoComment.model_fields.keys() & row.keys()
+    return VideoComment.model_validate({name: row[name] for name in fields})
 
 
-def add_comment(slug: str, video_id: str, author: str, at_s: float, text: str) -> VideoComment:
+def add_comment(slug: str, video_id: str, author: str, at_s: float, text: str,
+                pin_x: float | str | None = None, pin_y: float | str | None = None) -> VideoComment:
+    try:
+        x, y = comment_pin(float(pin_x) if isinstance(pin_x, str) else pin_x,
+                           float(pin_y) if isinstance(pin_y, str) else pin_y)
+    except (ValueError, OverflowError):
+        raise CommentError("a pin needs two coordinates between 0 and 1") from None
     if on_mongo():
         with video_tx(True) as tx:
-            return _row(tx.add_comment(slug, video_id, clean_email(author), at_s, text, _now()))
+            saved = tx.add_comment(slug, video_id, clean_email(author), at_s, text, _now(), x, y)
+            return _row(saved)
     with db.transaction() as conn:
         new_id = conn.execute(
-            "INSERT INTO video_comments (slug, video_id, author, at_s, text, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (slug, video_id, clean_email(author), at_s, text, _now())).lastrowid
+            "INSERT INTO video_comments (slug, video_id, author, at_s, text, created_at, "
+            "pin_x, pin_y) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (slug, video_id, clean_email(author), at_s, text, _now(), x, y)).lastrowid
         row = conn.execute("SELECT * FROM video_comments WHERE id = ?", (new_id,)).fetchone()
     return _row(row)
 

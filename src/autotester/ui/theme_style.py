@@ -1,10 +1,4 @@
-"""The raw CSS/font-link template for every page. Split out of `theme.py`
-(which was pushing past the 300-line design limit once the flow-diagram
-tree CSS was added) — `theme.py` keeps the Python component functions that
-build page fragments; this module is pure style, imported once.
-"""
-
-from __future__ import annotations
+"""The raw CSS/font-link template for every page. Split out of `theme.py`"""
 
 PAGE_STYLE = """
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,7 +42,26 @@ PAGE_STYLE = """
   }
   .layout { display: flex; align-items: flex-start; }
   main { max-width: 960px; margin: 0 auto; padding: 2.5rem 1.75rem 5rem; flex: 1; min-width: 0; }
-
+  main:has(#video-review.expanded) { max-width: none; padding-inline: .5rem; }
+  #video-review { --ratio: 1.777778; overflow-wrap: anywhere; }
+  #video-review .review-stage { container-type: size; aspect-ratio: var(--ratio); max-height: 60dvh;
+    display: grid; place-items: center; background: #111; margin-bottom: .75rem; }
+  #video-review.expanded .review-stage { max-height: 76dvh; }
+  #video-review .review-frame { position: relative; aspect-ratio: var(--ratio);
+    width: min(100cqw, calc(100cqh * var(--ratio))); }
+  #video-review .review-frame:has(canvas:not([hidden])) {
+    width: min(100cqw, calc((100cqh - 4rem) * var(--ratio))); transform: translateY(-2rem); }
+  #video-review :is(video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #video-review canvas { cursor: crosshair; }
+  #video-review .review-frame:has(canvas:not([hidden])) video { top: 100%; height: 4rem; }
+  #video-review .review-pin { position: absolute; width: 1.2rem; height: 1.2rem; border-radius: 50%;
+    transform: translate(-50%, -50%); border: 3px solid white; box-shadow: 0 0 0 2px #151515;
+    background: #c2410c99; pointer-events: none; }
+  #video-review .btn:disabled { opacity: .55; cursor: default; }
+  #video-review li:has([aria-current]) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #video-review [aria-current]::after { content: 'Selected'; }
+  #video-review #pin-fields { margin-bottom: 1rem; }
+  #video-review textarea { max-width: 100%; }
   .sidebar { width: 220px; flex-shrink: 0; border-right: 1px solid var(--border);
              background: var(--surface); padding: 1.6rem 1.1rem; position: sticky;
              top: 65px; align-self: flex-start; max-height: calc(100vh - 65px);
@@ -72,8 +85,11 @@ PAGE_STYLE = """
   .sidebar-add:hover { color: var(--accent-hover); }
   @media (max-width: 780px) {
     .sidebar { display: none; }
+    body:has(#video-review) .topbar nav { flex-wrap: wrap; gap: .5rem; }
+    main:has(#video-review) { padding-inline: .5rem; }
+    #video-review .card { padding: .75rem; }
+    #video-review.expanded .card { padding-inline: .25rem; }
   }
-
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     padding: 1rem 1.75rem; background: var(--surface); border-bottom: 1px solid var(--border);
@@ -93,7 +109,6 @@ PAGE_STYLE = """
                   font-weight: 500; }
   .topbar nav a:hover { color: var(--text); }
   .nav-live { color: var(--success) !important; font-family: var(--font-mono); }
-
   h1 { font-family: var(--font-display); font-weight: 650; font-size: 2.1rem; margin: 0 0 .3rem;
        letter-spacing: -.015em; line-height: 1.15; }
   .page-header { display: flex; align-items: flex-end; justify-content: space-between;
@@ -103,13 +118,11 @@ PAGE_STYLE = """
                 text-transform: uppercase; letter-spacing: .04em; }
   .breadcrumb a { color: var(--muted); text-decoration: none; }
   .breadcrumb a:hover { color: var(--accent); }
-
   /* The trail alone read as a location label, not a control -- every non-home
      page gets a real back button beside it. */
   .crumbs { display: flex; align-items: center; gap: .85rem; margin-bottom: 1.1rem;
             flex-wrap: wrap; }
   .btn-back { padding: .34rem .85rem; font-size: .82rem; flex: none; }
-
   .card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     padding: 1.4rem 1.6rem; box-shadow: var(--shadow); margin-bottom: 1.4rem;
@@ -117,7 +130,6 @@ PAGE_STYLE = """
   .card h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem;
              margin: 0 0 1rem; }
   .card-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.1rem; }
-
   .project-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;
   }
@@ -137,7 +149,6 @@ PAGE_STYLE = """
   .project-card .meta { color: var(--text-dim); font-family: var(--font-mono); font-size: .8rem; }
   .project-card .card-status { display: block; margin-top: .6rem; }
   .project-card .card-status .badge { font-size: .72rem; margin-right: .35rem; }
-
   .stat-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.75rem; }
   .stat {
     flex: 1 1 140px; background: var(--surface); border: 1px solid var(--border);
@@ -147,7 +158,6 @@ PAGE_STYLE = """
                  line-height: 1.1; }
   .stat .label { color: var(--text-dim); font-size: .78rem; margin-top: .3rem;
                  text-transform: uppercase; letter-spacing: .04em; }
-
   table { border-collapse: collapse; width: 100%; }
   th { text-align: left; font-family: var(--font-mono); font-size: .74rem;
        text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim);
@@ -158,14 +168,12 @@ PAGE_STYLE = """
   tr:hover td { background: var(--neutral-bg); }
   .run-results { display: flex; gap: .4rem; flex-wrap: wrap; }
   .run-date { color: var(--text-dim); font-size: .82rem; font-family: var(--font-mono); }
-
   .case-meta { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
                margin-bottom: .5rem; }
   .scoreboard { font-size: .88rem; color: var(--text-dim); margin: 0 0 .5rem; }
   .failure-list { margin: 0 0 .75rem; padding-left: 1.1rem; font-size: .86rem; }
   .failure-list li { margin-bottom: .3rem; }
   .failure-list code { font-family: var(--font-mono); font-size: .82rem; }
-
   .flow { display: flex; flex-wrap: wrap; align-items: center; margin-top: .5rem; }
   .flow-step { display: block; width: 150px; text-decoration: none; color: inherit; }
   .flow-step .thumb { border: 1px solid var(--border); border-radius: var(--radius);
@@ -177,7 +185,6 @@ PAGE_STYLE = """
                             color: var(--text-dim); font-family: var(--font-mono);
                             text-align: center; }
   .flow-arrow { color: var(--border); font-size: 1.3rem; padding: 0 .25rem; flex-shrink: 0; }
-
   .lightbox { display: none; position: fixed; inset: 0; background: rgba(20,16,12,.87);
               z-index: 1000; align-items: center; justify-content: center; padding: 2.5rem; }
   .lightbox:target { display: flex; }
@@ -188,7 +195,6 @@ PAGE_STYLE = """
                                  font-family: var(--font-mono); font-size: .8rem;
                                  background: rgba(0,0,0,.55); padding: .3rem .85rem;
                                  border-radius: 999px; }
-
   .flow-tree, .flow-tree ul { list-style: none; margin: 0; padding-left: 1.6rem;
                                position: relative; }
   .flow-tree { padding-left: 0; }
@@ -204,7 +210,6 @@ PAGE_STYLE = """
   .tree-node .step-label { font-family: var(--font-mono); font-size: .82rem;
                             color: var(--text-dim); }
   .tree-leaf { font-weight: 600; }
-
   form { margin: 0; }
   .field { margin-bottom: 1.2rem; }
   .field label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
@@ -217,7 +222,6 @@ PAGE_STYLE = """
   }
   input:focus { outline: none; border-color: var(--accent);
                 box-shadow: 0 0 0 3px var(--accent-dim); }
-
   .btn {
     display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1.2rem;
     border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface);
@@ -231,7 +235,6 @@ PAGE_STYLE = """
                  border-color: var(--accent); }
   .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   .btn-sm { padding: .38rem .75rem; font-size: .82rem; }
-
   .badge {
     display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .65rem;
     border-radius: 999px; font-size: .74rem; font-weight: 600; font-family: var(--font-mono);
@@ -241,7 +244,6 @@ PAGE_STYLE = """
   .badge-fail { background: var(--danger-bg); color: var(--danger); }
   .badge-blocked { background: var(--blocked-bg); color: var(--blocked); }
   .badge-inconclusive { background: var(--neutral-bg); color: var(--text-dim); }
-
   .empty-state {
     text-align: center; padding: 3.5rem 1.5rem; color: var(--text-dim);
     border: 1px dashed var(--border); border-radius: var(--radius-lg); background: var(--surface);

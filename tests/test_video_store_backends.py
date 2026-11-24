@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from auth_harness import ADMIN, PASSWORD
 from auth_store_backends import BACKENDS, AuthEnv, auth_env
+from pydantic import ValidationError
 
 from autotester.auth import accounts
 from autotester.auth.store_mongo_video import VideoOps
@@ -129,7 +130,13 @@ def test_approvers_are_the_admins_and_the_uploader_never_the_requester(env: Auth
 
 def test_comments_order_edit_promote_delete_and_video_scope(env: AuthEnv) -> None:
     late = video_comments.add_comment(SLUG, VID, " C@Team.test ", 9.5, "late")
-    early = video_comments.add_comment(SLUG, VID, "c@team.test", 2.0, "early")
+    if env.name == "mongo":  # A document written before spatial comments had neither key.
+        held = next(d for d in env._coll("video_comments").docs if d["_id"] == late.id)
+        del held["pin_x"], held["pin_y"]
+    assert video_comments.get_comment(SLUG, VID, late.id) == late
+    early = video_comments.add_comment(SLUG, VID, "c@team.test", 2.0123456789, "early",
+                                       pin_x=0.0, pin_y=1.0)
+    assert (early.at_s, early.pin_x, early.pin_y) == (2.0123456789, 0.0, 1.0)
     other = video_comments.add_comment(SLUG, "v2", "c@team.test", 1.0, "elsewhere")
     assert late.author == "c@team.test" and early.id > late.id
     assert [c.text for c in video_comments.list_comments(SLUG, VID)] == ["early", "late"]
@@ -140,10 +147,22 @@ def test_comments_order_edit_promote_delete_and_video_scope(env: AuthEnv) -> Non
     first = video_comments.promote(early.id, "0:02 | edited")
     second = video_comments.promote(early.id, "different")
     assert first is not None and second is not None and second.pointer_line == "0:02 | edited"
+    assert (edited.pin_x, edited.pin_y) == (second.pin_x, second.pin_y) == (0.0, 1.0)
     assert video_comments.pointer_text(SLUG, VID) == "0:02 | edited"
     video_comments.delete_comment(early.id)
     assert [c.text for c in video_comments.list_comments(SLUG, VID)] == ["late"]
     assert video_comments.edit_comment(9999, "x") is None
+
+
+def test_invalid_pin_is_rejected_before_either_store_writes(env: AuthEnv) -> None:
+    saved = video_comments.add_comment(SLUG, VID, OTHER, 0.125, "existing")
+    for x, y in ((None, 0), (1, None), (-0.01, 0), (0, 1.01), (float("nan"), 1),
+                 (1, float("inf")), (float("-inf"), 0), (False, 1), (0, "bad")):
+        with pytest.raises(ValidationError):
+            type(saved).model_validate({**saved.model_dump(), "pin_x": x, "pin_y": y})
+        with pytest.raises(video_comments.CommentError, match="coordinates"):
+            video_comments.add_comment(SLUG, VID, OTHER, 0.25, "refused", pin_x=x, pin_y=y)
+        assert video_comments.list_comments(SLUG, VID) == [saved]
 
 
 def test_a_refused_approval_is_undone_whole(mongo: AuthEnv, video: None,
