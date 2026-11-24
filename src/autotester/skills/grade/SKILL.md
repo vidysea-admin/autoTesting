@@ -57,3 +57,5 @@ Rules:
 
 Answer with a JSON object matching the schema you were given (result, scoreboard, criteria_met,
 criteria_total, failures[], note, defect_observed, defect_summary).
+
+Fill in criteria_met and criteria_total. For FAIL, list at least one failed criterion in failures. Each item must include the exact criterion_id, a reason, and evidence_refs quoting the matching evidence entry. For PASS, return an empty failures array.
