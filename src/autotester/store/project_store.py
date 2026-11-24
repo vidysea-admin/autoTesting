@@ -24,6 +24,7 @@ from autotester.store.crawl_store import CrawlStoreMixin
 from autotester.store.filestore import (
     append_jsonl,
     delete_jsonl_row,
+    glob_siblings,
     read_json,
     read_jsonl,
     upsert_jsonl,
@@ -180,21 +181,17 @@ class ProjectStore(CrawlStoreMixin, RequestStoreMixin, RunStoreMixin):
 
     def load_results(self, run_id: str) -> list[RawResult]:
         run_dir = self.paths.run_dir(run_id)
-        if not run_dir.exists():
-            return []
-        return [model for path in sorted(run_dir.glob("*.json"))
-            if path.name not in RUN_AUX_FILES and not path.name.endswith(".verdict.json")
-            for model in [read_json(path, RawResult)] if model is not None]
+        paths = (path for path in glob_siblings(run_dir / "run.json", ".json")
+                 if path.name not in RUN_AUX_FILES and not path.name.endswith(".verdict.json"))
+        return [result for path in paths if (result := read_json(path, RawResult)) is not None]
 
     def save_verdict(self, run_id: str, verdict: Verdict) -> None:
         write_json(self.paths.run_dir(run_id) / f"{verdict.case_id}.verdict.json", verdict)
 
     def load_verdicts(self, run_id: str) -> list[Verdict]:
         run_dir = self.paths.run_dir(run_id)
-        if not run_dir.exists():
-            return []
-        return [model for path in sorted(run_dir.glob("*.verdict.json"))
-                for model in [read_json(path, Verdict)] if model is not None]
+        paths = glob_siblings(run_dir / "run.json", ".verdict.json")
+        return [verdict for path in paths if (verdict := read_json(path, Verdict)) is not None]
 
     def save_bench_corpus(self, corpus: BenchCorpus) -> None:
         write_json(self.paths.bench_corpus(corpus.id), corpus)
