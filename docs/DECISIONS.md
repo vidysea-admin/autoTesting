@@ -3415,3 +3415,22 @@ No enforcement path.
 **Links:** D-142, D-132, D-123, D-122
 
 **Approved-by:** Umesh (chat 2026-11-23: "go with the recommended way", in reply to the two routes; the recommended one was this code fix, then the same copy run again).
+
+## D-144 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The pre-push integration check (step 6c) of local master is accepted on a scoped basis, not on a third full-suite run (HUMAN_GATE, answer A). The one full serial suite on head `4b33b425` ended 18 failed, 12219 passed, 14 skipped, 1 xfailed in 6850 s. All 18 reds are accounted for: 8 are recorded in `qa/checkpoints/baseline-reds.md`; 1 (`tests/test_crawl_inventory_live.py`) is a load flake (it failed with free commit at 459 MB and passes alone); 9 (`tests/test_session_store_u12.py`, `_u12f.py`, `_u12_redaction.py`) come from a wall-clock time bomb in the test rig, fixed in place by unit `session-store-clock`. After that fix is on local master, step 6c re-runs only: ruff, `autotester doctor`, a full collection check, the three session-store files (unshifted, and with the clock shifted +3700 s after collection), and every other test file that imports `tests/session_store_support.py`. It then stamps and runs the push gate. No third full suite before the push. The full suite stays the periodic backstop.
+
+**Why:** A second full red in one 6c wall is a HUMAN_GATE. Umesh was shown two routes: A, the scoped re-check above; B, a third full suite of about 2 hours with the push held until it ended. He chose A (chat, 23 Nov 2026). Evidence for the 9: `tests/session_store_support.py:26` sets `NOW = time.time()` at import and line 37 gives the default cookie `expires=NOW+3600`; `src/autotester/browser/profiles.py:104-128` drops expired cookies on save and restore, so a run more than 3600 s past collection loses every default cookie while origins survive. A clock shift of +3700 s on the three files reproduced exactly the 9 known failures with the same message (9 failed, 37 passed), and the unshifted run passed (46 passed). No commit in `33a27f8a..4b33b425` touches the cookie save/restore path. This is the maker's reading of that evidence; a checker has not ruled on it.
+
+**Result:** unit `session-store-clock` is test-only (test-lane, no checker per the pinned policy) and edits only `tests/session_store_support.py` and its manifest. The product code in `profiles.py` is correct and is not touched. Other import-time clock constants in `tests/` that could expire in a long run are listed in the manifest as candidates for the owner, not fixed here. The load flake is not added to the baseline-reds list by this decision. This acceptance covers the 6c of this one head only; it is not a standing waiver of the full-suite rule.
+
+**Changes-authorized:**
+- In-place edit: `tests/session_store_support.py`.
+- New manifest `qa/manifests/session-store-clock.md` and its commit.
+- No source file, no edit of `qa/contracts/`.
+
+No enforcement path.
+
+**Links:** D-007, D-142, D-143
+
+**Approved-by:** Umesh (chat 2026-11-23: "A", in reply to the two routes A, the scoped re-check, and B, a third full suite).
