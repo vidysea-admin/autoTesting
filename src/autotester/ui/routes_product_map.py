@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 from autotester.core.path_pii import safe_path
-from autotester.core.redact import Redactor, mask_pii, mask_pii_keep_labels
+from autotester.core.redact import Redactor, mask_pii
 from autotester.core.urls import screen_url_pattern
 from autotester.schema.enums import Action
 from autotester.schema.flowspec import ExpectedState, Flow, SourceRef, Step
@@ -34,11 +34,12 @@ def _journey_html(journey) -> str:
 
 
 def review_text(value: str, redactor: Redactor) -> str:
-    """Escaped display text. Free-form labels can themselves contain private URL details."""
+    """Escaped display text. Labels and step text show as recorded (D-159); only secrets and
+    private URL details are withheld."""
     clean = redactor.scrub(value)
     if re.search(r"\?\S|/\S*#\S|//[^/\s]*@", clean):
         return "Details withheld"
-    return escape(mask_pii_keep_labels(clean))
+    return escape(clean)
 
 
 def _identifier(value: str, redactor: Redactor) -> str:

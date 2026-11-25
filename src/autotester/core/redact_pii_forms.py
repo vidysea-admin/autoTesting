@@ -24,20 +24,6 @@ _NAME_FIELD = re.compile(
     r"\b((?:[a-z]{1,20}[_ -])?name)(\"?[ \t]*[:=][ \t]*\"?)([^\n,;\"]{1,80})", re.IGNORECASE
 )
 
-# A recorded click target such as `role=link[name="University Selection"]`: the quoted value is a UI
-# label, not a person-name field.
-_ACCESSIBLE_NAME = re.compile(r"(\[name=([\"']))([^\"'\n]{1,200})(\2)")
-
-
-def mask_labels(text: str, mask) -> str:
-    """`mask` applied to `text` and, separately, to each `[name="..."]` label, so `name="X"` is
-    never read as a name field while an email or phone inside X is still masked."""
-    out, pos = [], 0
-    for m in _ACCESSIBLE_NAME.finditer(text):
-        out += (mask(text[pos:m.start()]), m.group(1), mask(m.group(3)), m.group(4))
-        pos = m.end()
-    return "".join(out) + mask(text[pos:]) if out else mask(text)
-
 
 def normalize_email_forms(text: str) -> str:
     """Plain-ASCII `@` / `.` for obfuscated email spellings; text with none is returned as is."""

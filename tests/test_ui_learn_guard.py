@@ -49,26 +49,30 @@ def test_private_legacy_review_with_missing_or_restored_credentials(tmp_path, mo
     assert "<strong>Home</strong></td><td><code>/dashboard" in result.text
     assert "<strong>Second home</strong></td><td><code>/other-home" in result.text
     assert "Acted on <code>Ambiguous screen" in result.text and "Locator withheld" in result.text
-    assert "jamie@example.test" not in result.text and "Jamie <email>" in html.unescape(result.text)
+    assert 'name="Jamie jamie@example.test"' in html.unescape(result.text)  # D-159
     assert click.source_ref.locator not in result.text
 
 
-def test_click_labels_show_but_pii_inside_a_label_stays_masked(tmp_path, monkeypatch):
+def test_labels_show_names_emails_and_phones_but_never_a_secret(tmp_path, monkeypatch):
+    """D-159: demo-account data shows as recorded; a declared secret still never does."""
     monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
     store = ProjectStore("demo", tmp_path)
-    store.save_project(Project(slug="demo", name="Demo", base_url="https://demo.test"))
-    labels = ["University Selection", "Email jamie@example.test", "Call +91 98765 43210 now",
-              "Reach 9876543210", "name: Jamie Example"]
+    store.save_project(Project(slug="demo", name="Demo", base_url="https://demo.test",
+                               secrets=[SecretRef(key="DEMO_KEY", domains=["demo.test"])]))
+    store.paths.env_file.write_text(f"DEMO_KEY={SECRET}\n", encoding="utf-8")
+    labels = ["University Selection", "Jamie Example", "Email jamie@example.test",
+              "Call +91 90000 00000 now", "name: Jamie Example", f"Password {SECRET}"]
     steps = [Step(order=i, action=Action.CLICK, target=f'role=link[name="{label}"] >> nth=0')
              for i, label in enumerate(labels, 1)]
     store.save_flowspec(FlowSpec(project="demo", flows=[
         Flow(id="flow_labels", name="Labels", entry_screen="home", steps=steps)]))
-    text = html.unescape(TestClient(app).get("/projects/demo/flowspec").text)
-    assert 'role=link[name="University Selection"] >> nth=0' in text
-    assert "jamie@example.test" not in text and 'name="Email <email>"' in text
-    for digits in ("98765 43210", "9876543210"):
-        assert digits not in text
-    assert "Jamie Example" not in text and text.count("<phone>") >= 2
+    page = TestClient(app).get("/projects/demo/flowspec")
+    text = html.unescape(page.text)
+    assert page.status_code == 200 and SECRET not in text
+    for label in labels[:-1]:
+        assert f'role=link[name="{label}"] >> nth=0' in text
+    assert "<name>" not in text and "<email>" not in text and "<phone>" not in text
+    assert 'name="Password [REDACTED]' in text
 
 
 def test_a_guard_refusal_is_a_themed_400_with_nothing_written_sent_or_echoed(

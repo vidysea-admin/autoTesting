@@ -30,7 +30,7 @@ from autotester.core.redact_fold import (
     _contains_folded_secret,
     fold_credential,
 )
-from autotester.core.redact_pii_forms import mask_labels, mask_name_fields, normalize_email_forms
+from autotester.core.redact_pii_forms import mask_name_fields, normalize_email_forms
 
 __all__ = [
     "ASCII_CONFUSABLES",
@@ -44,7 +44,6 @@ __all__ = [
     "has_placeholder",
     "mask_name_value",
     "mask_pii",
-    "mask_pii_keep_labels",
     "mask_pii_obj",
     "placeholder_keys",
     "scrub_url_credentials",
@@ -214,11 +213,6 @@ def mask_pii(text: str) -> str:
     for pattern in _PHONE_RES:
         text = pattern.sub("<phone>", text)
     return text
-
-
-def mask_pii_keep_labels(text: str) -> str:
-    """`mask_pii` that keeps a `[name="UI label"]` selector's label (PII inside it still masked)."""
-    return mask_labels(text, mask_pii)
 
 
 def mask_pii_obj(obj: Any) -> Any:
