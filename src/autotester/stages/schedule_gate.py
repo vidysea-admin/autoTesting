@@ -9,8 +9,9 @@ writes nothing.
 
 TS8: the approval check asks for exactly what the manual launcher asks for over the same case
 set (`run_gates.require_live_case_approval`, `live_case_request`); the dry-run preview asks the
-same request read-only. A short limit or a project with no case is a `GateRefused` (recorded
-`refused`); a missing credential or approval stays a plain `str` (`blocked_no_credentials`).
+same request read-only. A short limit or a project with no case is refused with a sentence that
+starts `limits_short:` / `no_cases:` (`scheduler.REFUSED_STATES`, recorded `refused`); a missing
+credential or approval keeps its own state value (`blocked_no_credentials`).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from autotester.core.consent import ApprovalRequired, require_project_approval
 from autotester.schema.case import Case
 from autotester.schema.enums import ApprovalKind
 from autotester.schema.project import Project
-from autotester.schema.schedule import CredentialState, GateRefused
+from autotester.schema.schedule import CredentialState
 from autotester.stages.explore_consent import signing_key_available
 from autotester.stages.run_gates import (
     LaunchRefused,
@@ -79,7 +80,7 @@ def refusal_for(project: Project, store: ProjectStore,
     return None
 
 
-def limits_refusal(reason: str) -> GateRefused | None:
+def limits_refusal(reason: str) -> str | None:
     """TS8(b): the covering rows' own shortfall lines ("actions N > approved M", `core.consent`)
     turned into one sentence naming each limit that fell short and by how much (against the
     widest row that lists it). None when the refusal is not a limits shortfall."""
@@ -92,8 +93,7 @@ def limits_refusal(reason: str) -> GateRefused | None:
     parts = [f"{name} needs {need:.10g}{unit.get(name, '')}, approved {got:.10g}"
              f"{unit.get(name, '')} (short by {need - got:.10g}{unit.get(name, '')})"
              for name, (need, got) in best.items()]
-    return GateRefused("refused: the approved limits are below what this project's cases need: "
-                       + "; ".join(parts))
+    return "limits_short: the approved limits are below what this project's cases need: " + "; ".join(parts)
 
 
 def _preview_cover(project: Project, store: ProjectStore, cases: list[Case]) -> None:
@@ -119,7 +119,7 @@ def request_refusal(project: Project, store: ProjectStore, secrets: SecretStore 
     check calls its `require_live_case_approval`, `read_only` (the preview) only reads the rows."""
     cases = planned_cases(store)
     if not cases:
-        return GateRefused(NO_CASES)
+        return NO_CASES
     secrets = secrets or SecretStore.load(project, store.paths.env_file, strict=False)
     try:
         keys = require_declared_values(project, secrets, project.slug, cases)

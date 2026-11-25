@@ -42,11 +42,6 @@ MAX_ONE_OFFS = 50
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
-class GateRefused(str):
-    """A gate refusal the slot records `refused` (TS8: the signed limits are short, or the project
-    has no case to run), where a plain `str` refusal is `blocked_no_credentials` (TS5)."""
-
-
 class ScheduleInvalid(ValueError):
     """A value was refused at save. `field` names it; the caller stores nothing."""
 
