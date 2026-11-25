@@ -1,6 +1,12 @@
 # Manifest - crawl-depth-merge (master 79c6a86e into wave/crawl-depth; keeps X28(a)-(f) and AT-1447 X26)
 
-## Status: ready-for-check
+## Status: checked-PASS
+**Close-out:** dual check PASS cycle 0 (tier L, prod-write trigger schema/crawl.py:205) on code 383f9747.
+- Coordinator A (qa/verdicts/crawl-depth-merge.md): crawl-depth set 90 passed, AT-1447 set 74, neighbours 47; five falsifications red then restored.
+- Coordinator B (qa/verdicts/crawl-depth-merge.b.md): crawl-depth set 90 passed (live Chromium), neighbours 71, AT-1447 set 74; three falsifications red then restored.
+- Both found the three schema files byte-identical to the dual-passed 32c15ffb and the resolution route null.
+- PROPOSED-ISSUE lines (all low) are left for the ledger fold: route tool has no merge-aware base; no behavioural MemoryError test in `_close_overlay` / `_landed_on`; dropped "(X8)" cite; stage-log row; `--slots`; bundle identity.
+- 2026-11-25.
 **Fix cycle:** 0
 **Contract:** qa/contracts/explore.md X28 (a)-(f) (D-141) and X23/X24/X26 (AT-1447, manifest qa/manifests/at1447-memoryerror.md on master). No criterion text changes; this unit only joins two already-checked branches. Branch wave/crawl-depth; merge commit 5ab3410d (merge-base a42eaf0e); fix commit 383f9747.
 Criteria: `merge-keeps-x28`, `merge-keeps-at1447`
