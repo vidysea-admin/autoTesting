@@ -4,7 +4,7 @@
   "north_star": "A reusable AI testing platform where an operator submits any project URL, domain-scoped test-account credential references, and optional evals, conditions, use cases, video, audio, documents, text, email or Google Drive sources. AutoTester learns from supplied evidence or logs in and performs bounded breadth-first exploration, preserves a durable Portal Persona, compiles traceable best/worst/edge evals, reruns them after developer releases in a real visible browser, and reports workflow/API regressions through clear HTML, Excel, text and screenshots. First acceptance targets: Vidysea ERP and Pathlynks.",
   "status": "active",
   "created": "2026-09-03T07:26:17",
-  "updated": "2026-11-25T12:32:02",
+  "updated": "2026-11-25T15:12:33",
   "progress": {
     "total": 124,
     "done": 101,
@@ -2079,7 +2079,8 @@
       },
       "note": "Group 12 unit R1 (docs/plan.md, D-155). Reqs R90, R91, R93. Tier M. Gate: `/checker` writes `report-parity.md` first. Files: E `schema/unified_report.py` (125), `stages/unified_report_findings.py` (29)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-223",
@@ -2096,7 +2097,8 @@
       },
       "note": "Group 12 unit R2 (docs/plan.md, D-155). Reqs R92. Tier M. Gate: none. Files: E `stages/unified_report_findings.py` or, if it passes 300 lines, a file proposed to Umesh by name",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-224",
@@ -2114,7 +2116,8 @@
       },
       "note": "Group 12 unit R3 (docs/plan.md, D-155). Reqs R95, R96. Tier M. Gate: none. Files: E `stages/unified_report_render.py` (180), `ui/routes_unified_report.py` (36), `stages/report_export.py` (297, at cap), `ui/routes_report.py` (288)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-222",
@@ -2132,7 +2135,8 @@
       },
       "note": "Group 12 unit R4 (docs/plan.md, D-155). Reqs R94. Tier L. Gate: Umesh sees the 13 Nov before/after counts. Files: E `stages/crawl_report.py` (234), `ui/routes_issues.py`, `ui/routes_tracker.py` (read only unless a column changes), the crawl-issue converter of D-106 (the contract pins the file)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-226",
@@ -2150,7 +2154,8 @@
       },
       "note": "Group 12 unit R5 (docs/plan.md, D-155). Reqs R97, R98. Tier L (secrets before a model call; `ai-engineer` review). Gate: **human set**: a person marks 50 of our own findings (error rate stated); until then text is labelled \"AI-written, not reviewed\". Files: N `prompts/report_wording_v1.md`, `stages/report_wording.py` (named in D-137 item 6); E `stages/unified_report_findings.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-227",
@@ -2167,7 +2172,8 @@
       },
       "note": "Group 12 unit R6 (docs/plan.md, D-155). Reqs R99, R100, R101. Tier M. Gate: the list itself is private; count and hash recorded before a run; T-136 stays open. Files: E `schema/bench.py` (211), `stages/known_bugs.py` (36), `scripts/known_bugs_corpus.py`, `stages/acceptance_comparison.py` (169), `schema/acceptance.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-225",
@@ -2182,7 +2188,8 @@
       },
       "note": "Group 12 unit R7 (docs/plan.md, D-155). Reqs R102, R103, R116. Tier L (consent and secrets; dual check). Gate: a signed approval before any live start; the two accounts sit in different environments, so a live cross-role result is \"not run\" until Umesh supplies linked accounts (D-155). Files: N `cli_crosscheck.py`, `stages/scenario_loader.py` (named in D-137 item 6); E `cli.py` (300, at cap: one registration line only), `projects/pathlynks/project.json` (key names only)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-228",
@@ -2197,7 +2204,8 @@
       },
       "note": "Group 12 unit R8 (docs/plan.md, D-155). Reqs R104, R105. Tier M. Gate: the `gws` read of Umesh's mailbox gets its own dry run and yes (D-155). Files: E the files the diagnosis names (the scheduler and \"My reports\" path; `stages/run_launcher.py` (298, at cap) is read-only unless named); no mailbox reader in AutoTester",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "critical"
     },
     {
       "id": "T-229",
@@ -2212,7 +2220,8 @@
       },
       "note": "Group 13 unit E1 (docs/plan.md, D-155). Reqs R106. Tier L (touches the run path for every case). Gate: none. Files: E `ui/run_execution.py` (299, at cap), `stages/execute.py` (288), `browser/observe.py` (192)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-230",
@@ -2229,7 +2238,8 @@
       },
       "note": "Group 13 unit E2 (docs/plan.md, D-155). Reqs R107, R108. Tier M. Gate: none. Files: E `browser/observe.py`, `schema/issue_kind.py` (28)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-231",
@@ -2246,7 +2256,8 @@
       },
       "note": "Group 13 unit E3 (docs/plan.md, D-155). Reqs R110. Tier L. Gate: none. Files: E `stages/network_capture.py` (93), `browser/observe.py`, `schema/crawl.py` (299, at cap)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-232",
@@ -2263,7 +2274,8 @@
       },
       "note": "Group 13 unit E4 (docs/plan.md, D-155). Reqs R111. Tier L (reads response bodies: secrets and personal data; dual check). Gate: the stored value is a class plus a short scrubbed excerpt, never raw body text. Files: E `browser/observe.py`; scrub through `core/redact.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "high"
     },
     {
       "id": "T-233",
@@ -2278,7 +2290,8 @@
       },
       "note": "Group 13 unit E5 (docs/plan.md, D-155). Reqs R112. Tier M (touches the crawl guard; checker decides on dual). Gate: which hosts a project may declare is Umesh's call: Pathlynks's S3 bucket and `countriesnow.space` are the two seen so far. Files: E `stages/explore_safety.py` (207, `classify_request`), `schema/project.py` for the per-project declaration",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-234",
@@ -2295,7 +2308,8 @@
       },
       "note": "Group 13 unit E6 (docs/plan.md, D-155). Reqs R109. Tier M. Gate: after the crawl-depth merge (both edit explore files, D-141, D-142). Files: E `stages/explore_node.py` (298, at cap), `stages/execute.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "critical"
     },
     {
       "id": "T-235",
@@ -2313,7 +2327,8 @@
       },
       "note": "Group 13 unit E7 (docs/plan.md, D-155). Reqs R113. Tier L. Gate: none. Files: E `stages/explore_node.py`, `schema/crawl.py`, `schema/screen_graph.py` (254), `stages/crawl_report.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "critical"
     },
     {
       "id": "T-236",
@@ -2330,7 +2345,8 @@
       },
       "note": "Group 13 unit E8 (docs/plan.md, D-155). Reqs R114. Tier M. Gate: none. Files: E `stages/explore_node.py`, `browser/error_text.py` (84), `stages/report_export.py` (297, at cap), `ui/routes_report.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-237",
@@ -2347,7 +2363,8 @@
       },
       "note": "Group 13 unit E9 (docs/plan.md, D-155). Reqs R115. Tier M. Gate: thresholds (spinner wait, link budget per screen) are proposals in the contract; Umesh sets them if he wants other values. Files: E `browser/evidence.py` (211), `stages/explore_node.py`, `schema/issue_kind.py`",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "medium"
     },
     {
       "id": "T-238",
@@ -2372,7 +2389,8 @@
       },
       "note": "Group 13 unit E10 (docs/plan.md, D-155). Reqs R117. Tier L. Gate: the live crawl's list shows console, request and visible errors with evidence (checked in D-155 Phase V). Files: E `stages/crawl_report.py`, `stages/report_export.py`, `ui/routes_report.py`, `stages/unified_report_findings.py` (the adapter T-222 reads)",
       "user_value": "high",
-      "created": "2026-11-25T00:00:00"
+      "created": "2026-11-25T00:00:00",
+      "criticality": "critical"
     }
   ],
   "decisions": [],
@@ -2875,6 +2893,76 @@
       "message": "T-220 needs review (high)",
       "task_id": "T-220",
       "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-222 needs review (high)",
+      "task_id": "T-222",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-226 needs review (high)",
+      "task_id": "T-226",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-225 needs review (high)",
+      "task_id": "T-225",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "critical",
+      "message": "T-228 is CRITICAL — human required",
+      "task_id": "T-228",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-229 needs review (high)",
+      "task_id": "T-229",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-231 needs review (high)",
+      "task_id": "T-231",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "warn",
+      "message": "T-232 needs review (high)",
+      "task_id": "T-232",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "critical",
+      "message": "T-234 is CRITICAL — human required",
+      "task_id": "T-234",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "critical",
+      "message": "T-235 is CRITICAL — human required",
+      "task_id": "T-235",
+      "acked": false
+    },
+    {
+      "ts": "2026-11-25T12:37:02",
+      "level": "critical",
+      "message": "T-238 is CRITICAL — human required",
+      "task_id": "T-238",
+      "acked": false
     }
   ],
   "preferences": {
@@ -2884,8 +2972,8 @@
   },
   "analytics": {
     "velocity_per_day": 1.0,
-    "eta_days": 5.0
+    "eta_days": 23.0
   },
-  "last_deterministic_tick": "2026-11-25T12:32:02",
+  "last_deterministic_tick": "2026-11-25T15:12:33",
   "last_agentic_tick": "2026-09-03T10:32:18"
 }
