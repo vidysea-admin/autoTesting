@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 from autotester.core.path_pii import safe_path
-from autotester.core.redact import Redactor, mask_pii
+from autotester.core.redact import Redactor, mask_pii, mask_pii_keep_labels
 from autotester.core.urls import screen_url_pattern
 from autotester.schema.enums import Action
 from autotester.schema.flowspec import ExpectedState, Flow, SourceRef, Step
@@ -38,7 +38,7 @@ def review_text(value: str, redactor: Redactor) -> str:
     clean = redactor.scrub(value)
     if re.search(r"\?\S|/\S*#\S|//[^/\s]*@", clean):
         return "Details withheld"
-    return escape(mask_pii(clean))
+    return escape(mask_pii_keep_labels(clean))
 
 
 def _identifier(value: str, redactor: Redactor) -> str:

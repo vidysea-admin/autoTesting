@@ -136,7 +136,7 @@ def test_the_flowspec_page_shows_what_the_system_thinks_it_learned(
     assert "navigate" in _text(navigate) and "/dashboard" in _text(navigate)
     click_text = _text(click)
     assert "FAQ" in _text(flows[0].findall("./ol/li")[1])
-    for term in ("click", "role=link", "<name>", "Acted on /dashboard",
+    for term in ("click", "role=link", "University Selection", "Acted on /dashboard",
                  "Expected URL /career-quest/university-selection", "crawl_demo",
                  "edge_1b4c161d0f61"):
         assert term in click_text

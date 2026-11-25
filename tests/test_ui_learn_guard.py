@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,7 +27,8 @@ def test_private_legacy_review_with_missing_or_restored_credentials(tmp_path, mo
     project = Project(slug="demo", name=f"Demo {SECRET}", base_url="https://demo.test",
                       secrets=[SecretRef(key="DEMO_KEY", domains=["demo.test"])])
     store.save_project(project)
-    click = Step(order=1, action=Action.CLICK, target='role=link[name="Jamie Example"] >> nth=0',
+    click = Step(order=1, action=Action.CLICK,
+                 target='role=link[name="Jamie jamie@example.test"] >> nth=0',
                  screen_id="home", expected=ExpectedState(url="/profile/jamie-example"),
                  source_ref=SourceRef(source_id="crawl_demo", locator="some-legacy-private-token"))
     spec = FlowSpec(project="demo", screens=[
@@ -47,7 +49,26 @@ def test_private_legacy_review_with_missing_or_restored_credentials(tmp_path, mo
     assert "<strong>Home</strong></td><td><code>/dashboard" in result.text
     assert "<strong>Second home</strong></td><td><code>/other-home" in result.text
     assert "Acted on <code>Ambiguous screen" in result.text and "Locator withheld" in result.text
-    assert "Jamie Example" not in result.text and click.source_ref.locator not in result.text
+    assert "jamie@example.test" not in result.text and "Jamie <email>" in html.unescape(result.text)
+    assert click.source_ref.locator not in result.text
+
+
+def test_click_labels_show_but_pii_inside_a_label_stays_masked(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
+    store = ProjectStore("demo", tmp_path)
+    store.save_project(Project(slug="demo", name="Demo", base_url="https://demo.test"))
+    labels = ["University Selection", "Email jamie@example.test", "Call +91 98765 43210 now",
+              "Reach 9876543210", "name: Jamie Example"]
+    steps = [Step(order=i, action=Action.CLICK, target=f'role=link[name="{label}"] >> nth=0')
+             for i, label in enumerate(labels, 1)]
+    store.save_flowspec(FlowSpec(project="demo", flows=[
+        Flow(id="flow_labels", name="Labels", entry_screen="home", steps=steps)]))
+    text = html.unescape(TestClient(app).get("/projects/demo/flowspec").text)
+    assert 'role=link[name="University Selection"] >> nth=0' in text
+    assert "jamie@example.test" not in text and 'name="Email <email>"' in text
+    for digits in ("98765 43210", "9876543210"):
+        assert digits not in text
+    assert "Jamie Example" not in text and text.count("<phone>") >= 2
 
 
 def test_a_guard_refusal_is_a_themed_400_with_nothing_written_sent_or_echoed(
