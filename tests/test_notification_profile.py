@@ -1,13 +1,18 @@
 """TT8 own-profile preference: authenticated, default-off, persistent and Origin guarded."""
 
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from auth_harness import ADMIN, account, client, gate_on, login
+from auth_store_backends import auth_env
 from fastapi import HTTPException
 
+from autotester.auth import db
 from autotester.auth.policy import ROUTE_POLICY
+from autotester.auth.store_mongo import reset_auth_store
 from autotester.schema.auth import Principal
+from autotester.store.mongo_backend import reset_default_backend
 from autotester.store.notification_prefs import load_notification_pref, save_notification_pref
 from autotester.ui import routes_profile
 
@@ -103,3 +108,23 @@ def test_profile_store_fails_closed_for_corrupt_or_wrong_identity(profile_root: 
             load_notification_pref(bad_id)
     with pytest.raises(ValueError, match="boolean"):
         save_notification_pref(1, "on")
+
+
+def test_mongo_profile_persists_own_choice_on_fresh_sign_in(tmp_path, monkeypatch):
+    with contextmanager(auth_env)("mongo", tmp_path, monkeypatch):
+        monkeypatch.setenv("AUTOTESTER_STORE_AREAS", "auth=mongo,settings=mongo")
+        account(ADMIN)
+        email = "qa-member@team.test"
+        user_id = account(email, "developer")
+        member = login(email)
+        assert not db.auth_db_path().exists()
+        assert not load_notification_pref(user_id).email_run_reports
+        assert member.post("/profile", data={"email_run_reports": "on"}).status_code == 303
+        reset_auth_store()
+        reset_default_backend()
+        reopened = login(email)
+        assert " checked" in reopened.get("/profile").text
+        assert reopened.post("/profile", data={}).status_code == 303
+        assert " checked" not in login(email).get("/profile").text
+        assert not load_notification_pref(user_id).email_run_reports
+        assert not db.auth_db_path().exists()

@@ -17,6 +17,7 @@ import hashlib
 from typing import Any
 
 from autotester.auth.store_mongo_tx import Doc, MongoTxBase
+from autotester.schema.video_share import comment_pin
 
 __all__ = ["VIDEO_INDEXES", "VideoOps"]
 
@@ -116,11 +117,13 @@ class VideoOps(MongoTxBase):
 
     # -- comments ---------------------------------------------------------------------
     def add_comment(self, slug: str, video_id: str, author: str, at_s: float, text: str,
-                    now: str) -> Doc:
+                    now: str, pin_x: float | None = None, pin_y: float | None = None) -> Doc:
+        pin_x, pin_y = comment_pin(pin_x, pin_y)
         cid = self._allocate(COMMENTS)
         self._insert(COMMENTS, {"_id": cid, **_video(slug, video_id), "author": author,
                                 "at_s": at_s, "text": text, "created_at": now,
-                                "edited_at": None, "pointer_line": None})
+                                "edited_at": None, "pointer_line": None,
+                                "pin_x": pin_x, "pin_y": pin_y})
         return self.comment_row(cid) or {}
 
     def comment_row(self, comment_id: int) -> Doc | None:

@@ -285,6 +285,15 @@ def list_children(path: Path, *, suffix: str = "") -> list[str]:
     return sorted({name for b in backends for name in b.children(key, suffix)})
 
 
+def glob_siblings(reference: Path, suffix: str) -> list[Path]:
+    """Match artifacts sharing the reference's backend, retaining native file glob semantics."""
+    backend, key = _route(reference)
+    if isinstance(backend, FileBackend):
+        return sorted(reference.parent.glob(f"*{suffix}"))
+    names = backend.children(key.rpartition("/")[0], suffix)
+    return sorted(reference.parent / name for name in names)
+
+
 def mtime_path(path: Path) -> float | None:
     """When the state file `path` was last written (seconds since the epoch), else `None`."""
     backend, key = _route(path)

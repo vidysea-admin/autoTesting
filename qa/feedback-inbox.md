@@ -6355,3 +6355,338 @@ Context (maker): both coordinators passed, cycle 0. Their verdicts are `qa/verdi
    - Maker note on item 1(c), added before the fold (the maker's own reading, not a review quote): a placeholder that shows an example email or phone number (for example "name@example.com" or "+91 98765 43210") is common on sign-up and profile forms. Under (c) as asked, every such form would fall to rule values, which undoes D-135 for those forms. The ai-engineer review also said of today's whole-form fallback: "Dropping just that field from `asked`, as already done for selects, keeps the other values." Two narrower readings that send no more than (c) does: a placeholder that changes under (a) is sent as an empty string and the field is still asked; a name or label that changes under (a) drops only that field from the ask. The checker decides which reading the criterion requires.
 
 **Status:** folded 2026-11-14 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(g)-(l) (item 1, with the placeholder note ruled: a changed placeholder is sent empty and its field still asked; a changed name or label drops that field only; the whole-form fallback for a declared secret is kept) and X20(e) (item 2: scrub path, EVIDENCE issue on a failed write, phone marker). Item 3 (digit rule, ISO-date exemption, URL rewrite, encoded markup, `providers/anthropic.py` timeout) written as no criterion: candidates for Umesh, and a new module for the guard items needs his OK.
+
+## 2026-11-22 — ERP view-only guard (D-138, D-139): Umesh's choice and the mechanism he approved, for a criterion in `qa/contracts/explore.md`
+
+1. **Where the ERP crawl runs.** Asked "ERP crawl kahan chalana hai?" with four options, Umesh, verbatim:
+   > "Live, login ke saath"
+   The option he picked read, verbatim: "Tum ek alag test login doge (Center Manager, ek khaali test centre). Sirf dekhna, type/submit nahi; Admin aur Finance pages bahar. Pehle guard ka code badalna padega taaki Start/Close Batch, Mark Paid, Notify jaise buttons na dabein."
+
+2. **The guard mechanism.** The maker showed him these four parts, verbatim:
+   > "1. Network par rok. Login ke baad browser se ERP ko jaane wali har POST / PUT / PATCH / DELETE request wahin rok di jaayegi. ERP ke code mein saare 116 write calls inhi chaar type ke hain, GET se ek bhi write nahi hota. Yaani galti se koi button dab bhi jaaye to server tak kuch nahi pahunchega."
+   > "2. Path ki had. Crawl sirf `/erp` ke andar rahega; `/erp/admin` aur `/erp/finance` bahar."
+   > "3. Downloads band. Excel / CSV export mein logon ka data hota hai."
+   > "4. Button ke naam ki list badi hogi (Start / Close Batch, Mark Paid, Notify, Sync Now jaise), doosri parat ke roop mein."
+   > "Iska ek asar: jo page apna data POST se laata hai wo khaali ya error dikha sakta hai. Report mein use "guard ne roka" likha jaayega, bug nahi gina jaayega."
+   Umesh, verbatim:
+   > "hnn guard ka tareeka thik hai, bana do"
+
+   - Maker ask: criteria for a view-only guard that a project declares (opt-in, so a project that does not declare it behaves exactly as today), each falsifiable in both directions:
+     - (a) the method stop of part 1, armed once the login case has finished (from the start when there is no login case), so the login's own POST still works;
+     - (b) the path limit of part 2, with declared excluded paths;
+     - (c) the download stop of part 3;
+     - (d) project-declared refused names on top of the default deny-list, part 4;
+     - (e) the honest record: what the guard stopped is counted and named in the crawl summary and report, and is neither a product issue nor a tool failure.
+
+   - Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+     - A method stop that only covers one page would miss a popup or a new tab, and a service worker can send a request the page-level hook never sees. `src/autotester/browser/role_probe.py:166` already hooks requests with `page.route("**/*", ...)` for role probes.
+     - If the guard is declared and cannot be installed, the safe outcome is that the crawl does not take its first action.
+     - A websocket can carry a write that has no HTTP method. Whether the ERP uses one was not checked.
+     - A path limit read as a plain string prefix would let `/erp/financials` through or keep `/erp/finance-help` out; the two excluded paths are whole path segments.
+     - Declaring the guard together with `ALLOW_WRITES` contradicts itself.
+     - Sizes today: `browser/session.py` 298 lines, `browser/role_probe.py` 293, `schema/project.py` 297, `schema/crawl.py` 299. A new source file needs Umesh's OK by name; the maker asks him before one is created.
+     - `Project.allows_domain` (`schema/project.py:294`) is a suffix match, so the ERP project will declare `www.vidysea.com` only.
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-139) -> `qa/contracts/explore.md` X27(a)-(n). The five asks: (a) the method stop -> X27(c) to (h); (b) the path limit -> X27(i) and (j); (c) the download stop -> X27(k); (d) declared refused names -> X27(l); (e) the honest record -> X27(m); the opt-in declaration (a project that does not declare it behaves as today) -> X27(a) and (b); "unchanged" -> X27(n). Rulings on the seven maker notes: (1) popup, new tab, service worker and `role_probe.py:166` hook -> accepted and tightened: X27(e) (context-wide stop, and with the `HopWatch` hook attached a top-level POST is still stopped, because its `route.fetch` would otherwise send it ahead of the guard) and X27(f) (service workers blocked, including one left in the profile by an earlier unguarded session); (2) fail closed -> accepted, X27(h), and widened to cover the login case, so nothing is sent if the guard cannot be confirmed; (3) websocket -> refusal required, not optional: the installed Playwright is 1.62.0 (`uv.lock`) and its package has `route_web_socket` on both page and context, X27(g), and the report states what is not covered, X27(m)(3); (4) path read as a plain prefix -> rejected, X27(i) is by whole segments with a normalisation list and a table that fails the prefix reading in both directions; (5) guard with `ALLOW_WRITES` -> accepted and tightened, X27(b) refuses it at load with `test_account` too and with `crawl_typing: true`; (6) file sizes and a new source file -> no contract line (the contract names no file; a new file needs Umesh's OK by name, asked by the maker); (7) `allows_domain` is a suffix match -> no amendment to it (X7, unchanged); X27(i) applies the path limit on every host the project allows, and the ERP project declaring `www.vidysea.com` only is a project-file matter.
+
+## 2026-11-22 — ERP view-only guard, follow-up (D-140): case runs refused on a guarded project; out-of-limit pages stopped at the network
+
+The maker put three points to Umesh, verbatim:
+> "1. **Do nayi code files banau?** Purani files 300-line ki had par hain (`session.py` 298, `project.py` 297, `crawl.py` 299).
+>    - src/autotester/browser/view_only_guard.py: browser par rok lagana (requests, websocket, service worker, downloads) aur roki gayi cheezon ki ginti.
+>    - src/autotester/schema/view_only_guard.py: project ka guard declaration aur "ye path andar hai ya bahar" ka test."
+> "2. **Guard wale project par normal test case runs bhi band karu?** X27 sirf crawl ko view-only banata hai; UI ka Run button ERP par ab bhi likh sakta hai. Meri salah: haan, band."
+> "3. **Admin / Finance page ko khulne se pehle hi network par rok du?** Abhi ka rule: page khul jaaye to turant wapas, bina screenshot ya text ke. Meri salah: haan, pehle hi rok do, taaki wo data browser tak aaye hi nahi."
+
+Umesh, verbatim:
+> "haan teeno, bana do"
+
+- Maker ask: amend X27 for points 2 and 3, each falsifiable in both directions:
+  - (a) on a project that declares the guard, an ordinary case run is refused at every entry point before a browser starts, with a named reason, and the refusal is recorded as neither a product failure nor a tool failure;
+  - (b) a request for a path outside the limit is stopped at the network, so the excluded page's content never reaches the browser.
+  - The no-fire entry "case runs on a guarded project are not made view-only" no longer holds.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - The crawl signs in by running the project's login case. A refusal of case runs must not stop that.
+  - The ERP project's four public-page cases live in the same project, so they are refused too. Umesh's words were "normal test case runs bhi band".
+  - The refusal is lifted only by removing the guard declaration from the project file. No flag was asked for or approved.
+  - Entry points the maker knows of: `src/autotester/ui/routes_runs.py::trigger_run` and the CLI run command. The cross-role runner (`stages/cross_role_runner.py::run_scenario`) has no caller today. The checker may know more.
+  - The ERP is a Next.js App Router app. A click on an in-app link changes the address without a document request and fetches the page's data by GET on the same path (`?_rsc=`). A stop on document requests alone would not keep an excluded page's data out, and the existing rule for landing outside the limit (X27(j): recorded, returned from, no node, no screenshot, no page text) is still needed as the second layer.
+  - Whether the network stop also covers API paths that serve an excluded page (for example a GET under `/erp/api/` used only by Finance) was not asked of Umesh. The declared excluded paths are `/erp/admin` and `/erp/finance`.
+  - Same-host requests outside `/erp` (a site logo, a favicon) are not excluded pages. Stopping them is safe but can change how a page looks.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-140) -> `qa/contracts/explore.md` X27(o) (point 2) and X27(p) (point 3), with X27(a), (d), (h), (i), (j)(3), (m), (n) amended in place and the no-fire entry on case runs removed; a pointer line in `team-foundation.md` TF2. Placed in `explore.md`, not the launcher contract, because X27 owns the declaration. Rulings on the seven maker notes: (1) login case -> the crawl signs in through `run_case` inside the crawl session, not the launcher, so it keeps working; X27(o)(6) tests refusal and login in one test. (2) the four public-page cases -> refused too, and the login case run alone, no per-case exemption (X27(o)(5)); nothing narrower was approved. (3) lifting -> only by removing the declaration from the project file; no flag, env var, parameter, trigger value or UI control (X27(o)(5)). (4) entry points -> the maker's list was short: also queue start, Test button, scheduler, `--dry-run`, MCP `run_tests`, and `autotester orchestrate`'s EXECUTE stage (`orchestrate_execute.py::execute_pipeline_batch`), which runs cases without `prepare_run`; `run_scenario` has no caller and stays out, pinned by a caller-inventory test (X27(o)(3), (7)). (5) Next.js `_rsc` -> stopped: every request under an excluded path of any type, and documents and page-data requests outside the allowed paths; redirect hops count as requests; (j)(3) stays as the second layer with its own pushState test (X27(p)(1)-(4)). (6) API paths -> stopped only when under a declared excluded path; adding an Admin or Finance API prefix is the project file's declaration, not invented here (X27(p)(5)); open for Umesh. (7) same-host requests outside `/erp` -> sub-resources and plain fetches pass; documents and page-data requests outside the allowed paths are stopped (X27(p)(1)). Open for Umesh: the ERP project's API prefixes for `excluded_paths`; and whether the four public-page cases need another way to run.
+
+## 2026-11-22 — Review findings on `synthetic-guards` and on `erp-view-guard` stage 1a (maker asks; no words of Umesh in this item)
+
+Source: read-only reviews by `senior-software-engineer` and `ai-engineer` of `wave/synthetic-guards` at `1908d719`, a read-only verification on master, and a `senior-software-engineer` review of `wave/erp-view-guard` at `db2bd1c2`. Nothing here was said by Umesh. The checker rules on each point. A point that needs his decision is to be marked HUMAN_GATE, not decided.
+
+### Part 1: typed values (X19, X20)
+
+1. **A secret placeholder in a value is typed as the real secret.** Verified on master by reading the code:
+   - `stages/synthetic_values.py::_guard_text` (`:144-152`) lets a value such as `{{SECRET:PATHLYNKS_USER_PASSWORD}}` through. The `{{SECRET` check at `:82-83` looks at the field's own text, not at the value.
+   - `stages/explore_typing.py:131-132` passes the value to `session.fill`. `browser/session.py:188-195` resolves the placeholder for the current host and types the real secret.
+   - The same path serves a value read back from the per-crawl cache (`_cached`, `:256-263`) and the replay fill (`explore_replay.py:114`).
+   - Counted in the two 22 Nov crawls: 0 of 30 typed values and 0 of 20 cached values contain `{{`. It has not happened.
+   - Maker ask: a criterion that a value the crawler types from a model reply, from the cache or from replay never contains `{{`; such a value is replaced by the rule value. Falsifiable both ways: the reply `{{SECRET:K}}` for a free-text field is not typed and `secrets.resolve` is not called for it; the crawl's login case still fills its secrets.
+2. **A dialable number hides beside an ISO date.** `synthetic_guards.zero_digits` (`:199-207`): `9876-2026-11-14`, `98765 2026-11-14` and `+91 2026-11-14` come back unchanged. The code before this unit zeroed all three. The maker reads this as inside X20(g)/(h) as written and will fix it and add the test. The ask is only for the checker to confirm that reading.
+3. **Forms outside the listed ones.** Each survives today:
+   - separators: `98765,43210`, `98765|43210`, `98765x43210`, `98765*43210`;
+   - addresses: `jane%40gmail.com`, and the `\x40` and `&#64;` spellings, keep the real domain;
+   - hosts: an IDN or look-alike host without a scheme, such as `bücher.de/pay`.
+   Maker ask: say which of these X20 covers, and add rows for the ones it should.
+4. **No length limit when the field has no `maxlength`.** A 500-character reply is typed. The prompt asks for under 80 characters and ASCII; nothing enforces either.
+5. **Dates written dd/mm/yyyy are zeroed.** `15/08/2005` and `15.08.2005` become `00000000` since `.`, `/` and `_` became separators. This follows X20(g) as written. Maker ask: keep, or exempt a valid date. A date-of-birth text field gets an invalid value today, and the form may refuse it.
+6. **A person's name in a screen title on a route that is not templated.** `/students/priya-sharma` with the title `Student: Priya Sharma` is not name-shaped by `is_name_shaped`, so the title is sent. The standing rule (D-135, D-137) is that only labels, types, options and a screen label go out, never a person's name.
+7. **A weak test.** The X19(m) address-variant tests still pass with `_strip_format` removed, because `mask_pii` already masks those variants. The maker will strengthen them. No ask.
+
+### Part 2: path test of the view-only guard (X27(i), X27(h), X27(p))
+
+8. **Decoding once.** X27(i) says percent-decode once. `/erp/%2566inance` then reads as `%66inance`, inside the limit. A proxy and an app that each decode would serve the Finance page for it. The same holds for a trailing dot or space (`/erp/admin.`, `/erp/admin%20`) on a server that drops them. The ERP's server stack is not known here. Maker ask: for the excluded test only, decode until the text stops changing (bounded), and drop trailing dots and spaces from a segment. The allowed test stays as it is. This only widens what is stopped.
+9. **A malformed URL raises.** `normalise_path("http://[bad/erp/admin")` raises `ValueError`. In the request handler X27(h) turns that into a stop. A link-target check that passes a raw `href` would crash. Maker ask: a row that an unparsable URL counts as excluded and not allowed.
+10. **Forms that are not http(s).** `//h/erp/admin` and `blob:https://h/erp/admin` are not excluded by `is_excluded` (they are also not inside). Maker ask: a row that the network stop of X27(p) judges only absolute http(s) request URLs, and that any other form the guard is asked about counts as outside.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(m), X19(n), X20(a), (c), (g), (h), (i), (l) and X27(i), (j)(2), (p)(1). Rulings, one per point:
+1. AMEND: new X20(l). No typed value, from a model reply, the cache, a replay or the rule table, contains `{{` on the final string; a cache row holding it is a miss; the login case still fills its secrets (judged in the same test).
+2. AMEND (clarify): reading confirmed inside X20(g)/(h). A valid ISO date is exempt only when not joined to another digit group; a date range and a clock time may sit beside it. Rows in (h).
+3. AMEND: X20(a) decodes encoded addresses (`%40`, `\x40`, `&#64;`, `＠`); X20(g) adds `, ; | * \ x X` between groups of 2+ digits (`:` left out, stated); X20(i) covers IDN hosts and the `。` dots.
+4. AMEND: X20(c) caps at 200 characters when there is no `maxlength` (or a larger one). The ASCII-only half is DECLINED (it would corrupt legitimate values; (g)-(j) catch the Unicode forms that matter).
+5. HUMAN_GATE: may a valid calendar date written `15/08/2005`, `15.08.2005`, `15-08-2005` or `08/15/2005` be typed as it is, as `2026-11-14` already is, or stay zeroed so a date-of-birth text field may refuse it? Recommendation: exempt a valid date that stands alone, as X20(h) does for ISO (day-first and month-first dates start with 0 to 3, less dial-shaped than an ISO date). Until Umesh answers, X20(g) as written keeps zeroing it.
+6. AMEND: X19(n) also withholds a title on a `Label: Name` shape and on a slug route whose words are all in the title; the route is sent with `{slug}`.
+7. COVERED by X19(m)'s "one mutation per form"; clarified that the mutation removes the module's own code with `mask_pii` as shipped, so a test that stays green does not count.
+8. AMEND: X27(i) now reads the path as a series of decodings to a fixed point (at most 5; no fixed point is outside) and drops trailing dots and spaces for the excluded test only. The two tests now differ in that one respect. The checker also applies the allowed test to every reading (beyond the ask), or `/erp/%252e%252e/finance` would pass. Table rows added both ways.
+9. AMEND: X27(i) says the path test never raises and an unparsable string reads as outside; X27(j)(2) says an unparsable `href` is not pressed.
+10. AMEND: X27(i) says any string that is not an absolute `http(s)` URL or a single-slash path reads as outside (not allowed, excluded); X27(p)(1) says the network stop asks only absolute `http(s)` request URLs, so `data:`, `blob:`, `about:` still load; X27(j)(2) keeps `javascript:`, `mailto:` and similar hrefs pressed as before.
+
+## 2026-11-22 — Three crawler fixes for depth (D-141): shared controls once, submit after typing, overlay closed on return
+
+The maker put three points to Umesh, verbatim:
+> "1. **Har screen par sirf 25 actions ki had.** Ye code mein fixed hai, command se badli nahi ja sakti (crawl.py:70). Har page ke header aur sidebar ke hi ~25 button hain, to had wahin khatam ho jaati hai. Page ke apne button zyadatar dabte hi nahi."
+> "2. **"Bharo, phir submit karo" wala step hai hi nahi.** Fields bhar jaate hain, par submit button line mein peeche reh jaata hai. `/settings` ka "Save Changes" aur `/resource-library` ka "Find Best Matches" kabhi dabe hi nahi. Submit / Send naam ke button crawl ke aakhir ke liye rakh diye jaate hain, aur wo aakhir aaya hi nahi."
+> "3. **"Take a tour" dabate hi screen chhoot jaati hai.** Tour ka overlay khulta hai, tool use nayi screen samajh leta hai, wapas nahi aa pata aur poori screen chhod deta hai. Isi wajah se "40 screens" asal mein lagbhag 16 pages hain; baaki overlay aur dialog ki ginti hai."
+> "**Had:** header/sidebar ke button poore crawl mein ek baar dabein, har screen par nahi. Tab 25 ki had page ke apne button par lagegi."
+> "**Submit:** fields bharne ke turant baad usi form ka submit dabe. Iske saath ek sawaal: demo account par Submit / Send naam ke button bhi turant dabne du? Pay, Delete, Logout pehle jaise ruke rahenge."
+> "**Tour:** wapas aate waqt overlay ek baar band kare (Skip / Close), phir aage badhe."
+
+Umesh, verbatim:
+> "haan teeno theek karo"
+
+- Maker ask: criteria for the three fixes, each falsifiable in both directions:
+  - (a) a control that belongs to the shared header or sidebar is tried once in the whole crawl and does not use up another screen's per-screen limit; a control that only looks alike but leads elsewhere on another screen is still tried there;
+  - (b) on a project with typing on, after a form's fields are filled its submit control is pressed in the same visit, with the typed values still in the fields; the stops that exist today still hold (never-click names such as Logout, the destructive list, payment stopping at the gateway, the host re-check after a typed action); a form whose submit is stopped is recorded as filled and not submitted, with the reason;
+  - (c) when a return lands on the same page with an overlay open, the overlay is closed once and the screen's remaining controls are tried; a return that lands on a different page still ends as it does today; no screen is accepted as "the same" on a partial match.
+
+- Maker notes (the maker's own reading, not Umesh's words; the checker rules on each):
+  - Umesh's line did not separately answer the question about controls named Submit or Send. The maker reads D-134 ("type and submit allowed" on the test demo accounts) as covering it. Today `defer_destructive` parks such names until the end of the crawl.
+  - Facts from the 22 Nov crawl `crawl_01M81MVR3DS8CDGH8MKD8854TF` (read-only digs): 24 values typed on 13 screens, no submit control pressed; "Save Changes" and "Find Best Matches" have no edge and carry the hole reason `bound:per_node_action_cap`; all six `aborted_error` nodes follow a "Take a tour" press or a press made inside the tour; 40 node ids are 16 URL templates.
+  - The data has no mark for a submit: no edge kind and no link from a network row to a press. A report can say "no submit control has an edge", not "no data was sent". A criterion that a submit press is recorded as such would close that.
+  - `return_to` writes only "a different screen" when it fails, without the id or template it landed on. Recording both would make the next failure readable.
+  - The per-screen limit has no command-line switch. Umesh's earlier rule (D-134) is no fixed cap while screens remain; whether the per-screen limit should also be settable was not asked.
+  - The saturation stop counts node ids. With overlay states counted as screens it never fires (longest gap 32 actions on 22 Nov), which is why the runs use `--stop-after-no-new 0`.
+
+**Status:** folded 2026-11-22 by /checker (contract maintenance, D-141) -> `qa/contracts/explore.md` X28(a)-(f) (unit `crawl-depth`), with X10-b's last paragraph pointing at X28(b) and one no-fire line. The three asks: (a) shared header and sidebar controls once -> X28(a); (b) submit right after typing -> X28(b); (c) overlay closed on return -> X28(c); records -> X28(a)(7), (b)(4), (b)(6), (c)(7), (d); "unchanged" -> X28(e). Rulings on the six maker notes:
+1. HUMAN_GATE (not decided): D-134 allows submitting but lists the deny-list as unchanged, D-141 records that Umesh did not answer, and PS2 (`permission-surface.md`, D-040 verbatim) needs a superseding decision to move a destructive-named action earlier. X28(b)(5) is buildable and safe until he answers: a form's submit whose name is on the destructive list (`submit` and `send` are) takes today's path and its form is recorded `deferred_destructive`; any other name (Save Changes, Find Best Matches) is pressed at once. Question for Umesh, in X28(b)(5): may a control named Submit or Send be pressed right after its form is filled (Option A: only those two names, only that form; Pay, Delete, Approve, Publish, Logout as before) or stay last (Option B)? Note for him: on /messages, "Send" would send a synthetic message to the other person in the conversation.
+2. COVERED: the 22 Nov facts were re-read from the crawl files and match (24 typed values on 13 screens, no edge for Save Changes / Find Best Matches, 168 `bound:per_node_action_cap` holes, six `aborted_error` screens, 40 nodes on 16 templates); they are the anchors in X28's header.
+3. AMEND: X28(b)(4) a mark of its own on a submit edge; X28(b)(6) one record per filled form, submitted or with exactly one reason, and `forms_filled == forms_submitted + forms_not_submitted`. A link from a network row to a press is not written; the criterion claims no more than "which form was submitted".
+4. AMEND: X28(c)(7) a failed return names the templated path and the screen id of the page it landed on.
+5. DECLINED for this unit: a command-line switch for the per-screen limit is not one of the three approved fixes, the default stays 25 and nothing waits on it. Optional question for Umesh later.
+6. DECLINED for this unit: the saturation stop (X22) is untouched by D-141; counting only new page routes would change what D-134 rule 2 means by "same thing repeating", so it is his call; X28(f) says it is not claimed.
+Choices beyond the ask (maker may contest by feedback): chrome test and control identity (X28(a)(1)); chrome never spends any screen's limit, the first screen's included; an `errored` try does not make a control shared; a shared control counts once in discovered and exercised (a V7(a) pointer line is a follow-up); the closed reason set in X28(b)(6); the overlay close-name set and one close press per return (X28(c)(2), (3)); the record names. Scope: D-141 `Changes-authorized` does not name `schema/screen_graph.py`, `stages/crawl_coverage.py`, `browser/enumerate.js` / `ElementRef` or a store write for `forms.jsonl`, and names `schema/crawl.py` only where the limit is touched; the maker asks Umesh to widen it by a DECISIONS entry before editing them.
+
+## 2026-11-22 — Runs should happen on the deployed server, not on the laptop; what the website route lacks
+
+Umesh, verbatim (earlier the same day):
+> "hnn tho mere bhia product visible browser website se run krr naaa"
+
+Umesh, verbatim (after a crawl run on the laptop was stopped for low memory):
+> "मेरे भाई मुझे ये समझ नहीं आ रहा है, मेमोरी हमारे सिस्टम की क्यों फिल हो रही है जब ऑटो टेस्टिंग तो ब्राउजर में चल रहा है ना। मतलब वो ऑलरेडी सर्वर में डिप्लॉयड है, तो वो सर्वर से करना चाहिए। तो इस सिस्टम की मेमोरी से क्या काम है?"
+
+- Maker ask: none yet. No build is approved. This item records the feedback and the facts, so criteria can be written once Umesh decides.
+
+- Maker notes (the maker's own reading and read-only facts of 22 Nov, not Umesh's words; the checker rules on each):
+  - A crawl's browser opens on the machine that runs the AutoTester process; the website is only the control panel. The 22 Nov crawls were started from the command line and from a local copy of the UI, so they ran on the laptop.
+  - Deployed service, read with one narrow `gcloud run services describe` on 22 Nov: request timeout 300 s, CPU only during requests, 2 CPU, 4Gi, min 1 and max 3 instances. `docker/DEPLOY.md:233-238` and `:286` prescribe `--no-cpu-throttling`, `--timeout 3600` and `--max-instances 1`.
+  - The crawl start route runs the whole crawl inside one request (`ui/routes_crawls.py:226-272`). Case runs have a queue (`ui/run_queue.py:53`); crawls have none. A crawl longer than the request timeout cannot finish on the server.
+  - The crawl form has four limits (`max_screens`, `max_actions`, `wall_clock_s`, `max_depth`; `routes_crawls.py:57-68`, `crawl_view.py:213-218`). `stop_after_no_new` and `min_free_memory_mb` are command-line only (`cli_crawl.py:90-108`). A crawl has no Stop control and no progress view.
+  - `crawl_typing` has no UI writer, so a project created on the site does not type.
+  - Open rows that bear on a server crawl: AT-1420 (the server could not reach `pathlynks.vidysea.com` on 1 Nov, not retested), AT-1419 (live view blank on Cloud Run), AT-262 (synchronous POSTs block), AT-1446, AT-1447.
+  - Not verified: whether the `pathlynks` project, its login keys and an approval exist in the server's store; which env names are set on the service; what a cut request does to the crawl thread.
+
+### Added the same evening: read-only checks of the server (22 Nov, maker notes)
+
+- The serving revision `vidysea-autotesting-00100-zvg` carries the label commit-sha `33a27f8a`, which is `origin/master`.
+- Env names present on the service (names read, no values): `AUTOTESTER_APPROVAL_KEY`, `PATHLYNKS_MONGO_URI`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and the `PATHLYNKS_USER_*` and `PATHLYNKS_COUNSELLOR_*` login names. `AUTOTESTER_STORE` and `AUTOTESTER_STORE_AREAS` are not set; `docker/entrypoint.sh:49-68` then selects Mongo for every area, credentials included.
+- The service has no volume and no mount.
+- The server's `autotester` database holds auth and audit rows only. `projects`, `approvals`, `crawls` and `runs` are at 0; `secrets` and `browser_sessions` do not exist. So the `pathlynks` project, its login and any approval are not on the server.
+- `autotester store migrate --project pathlynks --only projects` (dry run, no connection opened, written 0) would insert: projects 1, project_docs 2, cases 1, rubrics 44, scripts 6, sources 1, source_docs 3, source_media 2, bench_docs 3, bug_events 3; about 66 KB, 0 blobs. Without `--only`, the same project is 947 blobs (about 463 MB) plus runs, crawls, 1 approvals document and 2 declared secrets.
+- AT-1420: D-133 (13 Nov) rules out an allowlist cause (the product's load balancer is open on 80 and 443 and has no WAF). It was not retested since. The 1 Nov failure was a case run; a case run works on a background thread (`ui/run_queue.py:62-64`) on a service that gives CPU only during requests. That this is the cause is the maker's guess, not established.
+- AT-1419: fixed in code (commits `d70476e4`, `684080e5`, D-131). The row is still open and the fix was not verified on the server.
+- A background crawl: `ui/routes_crawls.py` (288 lines), `ui/run_queue.py` (297) and `stages/explore.py` (298) cannot take a new function, so the crawl runner needs a new module. The engine reads no stop flag (`stages/explore_runtime.py:167`). A crawl in flight is lost on a restart or a new revision; `store.load_frontier` has no caller.
+- Not verified: whether the credentials store on Mongo falls back to the service's `PATHLYNKS_USER_*` env values when the `secrets` collection is empty.
+
+## 2026-11-23 — Two reviews of the `wave/synthetic-guards` fix round (code `38818873`): contract-level findings on X19 and X20
+
+Source: two fresh-context, read-only reviews on 23 Nov (`ai-engineer`: Warning; `senior-software-engineer`: Warning; neither a Block). Neither reviewer ran a test. The findings below are theirs; the checker rules on each.
+
+Owner context, verbatim (Umesh, 14 Nov, recorded as D-134 and D-135):
+> "sysnthetic data yaa uss user ka jo data hai vo bhi chala jaaye koi dikkat nhi hai jo user hai vo test demo user hi hai tho koi dikkat nhi hai . make this rule"
+
+- Maker ask: rule on items 1 to 6. Amend X19 or X20 where the checker agrees. The maker builds only what the contract then says.
+- Maker reading (not Umesh's words): on the Pathlynks test demo accounts a demo user's name reaching the model is allowed by the rule above, so items 1 to 3 protect other products and are not a Pathlynks blocker.
+
+Items for a ruling:
+1. **A name can travel in the route (X19(n)).** `slug_route` (`stages/synthetic_guards.py:120-141`) rewrites only the last path segment, and only when every word of it is in the title. Sent unchanged: `/students/priya-sharma-42` with title `Student: Priya Sharma` (the `42` is not in the title, and `core/urls.py` templates only numeric, UUID, ULID, hex and uppercase-prefixed segments), `/students/priya-sharma/edit` (the name is not the last segment), `/students/priya.sharma`, `/students/psharma`. Both reviewers found it; both read X19(n)(3) as permitting it. Rules proposed: on a screen whose title is withheld, replace a last segment that is not `{...}` and holds a letter with `{slug}` (code review); or replace any segment that shares a word with the title (AI review).
+2. **Title shapes that are sent in full (X19(l), X19(n)).** `Welcome, Priya Sharma`, `Dashboard | Priya Sharma`, `Priya Sharma (Student)`, `Student: Priya`, `Priya Sharma, MBA`. A test pins a first-name title as kept. Rule proposed: send a title only when it appears on two or more distinct nodes of the crawl, since a template title repeats and a record title does not.
+3. **Select options (X19(l)).** The person-word list lacks `advisor`, `manager`, `reviewer`, `recruiter`, `agent`, `approver`, `created by`. Options are never checked for a name shape.
+4. **The time limit on the model call is not enforced for every provider.** `synthetic_values.py:242` sets a budget; `core/attempts.py:56` says it does not cancel an active socket; only `litellm_provider.py` and `gemini.py` apply it to the transport. `providers/anthropic.py:82` calls `client.messages.create` with no timeout, and `ollama_cloud.py` has none. A hung call stalls the crawl, and a failed call is not remembered, so every repeat of a form waits again. No test blocks a real transport. This is outside the unit's files; proposed as its own unit.
+5. **A spaced address in a reply (X20(a)).** `priya @ gmail . com` in a free-text reply is typed as written. The outbound mask knows the spaced form; the inbound guard does not.
+6. **Noted as conformant today:** a date-time with a `Z` or offset suffix (`2026-11-14T09:30:00Z`) is zeroed; percent- or entity-encoded digit groups (`98765%2043210`) are not decoded by `zero_digits`; the separators `+`, `#` and `[` between digit groups pass.
+
+Being fixed by the maker now under the current text (say so if the checker reads any of these as outside it):
+- `{{SECRET:` inside a title or a route is not checked before the payload is built; only field text is (X19(c)).
+- Option texts of a field whose role is not `combobox` are sent unmasked and uncapped, because an explicit `role` attribute overrides a `<select>` (`synthetic_values.py:196-197`, `:112`; X19(g), X19(k)).
+- A reply `9876543210@gmail.com` in an email field is typed as `9876543210@autotester.invalid`, because the email guard skips the digit rule (X20).
+- Two tests in `tests/test_synthetic_guards_secret.py` (lines 56 and 59-61) pass with the `{{` gate deleted; a file-level `noqa: RUF001` sits in a source file (`synthetic_guards.py:9`).
+
+**Status:** folded 2026-11-23 by /checker (contract maintenance) -> `qa/contracts/explore.md` X19(c), X19(k), X19(n), X20(a), X20(g), with an amendment-log entry. Rulings, one per point:
+1. AMEND: X19(n) "Route segments". Claim confirmed in code (`slug_route` rewrites only the last segment, only when all its words are in the title; a per-record screen otherwise sends the route whole). New rule, no model: a `{...}` segment is kept; any other becomes `{slug}` when (A) the title is name-shaped and the multi-word segment holds two or more of its name words, or (B) it is the last segment with a digit or a `-`, `_`, `.` between two letters or digits. `students`, `edit`, `profile`, `new` stay, so the model still sees the form's purpose. Both proposed rules declined (they break `/profile` and turn `/students/overview` into `/{slug}/{slug}`). A bare one-word segment (`/students/psharma`) is a stated limit.
+2. LEAVE, stated limit in X19(n): the greeting, separator, suffix and first-name title shapes are sent (D-137 item 3 accepted this for other products; D-134/D-135 for Pathlynks demo users). The crawl-wide "two or more nodes" rule is declined (order-dependent, two runs of one form differ, withholds all first-visit titles). A wider name shape is Umesh's call.
+3. CANDIDATE FOR OWNER, no amendment: it is AT-1442 already (wider person words versus the coverage the selects give); the reviewers' words are added to that queue row. Name-shape on option texts is not added (cities, courses and countries are two capitalised words).
+4. NOT IN THIS CONTRACT: filed as AT-1455 and queued under Candidates (human picks), 2026-11-23.
+5. LEAVE, stated limit in X20(a): a spaced address in a reply is typed as written; not a deliverable address; widening is Umesh's call.
+6. CONFORMANT, no change: stated in X20(g) with the not-covered separators (`+`, `#`, `[`, percent or entity digit codes).
+"Being fixed now": (1) `{{SECRET:` in a title or route: inside X19(c) already; its outcome (sent empty, call still made) and a falsifier are now written. (2) Option texts of a non-combobox role: inside X19(g) and (k) already ("a select"); clarified in (k) with one test per role. (3) `9876543210@gmail.com` in an email field: NOT required by the text (X20(a) keeps the local part, (g) speaks of free-text fields); the maker may drop it or keep it if the (a) falsifiers stay green; no test is owed. (4) Tests green with the gate deleted: X20(l) requires each listed case to go red with the gate deleted, so such a test is not one of them, but no criterion forbids it existing; the file-level `noqa` is no criterion's concern (ruff and `doctor` judge it).
+
+## 2026-11-23 — New unit `crawl-runner`: a crawl started on the deployed site runs in the background and can be stopped (D-142)
+
+Source: Umesh, chat, 22 and 23 Nov 2026; decision entry D-142. The points below come from a read-only build map by the maker's scout (no test was run); the checker rules on each.
+
+Owner words, verbatim:
+> "वो ऑलरेडी सर्वर में डिप्लॉयड है, तो वो सर्वर से करना चाहिए। तो इस सिस्टम की मेमोरी से क्या काम है?" (22 Nov, after a crawl on his laptop stopped for low memory)
+> "nhi agar portal remaining hai tho run hota jaayee esse cap mat lgao but same chiz repeat ho tho rukk jaayee" (14 Nov, recorded as D-134)
+> "hnn" (23 Nov, in reply to the maker's ask: "Server par lamba crawl aur Stop button ke liye ek nayi file src/autotester/ui/crawl_runner.py.")
+
+- Maker ask: write the criteria for unit `crawl-runner`. The maker builds only what the contract then says. A stop pressed by the user is a new stop reason, and X4's stop reasons and the `terminal_status` bound set are closed lists, so code waits for the criterion.
+- Approved scope (D-142): one new source file, `src/autotester/ui/crawl_runner.py`, and in-place edits in `ui/routes_crawls.py`, `ui/crawl_view.py`, `ui/app.py`, `auth/policy.py` (the new stop route's authorization class only), `stages/explore_runtime.py`, `stages/explore_status.py`, `stages/explore_summary.py`, `store/crawl_store.py`, the tests that post to the explore route, and `tests/golden/ui_routes.json`. No other new source file.
+
+Measured on 22 Nov (read-only):
+- The crawl start route (`ui/routes_crawls.py:226-272`) runs the whole crawl inside the one web request.
+- The live service cuts a request at 300 s and gives CPU only during a request (2 CPU, 4 GiB, 1 to 3 instances, no volume). Its store is Mongo.
+- A crawl has no Stop control. The crawl form lacks the stop-when-nothing-new and minimum-free-memory limits the command line has.
+
+Behaviours proposed by the maker (each is a proposal, not Umesh's words):
+1. **Start returns at once.** The route keeps the consent preflight and every refusal it has today, then redirects; the crawl runs on a background thread in the same process. The engine's own consent check (`stages/explore.py:260`) still runs inside the thread, and the thread uses the same crawl policy and the same browser session build as the route does today.
+2. **One crawl at a time.** A second start while a crawl is running is refused (409, plain message); nothing is queued. Proposed default, owner's call: a start is also refused while a case run is RUNNING, because one instance has 4 GiB.
+3. **Stop.** A control on the crawl page and a POST route with the same authorization class as starting a crawl. It sets a per-crawl stop flag in the store; the engine reads it before every node and every action. The crawl ends with a new stop reason `stopped_by_user`. It is a bound, never a completed crawl, and coverage names what was left unreached. Proposed default: a failed read of the flag is ignored and the crawl continues.
+4. **A lost process.** The runner touches a lease every 15 s. A crawl whose lease is stale is finalised as aborted, with "not resumed" in its reason, at boot, at the next start and on Stop. Resume from the saved frontier is not in this unit (D-142).
+5. **Form limits.** Wall clock, stop after N actions with nothing new, minimum free memory. The scout proposed defaults of 3600 s, 50 and 500 MB. Maker's note against the first: D-134 says no fixed cap while screens remain, so the default wall clock should be the approval's remaining validity, and the nothing-new limit is what ends a crawl. The route clamps the wall clock to the approval's `expires_at`, so a crawl never runs past its approval. Proposed default: an approval revoked mid-run does not stop the crawl.
+6. **Errors in the thread.** `SecretStore.load` moves into the thread. Any error text that is stored or shown is scrubbed first. A thread that dies leaves the crawl in a terminal state with a reason, never RUNNING for ever.
+7. **Who pressed Stop** is written to the audit log only, not into the crawl summary (proposed default).
+8. **Words shown for a user stop** on the crawl page: the checker's choice.
+9. **Not in this unit:** the Cloud Run settings a long crawl needs (CPU always allocated, one instance, a longer request timeout). They are a deployment step with a dry run and Umesh's yes. Until then a crawl longer than 300 s on the live service is not proven, and no criterion should claim it.
+10. **Check depth.** The consent gate gets a new call site and a state-changing route is added. The maker reads that as a dual check with a `dual-trigger: security` line; the checker says whether that reading holds and which line it cites.
+
+Not established by the scout: whether the free-memory reading on Cloud Run reflects the 4 GiB limit; what one store read per action costs in time; which existing tests use a store other than `ProjectStore`.
+
+**Status:** folded 2026-11-23 by /checker (contract maintenance) -> `qa/contracts/explore.md` X29 (a)-(k), X4 and X18(e) amended, no-fire line removed, with an amendment-log entry. Rulings, one per point (a ruling marked DEFAULT PENDING OWNER is written so the maker can build it, but it is not Umesh's decision; his answer amends that one line):
+1. ADOPT AS WRITTEN, tightened: X29(a), (c). The preflight stays in the route before any lease, thread, directory or record; `409` comes after `400` and `403`; the id in the redirect is a stored crawl (a 15 s wait, else `503` and a stop flag); the thread builds the same policy, login case, values provider and session as the route (X17, X19, X27 hold). The engine's own check (`explore.py:260`) is required, with a falsifier (deleting it fails a CN1 test). A refusal there is the same `403` and leaves no directory.
+2. ADOPT the one-at-a-time rule: X29(b)(1), (2) (`409` naming the running crawl, nothing queued, lease released on every ending). The refusal while a case run is RUNNING is DEFAULT PENDING OWNER: X29(b)(3). Owner question: should a start be refused while a case run is running (one instance, 4 GiB)? Recommended: yes.
+3. ADOPT: X29(f), (g), with `stopped_by_user` added to X4 and X18(e) and `_STOP_CODES` (a stop is `STOPPED_BOUND`, never success; counter bounds and `low_memory` beat it, it beats `saturated`; coverage names `bound:stopped_by_user`). The route is in the `/explore` authorization class and in the golden route table; a press on a finished crawl writes nothing. The flag is per crawl id. "A failed flag read is ignored" is DEFAULT PENDING OWNER: X29(g)(5), tightened (a test double's truthy object is not a request). Owner question: is a crawl that cannot read its stop flag allowed to keep running? Recommended: yes, logged, read again at the next check.
+4. ADOPT: X29(h)(3), (4). Lease touched every 15 s and stale at 90 s (the checker's numbers); recovery at boot, at the next start and on Stop; a fresh lease is never touched; a stale lease whose thread is alive in the same process is not taken over; a crawl not `running` is never rewritten. The aborted text contains "not resumed". Resume is not in this unit and no criterion asks for it.
+5. CHANGE: X29(d), (e). The D-134 conflict is real: a fixed default of 3600 s is a time cap on a crawl while screens remain, and rule 2 forbids it. Ruling: the wall-clock field is optional and empty by default; empty means the approval's allowance (at most 86400 s); the stored bound is clamped to `expires_at` minus now; a standing approval is not clamped; an approval already past is `403`; a crawl ends on the `wall_clock_s` bound at the first check after the approval's end (overshoot bounded by the action in flight, stated, not hidden). So a crawl never runs past its signed approval. Form defaults of 50 (nothing new) and 500 MB (free memory) are DEFAULT PENDING OWNER (the first must be above 0, which the checker pins; the number is Umesh's). The existing 30/200/6 form caps are fixed caps that rule 2 would remove; not changed here, named as an owner decision (X29(e)(3)). "An approval revoked mid-run does not stop the crawl" is DEFAULT PENDING OWNER, stated as a limit in X29(j)(4). Owner questions: (a) are the defaults 50 and 500 right? Recommended: yes until one live crawl is measured. (b) Should the 30 screens, 200 actions and depth 6 caps on the form go (rule 2)? Recommended: raise them in a later unit, not here.
+6. ADOPT, tightened: X29(h)(5), (i). The credential load moves into the thread; every stored or shown error passes `Redactor.scrub` (before the redactor exists, the type name only); a record never stays `running` after a thread error; a secret value placed in each of three exceptions is absent from the page, `crawl.json` and the log.
+7. ADOPT AS WRITTEN, DEFAULT PENDING OWNER: X29(f)(3). Stop identity goes to the audit log only (`auth/audit.py::record_action`, action `crawl.stop`); no crawl file holds the email, since the crawl summary is committed to the public repository. Owner question: is the audit log enough as a record of who stopped a crawl? Recommended: yes.
+8. THE CHECKER'S WORDS: X29(h)(1), (2): "Stop requested", "Stopped by the user", the warning tone, a 10 s refresh while running; the page says a stop acts after the current action.
+9. NOT IN THIS UNIT: X29(j)(2). No criterion, test or verdict under it may say that a crawl longer than 300 s completes on the live Cloud Run service; the settings (CPU always allocated, one instance, a longer request timeout, no restart during a crawl) are a deployment step with a dry run and Umesh's yes for that change. Not established: whether the free-memory reading reflects the 4 GiB limit.
+10. DUAL CHECK: YES. Floor recomputed with `tick.mjs --route`: tier L, `dual: true`, rule `auth-secrets` on `src/autotester/auth/policy.py` (kind auth). The reading holds: the consent gate gets a new call site, a state-changing route and a thread that loads credentials. Expected manifest line: `dual-trigger: auth src/autotester/auth/policy.py:118` (the `_RUN` class holding `/explore`, where the stop route is added; re-cite the line after the edit). The .10-7 small-security waiver does not apply. Both coordinators judge under the manifest's pin.
+Build-map and inbox claims checked against code (none contradicted): the route runs inline at `ui/routes_crawls.py:226-272`; the engine check at `explore.py:260`; `LATCHED_BOUNDS` `explore_runtime.py:136` (the new reason is not added to it, since a stop is not a limit); the `bounded` set `explore_status.py:164`; `_STOP_CODES` `explore_summary.py:30-38`; the `/explore` class `auth/policy.py:118`.
+Scope note for the maker: X29 authorizes `ui/crawl_runner.py` as the only new source file; the in-place files are those D-142 names. If the "approval's allowance" for an empty wall-clock field needs a helper outside that list (`core/consent.py` or `stages/explore_consent.py`), ask for the list to be widened by a DECISIONS entry; do not edit them unasked. Not built: resume from the saved frontier. Unit not built; this fold authorizes it to PASS only with its own checker verdict.
+
+## 2026-11-23 — New unit `store-public-keys`: the store's secret gate honours `PUBLIC_ENV_KEYS` (D-143)
+
+Source: Umesh, chat, 23 Nov 2026; decision entry D-143. The facts below come from two read-only checks by the maker's agents (no test was run); the checker rules on each point.
+
+Owner words, verbatim:
+> "go with the  recommended way" (23 Nov)
+
+What he was replying to (the maker's summary of its own message, not his words): two routes. Route 1, recommended: a small code fix, so that the store gate lets through only values already written as public in code (today one, the Pathlynks login page address), with the gate unchanged for passwords and emails, and then the same copy run again. Route 2: he creates the project on the site himself.
+
+- Maker ask: write the criterion for unit `store-public-keys`. The maker builds only what the contract then says.
+- Approved scope (D-143): in-place edits in `store/mongo_routes.py` (`repo_redactor`), `core/env.py`, `browser/secrets.py` (only to share the one rule), and tests. No new source file. No key is added to `PUBLIC_ENV_KEYS`.
+
+Facts (read in code on 23 Nov):
+1. The document gate `MongoBackend._guard` (`store/mongo_backend.py:62-70`, called at lines 106, 121, 128, 192, 204, 218, 235) and the blob gate `_vet` (`store/blobs.py:118`, run at 168 and 220) refuse a write whose key or text contains any value from `repo_redactor` (`store/mongo_routes.py:189-198`).
+2. `repo_redactor` holds: every non-empty repo `.env` value (only when the file exists), every stored credential (labelled `KEY@store`, `core/env.py:261-264`), every stored browser-session value of 8 or more characters (`browser/profiles.py:200-224`), the Mongo URI, and `extra`.
+3. `PUBLIC_ENV_KEYS` (`core/env.py:289`, AT-086) holds one key, `PATHLYNKS_USER_LOGIN_URL`. Its docstring says only `SecretStore.public_values()` reads it and every other masking path stays strict (C5). In fact `providers/litellm_provider.py:56-63` also skips those keys by name in the model-prompt gate.
+4. The rule the browser side uses (`browser/secrets.py:264-275`): a value is public only when it sits under a public key and under no other, non-public key.
+5. Effect seen on 23 Nov: `store migrate --project pathlynks --only projects,credentials --apply` wrote 65 of 68 entries. The `projects` row, the cases document and one bench document were refused, because each holds the project's `base_url`, which equals that `.env` value. The tool printed no reason (`store/migrate_state.py:146-155` reports only "refused").
+
+Points for a ruling:
+1. **The rule.** `repo_redactor` leaves out a repo `.env` value whose key is in `PUBLIC_ENV_KEYS`, only when the same value sits under no other, non-public `.env` key. Maker's question: must the "no other key" test also cover stored credentials and stored session values, so that a value also held as a stored credential or session value stays refused? The maker reads yes.
+2. **Stored credentials under a public key name.** A stored credential is labelled `KEY@store`. Maker's reading: this rule never makes a value from the credential store public, whatever its key name, because that store holds what a person entered as a credential.
+3. **What must stay refused,** each with a falsifier: every other `.env` value; a stored credential; a stored session value; the Mongo URI; a public-key value that also sits under a non-public key.
+4. **Both gates or one.** A change in `repo_redactor` reaches the document gate and the blob gate alike. Maker's reading: intended. The checker rules whether the blob gate should keep the strict list.
+5. **One rule, one place.** The rule exists in `browser/secrets.py` today. The maker would share one function and not write the rule twice (design rule: one concept, one place). `core/env.py` is at the file-size limit, so where the shared function sits is the maker's to solve inside the three approved files.
+6. **The docstring** of `PUBLIC_ENV_KEYS` lists, after the change, every path that reads it. It is already inaccurate about the model-prompt gate.
+7. **A refusal names its reason.** Not asked for by Umesh. The migrate tool prints "refused" with no cause, which cost a diagnosis run. Maker's proposal: outside this unit, a candidate for the owner.
+8. **Check depth.** A secret gate is loosened. The maker reads that as a dual check with a `dual-trigger: security` line on `store/mongo_routes.py`; the checker says whether that holds and which line it cites.
+
+**Status:** folded 2026-11-23 by /checker (contract maintenance) -> `qa/contracts/mongo-store.md` M56 (a)-(k), M8 amended in place (one stated exception), unit row `store-public-keys`, two "Not criteria" lines, amendment-log entry; `qa/contracts/core-invariants.md` C5 amended in place (pointer-exception) with its own log entry. File chosen because M8 and both gates are judged there; C5 holds the masking invariant and would otherwise contradict M56 in letter. CRITICAL class, authorized by D-143 (Approved-by Umesh). Rulings, one per point:
+1. ADOPT, tightened: M56(a), (c), (d), (e). V is public only when it is the non-blank, whole-value, exact-text value of a `.env` file entry under a `PUBLIC_ENV_KEYS` key and NO other source holds it. "No other key" covers every other `.env` key, every stored credential (any project, any key name), every stored session value on the list, the Mongo URI and `extra`. Yes to the maker's question. Blank or whitespace-only value: not exempt (stays listed as today). Exact text only: no trim, case-fold, URL parse or slash normalisation, either direction. The `.env` file is the only source of V: the process environment is not read; a differing process value Q is neither exempt nor newly refused (the list never held it).
+2. ADOPT as written, made a falsifiable rule: M56(a)(2), (c)(3). A value from the credential store is never made public by this rule, whatever its key name, including one stored under the public key's own name and one equal to V. The key names the project declares as credentials are `PATHLYNKS_USER_EMAIL` and `PATHLYNKS_USER_PASSWORD` (read from `projects/pathlynks/project.json`, names only), so the copy's purpose is not defeated by this rule.
+3. ADOPT, extended: M56(c) (1)-(7), each with a falsifier, each planted in a document and in a blob. Added to the maker's five: `extra` values (also when labelled with a public key's name), the blank/whitespace public value, a value held under a key that only looks public (a `_URL` name, a URL-shaped value), and the case where a stored session value or stored credential equals V. Mutations named in M56(c): exempt by key pattern or value shape; drop the sole-source test; compute "other sources" from `.env` only; filter by label after the merge; drop the blank test.
+4. ADOPT: the blob gate follows. M56(b). Decided from what the gate protects: `_vet` guards blob bodies, keys, kinds and content types against a declared secret (M8, M54), and a public login address inside a run's evidence is not a secret; a strict blob gate would keep refusing every blob of a project whose pages carry its own address. Both gates take `repo_redactor` as the default, so one list serves both; keeping the blob gate strict would need a second list or an edit of `store/blobs.py`, which D-143 does not authorize and "one concept, one place" forbids. Masking of screenshots, logs and reports stays strict (M56(f)).
+5. ADOPT, with a size warning: M56(g), (i). One definition, called by `SecretStore.public_values` and `repo_redactor`; `public_values` behaves as before. `core/env.py` and `browser/secrets.py` are at exactly 300 lines and `store/mongo_routes.py` at 292, so the shared rule must be paid for inside the three files (replace the body of `public_values` by a call; shorten the `PUBLIC_ENV_KEYS` docstring while it grows a list). If it cannot fit, ask for the file list to be widened by a DECISIONS entry; do not add a file or split silently. The first sentence of every module docstring must not change (`docs/MAP.md` is generated from it, and it is a project document this unit may not touch).
+6. ADOPT: M56(h). The docstring names every reader by module and function (`SecretStore.public_values` and its caller `ui/credential_guard.py`, `providers/litellm_provider.py` `_env_secret_values`, `store/mongo_routes.py` `repo_redactor`), with a source-scan test so it cannot drift again.
+7. NOT IN THIS UNIT: recorded under "Not criteria" in `mongo-store.md`. D-143 forbids touching the migrate tool; M56(j) says the re-run is judged elsewhere. Candidate for the owner, to be filed in `qa/QUEUE.md` Candidates by the maker (the checker did not write the queue in this fold). Any message must still name neither a key nor a value (M9).
+8. DUAL CHECK: YES, by contract (M56(k): CRITICAL, like M8). `tick.mjs --route --plan` on `store/mongo_routes.py` + `core/env.py` + tests prints floor null, dual false; adding `browser/secrets.py` prints floor L, dual true, rule `auth-secrets` on `src/autotester/browser/secrets.py` (kind auth). So the tool's floor depends on whether `secrets.py` is in the diff; the contract line decides: tier L, `Dual check: required`, expected manifest line `dual-trigger: security src/autotester/store/mongo_routes.py:189` (the def of `repo_redactor`; re-cite after the edit). The .10-7 small-security waiver does not apply (this changes what a security gate refuses). The pre-push step runs the full sharded suite (.13-2 (a)).
+Edge cases ruled (M56(d), (e)): V contained in a longer listed value S: V exempt, S refused, text with S refused, text with V alone accepted. S contained in V: S stays listed, so any text carrying V is refused (the exemption never drops S). Empty value: dropped as before (`if k and v`). Whitespace-only value under a public key: stays listed. Public key differing between `.env` and process environment: the `.env` value decides, the process value is untouched. Case and trailing-slash variants: exact text, so a variant under a non-public key is a different value (V stays exempt, the variant stays listed and the gate's folded match refuses accordingly).
+Facts checked against code (none contradicted, one added): `mongo_backend.py:62-70`, `mongo_routes.py:189-198`, `blobs.py:118-125`, `core/env.py:261-264` and `:289`, `browser/secrets.py:264-275`, `providers/litellm_provider.py:56-63`, `browser/profiles.py:200-224`, `store/migrate_state.py:146-155` all as the item says. Added: `ui/credential_guard.py:165` also reads the rule (through `public_values`); `tests/test_schedule_tick.py:231-239` holds a strict `xfail` pinning the `repo_redactor -> browser.profiles` lazy import, so that import must stay; and the only `src/` callers of `repo_redactor` are the two gates and their re-exports.
+Unit not built; this fold authorizes it to PASS only with its own dual checker verdicts.
+
+## 2026-11-25 — Scheduled functional test asks for wider bounds than the matching manual test
+
+T-206 observation for the T-200 scheduler owner. On serving commit `33a27f8a`, the hosted project's three proposed sign-in cases have ten steps. The credentials form derives an allowance of 13 actions and 269 seconds. For exactly these case shapes, the manual launcher's production check requests 10 actions and 215 seconds. The scheduler's preview production check requests zero of each, while its real pre-enqueue check requests 200 actions and 600 seconds. A row sized by the form therefore falls short at the scheduled check even when it covers the manual one.
+
+Measured by observing calls to the real production approval checker in an isolated local project with the same case shapes, a loopback URL and an empty approval store. Every path refused the unsigned request. This measurement created no signature or queue entry. [Numerical comparison](../.work/t206-hosted-delivery/.work/functional-qa-review/scheduled-grant-bound-comparison.json)
+
+Acceptance evidence needed from the scheduler owner includes the manual, preview and real scheduled paths for the same approved functional case set, a refusal on insufficient limits, and a refusal when the case set changes beyond the signed scope. The worker must recheck the signed row when it starts.
+
+## 2026-11-25 — Registered student briefing cannot reach review from text or document intake
+
+T-206 observation for the SA7 teaching caller. On the served source revision 33a27f8a, the normal onboarding route accepted the same student briefing as text and as a document. In two isolated projects the operator command selected learn mode for each. Pasted text failed with “has no path to watch” and the document was sent to a video provider. Neither reached MODEL. A separate visible Chrome registration showed both rows on Sources, zero learning buttons on those rows and “Nothing learned yet” on the FlowSpec page.
+
+The existing dedicated document stage reached a local text model. On this briefing qwen3:8b returned “learned” with zero screens and zero flows. Granite 3.3 proposed two document-cited screens and one subject-selection flow, with no selected value or populated expected-result checks. Human adjudication must compare each claim to the student demo. Preserve partial outcomes and show the reviewer the action, expected behavior and source locator. The serving project has no stored FlowSpec or signed run approvals at 02:28 IST.
+
+Evidence in .work/visible-validation-20261124/student-teaching-results.json and .work/visible-validation-20261124/student-intake-chrome-1qhly3v9/browser-check.json. First independent caller-plan review and its amendment are under .work/student-document-learning/.work/. The review returned REVISE. Functional implementation and hosted proof remain open.
+
+T-206 functional acceptance observation from two fresh, signed-in local Chrome sessions on serving source 33a27f8a. Creating a FlowSpec from a complete archived read-only Pathlynks crawl produced the same unsigned 21-screen, 17-flow draft both times. The normal FlowSpec page displayed two distinct combinations of flow name and step count for all 17 journeys. Nine rows matched the University Selection row exactly. Its row had no link to steps or evidence. The stored step cites the observed University Selection click and checks the route. Across all 43 proposed steps, none checks text or a control.
+
+The regular merge left all 17 flows without a kind and the Generate button unavailable. Calling the existing reconciliation stage separately with the archived nodes enabled generation. It grouped seven different final route patterns together under each of two names. No product or human acceptance is inferred from that classification. Evidence and route-level review material in .work/visible-validation-20261124/archived-crawl-visible-review.json and pathlynks-student-navigation-review.md. The hosted store is empty for crawl and run envelopes. Keep the source-backed classification, review usability and current hosted acceptance separate when triaging this evidence.
+
+## 2026-11-25 — Owner direction: crawl stop rule, mail check, deferred benchmarks (D-155)
+
+Source: Umesh in chat, 2026-11-25, verbatim. Authorizing entry: D-155.
+
+**Crawl stop rule** (for `qa/contracts/explore.md`; the shipped defaults in `schema/crawl.py:66-69` are 30 screens, 200 actions, 600 s, depth 6, and `stop_after_no_new` defaults to 0 = off):
+> "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss"
+
+Maker's reading, for the checker to rule on: the start form defaults to no screen, action, depth or time limit; the crawl stops when N actions in a row find nothing new (proposed N = 50); the only other stops are the Stop button, the approval expiring and the memory guard. The memory guard reads Linux `MemAvailable` on Cloud Run (`core/host_memory.py:47`); whether that reflects the container limit is unverified.
+
+**Low memory on the server:**
+> "systme mai low memory ho skti hai but server mai push ho jayega aur vha testing hogi tho vhaa low memory nhihogi naa , croudrun wale live mai right"
+
+**Mail (T-212):**
+> "मेल भेज देगा वो यहाँ से ... GWS क्रेडेंशियल है क्लॉड कोड के पास, तो वो यहाँ से वैलिडेट करके उसे अपडेट कर देगा बाद में कि मेल आ गई थी या नहीं आई थी। ... ऑटो टेस्टिंग वाले को, मेल चला गया उसे बस वो देखना है ना, रिसिपिएंट की डिटेल्स तो कभी मिल ही नहीं पाएगी उसे"
+
+Maker's reading: AutoTester's criterion is "the send is recorded as sent"; delivery is checked afterwards outside the product. No IMAP reader is built.
+
+**Harness login (T-169):**
+> "pathlynks k credentisla user ne diya hai that means we have to run, thats it, ye over engineering kyuu?"
+
+**CEO benchmark (T-218) and blind testing (T-136):**
+> "सीईओ ने जो भी निकाला था वो सारे रूल्स ग्रेजुअली मैं दे दूंगा, बट पॉइंट ये है कि अभी उसको बेंचमार्क मत बनाओ। ... जो अकाउंट्स ऑलरेडी प्रोवाइडेड है पहले उसमें टेस्टिंग करो, बाद के नेक्स्ट अकाउंट मैं बाद में दूंगा। ... ब्लाइंड टेस्टिंग बाद में कर लूँगा।"
+
+**Priorities:**
+> "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
+
+**Status:** open, for `/checker` to fold (explore stop rule; T-212 criterion; Group 12 and error-tracking contracts).

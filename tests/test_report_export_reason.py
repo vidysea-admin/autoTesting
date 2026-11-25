@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from fastapi.testclient import TestClient
 from openpyxl import load_workbook
+from state_backends import BACKEND_FACTORIES
 
 from autotester.schema.case import Case
 from autotester.schema.enums import Action, CaseClass, CaseKind, Outcome, Result
@@ -18,7 +21,8 @@ from autotester.schema.project import Project
 from autotester.schema.run import RawResult, Run
 from autotester.schema.verdict import Failure, Verdict
 from autotester.stages import report_export
-from autotester.store import ProjectStore
+from autotester.store import ProjectStore, filestore
+from autotester.ui.app import app
 
 RUN_ID = "run-reason123"
 
@@ -30,6 +34,7 @@ def _seed(
     result: Result,
     failures: list[Failure] | None = None,
     error: str | None = None,
+    case_id: str | None = None,
 ) -> ProjectStore:
     store = ProjectStore("demo", tmp_path)
     store.save_project(
@@ -46,6 +51,8 @@ def _seed(
             Step(order=3, action=Action.CLICK, target="role=button[name=Sign in]"),
         ],
     )
+    if case_id is not None:
+        case.id = case_id
     store.add_case(case)
     store.save_run(Run(id=RUN_ID, project="demo", case_ids=[case.id]))
     raw = RawResult(case_id=case.id, outcome=outcome, duration_s=1.0, error=error)
@@ -158,3 +165,41 @@ def test_export_html_omits_detail_block_for_a_pass(tmp_path: Path) -> None:
 
     html = out.read_text(encoding="utf-8")
     assert "class='detail'" not in html
+
+
+@pytest.mark.parametrize("backend_name", ["file", "mongo"])
+def test_saved_failure_reaches_run_detail_and_both_exports(tmp_path, monkeypatch, backend_name):
+    monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
+    monkeypatch.setenv("AUTOTESTER_STORE_AREAS", f"runs={backend_name}")
+    if backend_name == "mongo":
+        backend = BACKEND_FACTORIES["mongo"](tmp_path)
+        original = filestore._backend
+        monkeypatch.setattr(filestore, "_backend", lambda name: backend if name == "mongo"
+                            else original(name))
+    reason = "The fixture still shows the sign-in form"
+    store = _seed(tmp_path, outcome=Outcome.COMPLETED, result=Result.FAIL, case_id=".tmp-login",
+                  failures=[Failure(criterion_id="redirect", reason=reason)])
+    for project, run in (("neighbor", RUN_ID), ("demo", "other-run")):
+        adjacent = ProjectStore(project, tmp_path)
+        adjacent.save_result(run, RawResult(case_id="unrelated", outcome=Outcome.COMPLETED))
+        adjacent.save_verdict(run, Verdict(run_id=run, case_id="unrelated", result=Result.PASS))
+    if backend_name == "mongo":
+        assert not store.paths.run_dir(RUN_ID).exists()
+    case_id = store.list_cases()[0].id
+    assert [r.case_id for r in store.load_results(RUN_ID)] == [case_id]
+    assert [v.case_id for v in store.load_verdicts(RUN_ID)] == [case_id]
+    response = TestClient(app).get(f"/projects/demo/runs/{RUN_ID}")
+    assert response.status_code == 200
+    exported = report_export.export_html("demo", RUN_ID, tmp_path / "check.html", tmp_path)
+    for page in (response.text, exported.read_text(encoding="utf-8")):
+        assert "Login works" in page and "FAIL" in page and reason in page
+        assert "unrelated" not in page
+    sheet = report_export.export_excel("demo", RUN_ID, tmp_path / "check.xlsx", tmp_path)
+    book = load_workbook(sheet, read_only=True)
+    try:
+        header, case_row = book.active.values
+        row = dict(zip(header, case_row, strict=True))
+        assert row["Case"] == "Login works" and row["Result"] == "FAIL"
+        assert reason in row["Failures"]
+    finally:
+        book.close()

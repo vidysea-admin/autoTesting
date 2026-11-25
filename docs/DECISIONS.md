@@ -3244,3 +3244,314 @@ No ARCHITECTURE.md prose changes, and no enforcement path.
 **Links:** D-134, D-135, D-040, qa/contracts/explore.md, projects/pathlynks-counsellor/crawl/crawl_01M7AATSQ41082NK2JXF8WK2KT, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-13, verbatim quote above; plan approved 2026-11-14)
+
+## D-137 | 2026-11-14 | type: decision | status: ACTIVE
+
+**What:** Umesh answered the open decisions of the crawl build and approved the report-build plan (Group 12) in chat on 2026-11-14. His answers, each quoting the option he picked:
+1. **Same-origin Pay now / Checkout (X21(d)(2), AT-1435):** "Option A, dabane do: checkout ka pura flow test hoga, gateway page tak." On the two Pathlynks test demo accounts a crawl may press a same-origin Pay now or Checkout control under ALLOW_WRITES; an off-domain payment gateway stays refused by X7 (F-108 unchanged). Anything the site itself records on the test account is accepted.
+2. **Crawl summaries with logged-in route names:** "Option A, haan: crawl history repo mein rahegi". They may be committed to the public repo after a scan for secrets and personal data.
+3. **Counsellor typed crawl values:** "Option A, AI values". The counsellor crawl uses model-written values under X19 as built; the stated X19(l) limit (a person name with no email, phone or name-field shape in a title can reach the model) is accepted.
+4. **One new source file for the extra value guards:** approved ("haan, ek file, stages/synthetic_guards.py jaisi kuch"). It holds the X20 guard holes (AT-1449, AT-1436) and the per-record-title rule (option C of decision 3).
+5. **VS Code memory incident:** "Option A: sirf is workspace mein ye extension disable kar do." Python Environments (`ms-python.vscode-python-envs`) is disabled for this workspace only; Umesh does it in the editor (Disable (Workspace)).
+6. **Report build (Group 12):** "yes for all". The plan section "Report build" is approved with all six of its decisions: AI-written title, suggestion and severity on test demo accounts; quoting on-screen text up to 300 characters, scrubbed; re-checks written from the team's issues, labelled and kept out of recall; the accounts list; vidysea.com Further Studies as its own project; the new files the spec lists.
+7. **Environment label:** "dev is preprod". dev-new.vidysea.com is pre-production, so the project `pathlynks-counsellor`, labelled production, carries the wrong label; `pathlynks-prepod` is right.
+8. **Swallowed MemoryError inside session.goto (AT-1447):** "hnnn". Fix it.
+
+**Why:** These were the human gates and choices left open by the crawl build (D-134, D-135, D-136) and by the report-build plan. The checker raised item 1 as a HUMAN_GATE; items 3 and 4 decide how much student data may leave in the typed-value payload; item 6 is the plan approval the maker plan gate needs before any Group 12 code.
+
+**Result:** Items 1, 4, 7 and 8 become maker units after the current push: `/checker` amends X21(d)(2) first, then the builds. Item 2 is applied with the push of the crawl build. Item 5 is Umesh's editor action. Item 6 starts the Group 12 plan gate: intent, spec, plan, `qa/gates/plan-approved-g12.md`, then the `/checker` contract `qa/contracts/report-parity.md`. The backlog pause in `qa/.paused` stays; these are approved scoped work.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md` X21(d)(2), by `/checker`.
+- New file `src/autotester/stages/synthetic_guards.py` (approved by Umesh 2026-11-14).
+- `projects/pathlynks-counsellor/project.json` environment label.
+- The explore stage module that holds `session.goto` handling, edited in place.
+- `docs/ARCHITECTURE.md` line 66 (Group 11 is built, not planned), and the Group 12 docs and new files named by the report-build plan, each listed again in its spec before it is created.
+
+No enforcement path.
+
+**Links:** D-134, D-135, D-136, D-094, D-106, D-128, AT-1435, AT-1436, AT-1447, AT-1449, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
+
+**Approved-by:** Umesh (chat 2026-11-14, verbatim quotes above)
+
+## D-138 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh added the centre ERP (https://www.vidysea.com/erp, project `erp`) as a second AutoTester target and chose where its first crawl runs. Asked "ERP crawl kahan chalana hai?" with four options, he picked "Live, login ke saath". That option was described to him as: he supplies a separate test login (Center Manager, one empty test centre); view only, no typing and no form submit; the Admin and Finance pages stay out; the guard code is changed first so buttons such as Start/Close Batch, Mark Paid and Notify are not pressed. Earlier the same day he said: "even add the new tool named ERP ... cross validate bhi kar sakte hain. Along with path links."
+This lifts the ERP park of D-052 for this one scope only (a view-only width crawl). The rest of D-052 stands.
+
+**Why:** The width question Umesh asked for Pathlynks (how many screens the crawler really covers) can be cross-checked on the ERP, because its code is on this machine (`D:/erp/center-erp`): 31 routes, of which a Center Manager reaches 15. AutoTester knows 5 of the 31 today. The live ERP has real staff, cost approvals and real mail. A review agent read the guard on 2026-11-22 (`src/autotester/schema/crawl.py:30`): under `read_only` it refuses real form submits and controls matching 19 destructive words, and most ERP write buttons are plain click buttons whose names match none of them. A click-everything crawl would press lifecycle, money and notify buttons, so the guard changes before any crawl.
+
+**Result:** Order of work. None of it has started.
+1. Umesh creates the test login and enters it under the key names `ERP_EMAIL` and `ERP_PASSWORD`, and states its role and centre. No agent types or prints the values.
+2. A guard unit through maker-checker, edited in place. The mechanism is shown to Umesh first and no code is written before his yes. Proposed: after login the crawl session refuses every request to the product host that is not GET or HEAD (all 116 write calls found in the ERP code are POST, PATCH, PUT or DELETE); a path scope keeps the crawl inside `/erp` and out of `/erp/admin` and `/erp/finance`; downloads are refused; more refused button words are a second layer.
+3. `projects/erp/project.json`: `allowed_domains` only `www.vidysea.com`, `production: true`, `write_policy` stays `read_only`, typing stays off, and a human-authored login case.
+4. A one-day signed crawl approval granted by Umesh in chat, then the crawl through `autotester explore erp`, never alongside another crawl.
+5. After the run the result is compared with the route list read from the ERP code. That list is never fed into the crawl.
+The backlog pause in `qa/.paused` stays; this is approved scoped work. Project `vidysea-erp` is a stale duplicate; retiring it is asked separately.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`, new criteria for the view-only guard, by `/checker`.
+- `projects/erp/project.json` (the fields in Result 3) and a login case for project `erp`.
+- The existing crawl guard modules, edited in place, only after Umesh approves the mechanism: `src/autotester/schema/crawl.py` (deny patterns), `src/autotester/schema/project.py` (a path scope or deny field), and the browser session module that owns request handling.
+
+No new source file. No enforcement path.
+
+**Links:** D-052, D-018, D-053, D-134, D-137, `qa/gates/erp-credentials.md`, `qa/gates/write-policy-tier.md`
+
+**Approved-by:** Umesh (chat 2026-11-22, option "Live, login ke saath")
+
+## D-139 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved the mechanism of the ERP view-only guard that D-138 left open. Shown the four parts in chat, he answered: "hnn guard ka tareeka thik hai, bana do". The four parts as shown to him:
+1. Network stop: after login, every POST, PUT, PATCH or DELETE request the browser sends to the ERP is stopped before it leaves.
+2. Path limit: the crawl stays inside `/erp`; `/erp/admin` and `/erp/finance` are out.
+3. Downloads off.
+4. A longer list of refused button names (Start / Close Batch, Mark Paid, Notify, Sync Now and the like) as a second layer.
+He was also told the side effect: a page that loads its data by POST can show empty or an error, and the report says "stopped by the guard", not a bug.
+
+**Why:** A refused-word list alone guesses which buttons write, and the ERP's write buttons have names no list holds in full. All 116 write calls found in the ERP code use POST, PATCH, PUT or DELETE and none uses GET, so stopping those methods at the browser keeps a crawl view-only even when a button is pressed. The word list, the path limit and the download stop cover what the method stop does not: pages that should not be opened, and files that hold personal data.
+
+**Result:** One maker unit, `erp-view-guard`, with a dual check because it is a safety guard on a production target (`dual-trigger: security`). `/checker` writes the criteria first. The guard is opt-in per project, so no existing project changes behaviour; `projects/erp/project.json` then declares it. The session and schema modules are at the 300-line cap, so a new source file is likely; it is asked of Umesh by name before it is created.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`: new criteria for the view-only guard, by `/checker`.
+- In-place edits on the crawl guard path: `src/autotester/schema/project.py`, `src/autotester/schema/crawl.py`, `src/autotester/stages/explore_consent.py`, `src/autotester/browser/session.py`, the explore stage modules that decide whether a control is pressed and that write the crawl summary, and their tests.
+- `projects/erp/project.json`: the guard declaration, `allowed_domains` only `www.vidysea.com`, `production: true`.
+- `docs/ARCHITECTURE.md`, the execution and security model section: one paragraph naming the guard.
+
+No enforcement path.
+
+**Links:** D-138, D-016, D-018, D-053
+
+**Approved-by:** Umesh (chat 2026-11-22: "hnn guard ka tareeka thik hai, bana do")
+
+## D-140 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh answered three open points of the ERP view-only guard (D-139, contract X27) with one line: "haan teeno, bana do". The three points as shown to him:
+1. Two new source files, asked by name because `browser/session.py` (298 lines), `schema/project.py` (297) and `schema/crawl.py` (299) are at the 300-line limit: `src/autotester/browser/view_only_guard.py` (puts the stops on the browser: requests, websocket, service worker, downloads; keeps the counts of what was stopped) and `src/autotester/schema/view_only_guard.py` (the project's guard declaration and the test of whether a path is inside the limit).
+2. On a project that declares the guard, ordinary test case runs are refused too. X27 as first written made only the crawl view-only, so the Run button could still write on the ERP.
+3. An Admin or Finance page is stopped at the network before it opens, in place of opening it and going straight back.
+
+**Why:** No existing module has the guard's job or the room for it. A guard that covers the crawl but not the Run button leaves the same account able to write through the other door. And when an excluded page opens, its data has already reached the browser even if no screenshot or text is kept; stopping the request keeps it out.
+
+**Result:** `/checker` amends X27 for points 2 and 3. The maker builds unit `erp-view-guard` in two stages: first the two new modules and their tests; then the wiring into `browser/session.py`, the crawl stages and the run entry points, after the `wave/d137-fixes` fix commit, because both change `browser/session.py`. Dual check as in D-139.
+
+**Changes-authorized:**
+- New files `src/autotester/browser/view_only_guard.py` and `src/autotester/schema/view_only_guard.py`, and their tests.
+- `qa/contracts/explore.md`, and the contract that governs case runs if the checker places point 2 there: amendment by `/checker`.
+- In-place edits at the case-run entry points, `src/autotester/ui/routes_runs.py` and the CLI run command, and their tests.
+- Everything D-139 authorized stands.
+
+No enforcement path.
+
+**Links:** D-138, D-139
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno, bana do")
+
+## D-141 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved three crawler fixes with one line: "haan teeno theek karo". The three points as shown to him:
+1. A fixed limit of 25 actions per screen (`schema/crawl.py:70` `per_node_action_cap`, no command-line switch). The header and sidebar controls of every page use it up, so a page's own controls are mostly never pressed. Fix shown: header and sidebar controls are pressed once in the whole crawl, not on every screen, so the limit goes to the page's own controls.
+2. No "fill, then submit" step. Fields are filled, the form's submit control waits in line behind the other controls and is not reached ("Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` were never pressed on 22 Nov). Controls named Submit or Send are parked until the end of the crawl. Fix shown: right after the fields are filled, the same form's submit is pressed.
+3. "Take a tour" opens an overlay that the crawler counts as a new screen. It cannot return and abandons the screen: all six abandoned screens of the 22 Nov crawl, and its 40 recorded screens are about 16 pages. Fix shown: on return, close the overlay once (Skip or Close), then continue.
+
+In the same message the maker asked whether controls named Submit or Send may be pressed at once on the demo account, with Pay, Delete and Logout staying stopped. Umesh's line did not answer that separately. The maker reads D-134 (type and submit allowed on the test demo accounts) as covering it; `/checker` rules on that reading.
+
+**Why:** The 22 Nov uncapped, typed crawl of production Pathlynks typed 24 values, submitted no form, and explored 10 of the 39 known student screens. Read-only digs traced that to these three code limits, not to the product or to the time given.
+
+**Result:** `/checker` writes the criteria in `qa/contracts/explore.md`. The maker builds one unit, `crawl-depth`, with tests first; then review, check, merge, and a fresh crawl under a new one-day approval. Test runs wait until no crawl is running, because a crawl runs alone on this machine.
+
+**Changes-authorized:**
+- In-place edits in `src/autotester/stages/explore_return.py`, `explore_typing.py`, `explore_node.py` and `explore_traversal.py`; where the limit itself is touched, `src/autotester/schema/crawl.py` and `src/autotester/cli_crawl.py`; their existing test files.
+- `qa/contracts/explore.md`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-134, D-137
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno theek karo")
+
+## D-142 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** Three things on 23 Nov 2026. Points 1 and 2 are Umesh's approvals: he pasted the two asks back and answered "hnn". Point 3 is a scope record by the maker, not a new approval.
+1. Copy of the `pathlynks` project definition and its two declared login keys into the deployed server's `autotester` store (gate G1): `autotester store migrate --project pathlynks --only projects,credentials --apply`. The dry run with `--check-remote` just before showed 68 to insert (66 documents and rows, 2 secrets), 0 conflicts, 0 blobs. The apply wrote 65, refused 3 (the `projects` row, the cases document, one bench document) and exited 1. It printed no reason. A read-only diagnosis found one cause for all three: the store's secret gate (`store/mongo_backend.py` `_guard`, value list from `store/mongo_routes.py` `repo_redactor`) refuses any document that contains a non-empty `.env` value, and the value of `PATHLYNKS_USER_LOGIN_URL`, which is also the project's `base_url`, is in all three. `core/env.py` `PUBLIC_ENV_KEYS` (AT-086) already declares that key a public URL and not a credential, but only `SecretStore.public_values()` reads that list; its docstring says every other masking path stays strict on purpose (C5). Whether the store gate should also read it is NOT decided here: it loosens a secret gate and is asked of Umesh separately. No second apply and no edit of the three documents or of `.env` to get around the gate. A re-run skips the 65 written documents. Until the `projects` row exists the project does not show on the site.
+2. One new source file, approved by name: `src/autotester/ui/crawl_runner.py`. Crawls started on the deployed site run in the background and get a Stop control.
+3. Scope record for D-141: the three crawler fixes needed in-place edits in existing files beyond D-141's list: `schema/screen_graph.py`, `schema/crawl_summary.py`, `store/crawl_store.py`, `browser/enumerate.js`, `stages/crawl_coverage.py`, `stages/explore.py`, `stages/explore_runtime.py`, `stages/explore_summary.py`. No new source file was created. Umesh was told in chat on 23 Nov; he has neither objected nor approved this list separately.
+
+**Why:** Umesh, 22 Nov: crawls belong on the deployed server, not on his laptop. Measured that day: the crawl start route runs the whole crawl inside one web request (`ui/routes_crawls.py`), the live service cuts a request at 300 s and gives CPU only during a request, there is no Stop control, and the server store held no project, login or approval. On 23 Nov the laptop's free memory stayed between 0.4 and 2 GB all morning, so a crawl cannot run there either. `ui/routes_crawls.py` (288 lines) and `ui/run_queue.py` (297) cannot take a runner inside the 300-line limit, so the runner needs its own module.
+
+**Result:** `/checker` writes the criteria for unit `crawl-runner` from the inbox item. A stop pressed by the user is a new stop reason, and the stop-reason and terminal-status sets in the contract are closed lists, so a criterion is needed before code. The maker builds after `wave/crawl-depth` merges, because both edit `stages/explore_runtime.py`. Resume from the saved frontier is not built. The crawl form gets the limits the command line already has (wall clock, stop when nothing new, minimum free memory). The Cloud Run settings this needs (CPU always allocated, one instance, a longer timeout) are a separate step: a dry run is shown first and it is applied only on Umesh's yes for that change.
+
+**Changes-authorized:**
+- New file `src/autotester/ui/crawl_runner.py` and its tests.
+- In-place edits for unit `crawl-runner`: `src/autotester/ui/routes_crawls.py`, `ui/crawl_view.py`, `ui/app.py`, `auth/policy.py` (the authorization class of the new stop route only), `stages/explore_runtime.py`, `stages/explore_status.py`, `stages/explore_summary.py`, `store/crawl_store.py`; the existing tests that post to the explore route; `tests/golden/ui_routes.json`.
+- In-place edits for unit `crawl-depth`: the eight files named in What 3.
+- `qa/contracts/`: amendment by `/checker`.
+- No other new source file.
+
+No enforcement path.
+
+**Links:** D-018, D-132, D-134, D-141
+
+**Approved-by:** Umesh (chat 2026-11-23: "hnn", in reply to the two asks in What 1 and 2). What 3 rests on D-141's approval and is the maker's record.
+
+## D-143 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The store's secret gate stops treating a value as secret when the value is declared public in source. `store/mongo_routes.py` `repo_redactor` (the value list behind the document gate `MongoBackend._guard` and the blob gate `_vet`) leaves out a repo `.env` value whose key is in `core/env.py` `PUBLIC_ENV_KEYS`, and only when the same value sits under no other, non-public key. Today that list holds one key, `PATHLYNKS_USER_LOGIN_URL`, the address of a public login page. Every other `.env` value, every stored credential, every stored browser-session value and the Mongo URI stay refused as now. After the change is on local master, the copy of D-142 What 1 is run again (`autotester store migrate --project pathlynks --only projects,credentials`): first the dry run with `--check-remote`, then `--apply` only if the dry run shows the three refused documents to insert, nothing else to insert, and 0 conflicts.
+
+**Why:** D-142 What 1: the copy of project `pathlynks` wrote 65 of 68 entries, and the gate refused the `projects` row, the cases document and one bench document, because each holds the project's `base_url`, which equals the `.env` value of `PATHLYNKS_USER_LOGIN_URL`. AT-086 already declared that key public for the UI submission guard and the browser fill path (`browser/secrets.py`), and `providers/litellm_provider.py` already skips `PUBLIC_ENV_KEYS` in the model-prompt gate; the store gate did not read the list. A read-only check on 23 Nov found: the migrate tool has no flag or allowlist for a public value; the deployed service carries no repo `.env` file, so its own gate does not treat this URL as secret and the refusal happens only on the machine that runs the copy; a crawl needs the `projects` row and, to run signed in, the cases document that holds the login case. The other route put to Umesh (he creates the project through the site's form) needs no code change but gives a project with no login case. He was shown both and chose this one.
+
+**Result:** `/checker` writes the criterion from the inbox item; which contract file is the checker's choice. The docstring of `PUBLIC_ENV_KEYS` says every other masking path stays strict (C5), so the checker either amends that criterion or writes a stated exception. The maker builds test-first, in place. A secret gate is loosened, so the manifest carries a `dual-trigger: security` line and two independent checkers judge the unit. This decision adds no key to `PUBLIC_ENV_KEYS`; widening that list stays a reviewed source change. No edit of `.env`, of the three project documents or of the migrate tool to get around the gate.
+
+**Changes-authorized:**
+- In-place edits: `src/autotester/store/mongo_routes.py` (`repo_redactor`); `src/autotester/core/env.py` (the `PUBLIC_ENV_KEYS` docstring, and the shared public-value rule if it would otherwise be written twice); `src/autotester/browser/secrets.py` (only to call the shared rule, no change of behaviour).
+- Tests of the store gate: the existing test files, or one new test file if those are at the 300-line limit.
+- `qa/contracts/`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-142, D-132, D-123, D-122
+
+**Approved-by:** Umesh (chat 2026-11-23: "go with the recommended way", in reply to the two routes; the recommended one was this code fix, then the same copy run again).
+
+## D-144 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The pre-push integration check (step 6c) of local master is accepted on a scoped basis, not on a third full-suite run (HUMAN_GATE, answer A). The one full serial suite on head `4b33b425` ended 18 failed, 12219 passed, 14 skipped, 1 xfailed in 6850 s. All 18 reds are accounted for: 8 are recorded in `qa/checkpoints/baseline-reds.md`; 1 (`tests/test_crawl_inventory_live.py`) is a load flake (it failed with free commit at 459 MB and passes alone); 9 (`tests/test_session_store_u12.py`, `_u12f.py`, `_u12_redaction.py`) come from a wall-clock time bomb in the test rig, fixed in place by unit `session-store-clock`. After that fix is on local master, step 6c re-runs only: ruff, `autotester doctor`, a full collection check, the three session-store files (unshifted, and with the clock shifted +3700 s after collection), and every other test file that imports `tests/session_store_support.py`. It then stamps and runs the push gate. No third full suite before the push. The full suite stays the periodic backstop.
+
+**Why:** A second full red in one 6c wall is a HUMAN_GATE. Umesh was shown two routes: A, the scoped re-check above; B, a third full suite of about 2 hours with the push held until it ended. He chose A (chat, 23 Nov 2026). Evidence for the 9: `tests/session_store_support.py:26` sets `NOW = time.time()` at import and line 37 gives the default cookie `expires=NOW+3600`; `src/autotester/browser/profiles.py:104-128` drops expired cookies on save and restore, so a run more than 3600 s past collection loses every default cookie while origins survive. A clock shift of +3700 s on the three files reproduced exactly the 9 known failures with the same message (9 failed, 37 passed), and the unshifted run passed (46 passed). No commit in `33a27f8a..4b33b425` touches the cookie save/restore path. This is the maker's reading of that evidence; a checker has not ruled on it.
+
+**Result:** unit `session-store-clock` is test-only (test-lane, no checker per the pinned policy) and edits only `tests/session_store_support.py` and its manifest. The product code in `profiles.py` is correct and is not touched. Other import-time clock constants in `tests/` that could expire in a long run are listed in the manifest as candidates for the owner, not fixed here. The load flake is not added to the baseline-reds list by this decision. This acceptance covers the 6c of this one head only; it is not a standing waiver of the full-suite rule.
+
+**Changes-authorized:**
+- In-place edit: `tests/session_store_support.py`.
+- New manifest `qa/manifests/session-store-clock.md` and its commit.
+- No source file, no edit of `qa/contracts/`.
+
+No enforcement path.
+
+**Links:** D-007, D-142, D-143
+
+**Approved-by:** Umesh (chat 2026-11-23: "A", in reply to the two routes A, the scoped re-check, and B, a third full suite).
+
+## D-145 | 2026-11-24 | type: session | status: ACTIVE
+
+**What:** Recorded the current hosted AutoTesting acceptance for Pathlynks. The QA account opened its assigned project and the Test and Schedule pages. The live project showed three videos, seven cases, no FlowSpec and no prior run. On the serving commit, saving the report-email preference returned HTTP 409. The second independent review of the proposed local scheduled inbox change returned REVISE. The proposal response is available for inspection.
+
+**Why:** A successful build, an enabled Test button and a completed case in project history each leave different parts of the user's end-to-end journey unverified. The hosted, desktop and isolated fixture results need separate evidence.
+
+**Result:** Revision `vidysea-autotesting-00100-zvg` served 100 percent of traffic at commit `33a27f8a`. A scoped independent review passed two proposed local Mongo-backed fixes for saving the preference and displaying each saved case verdict. An ordinary visible Chromium fixture passed login and home on the healthy build, then failed login and passed home on the faulty build. A fresh application process reopened the evidence and both report downloads from disposable MongoDB. The scheduler produced a completed local report accessible in project history but missing from My reports. New hosted manual and scheduled runs, completed-run email and the independent human benchmark are open. Six stored student BFS runs with terminal records exercised 13 of 39 route templates. T-206 remains pending. This entry records findings and conveys no release or production approval.
+
+**Links:** T-200, T-201, T-206, T-136, T-169, T-218. Workspace evidence in `.work/visible-validation-20261124/VALIDATION.md` and `.work/t206-hosted-delivery/.work/functional-qa-review/` includes the scoped code verdict, HTML and Excel reports, scheduled inbox plan verdict and response. Production per-run decision in `qa/gates/t206-approval-reuse.md`.
+
+## D-146 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Restored the three registered redacted Pathlynks walkthroughs into the existing hosted AutoTesting GridFS store. Updated the V1 source path under the reviewed single-source activation procedure. V2 and V3 have verified stored bytes and retain their original source paths pending V1 acceptance.
+
+**Why:** The operator asked to find Navnit V1, preserve original uploads and verify a reviewer's ability to play, seek, expand and attach comments to specific frames. The source row and the ability to stream the recording were checked separately.
+
+**Result:** The signed-in reviewer page returned 200. Eleven bounded requests to the original V1 media URL returned the complete 45,156,035-byte original with matching SHA-256. Cloud Run reported that the normal playback response was too large and returned 500. The isolated media transport and player candidate played the 1,066.1-second original in visible Chrome. A reviewer expanded the player from 851 to 1,136 pixels, saved a frame pin at 48.625 seconds, and reopened the same comment after reload. Full and open-ended responses carried the original bytes through chunked transfer. Small ranged responses preserved their lengths and offsets. Live deployment, V1 acceptance, remaining two source activations, manual and scheduled run receipts, email and human benchmark are still pending.
+
+**Links:** T-206. Workspace evidence in .work/visible-validation-20261124/VALIDATION.md, .work/t206-hosted-delivery/.work/functional-qa-review/hosted-ranges-src_714ef4cdbce4.json and .work/pathlynks-review-player/.work/actual-v1-chrome-and-transport.json.
+
+## D-147 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Recorded independent local acceptance of the large-video streaming and spatial-comment repair, the actual hosted Pathlynks case scope, and one V1-derived draft workflow for human review.
+
+**Why:** A count of registered cases does not establish coverage of service allocation. A successful run inside the production Linux image also leaves the existing Cloud Run service on its previously deployed code until release.
+
+**Result:** Google Cloud Build dc2c7b4b-2262-4ac1-b154-8ea5c1b9cb7d verified the hashes of all 13 changed files and passed all 37 selected tests on the deployed Linux image. The independent checker reconstructed the candidate and returned PASS for integrated local behavior. Local commit 8e8de95057f3a2253eada1913f6c8284975d6c7d contains that verified tree. The release push gate exited 1 with no matching combined integration stamp. The hosted project has three proposed sign-in cases and four retired cases, manual scheduling, zero signed approvals, and no saved FlowSpec. The separate local V1 draft fs_7d1af0898094 contains two screens and two timestamped steps. Its unsigned status was verified in visible Chrome.
+
+**Links:** T-206. Local evidence in .work/visible-validation-20261124/VALIDATION.md, .work/pathlynks-review-player/.work/integrated-v1-acceptance-verdict.md, and .work/t206-hosted-delivery/.work/functional-qa-review/hosted-functional-prerequisites.json.
+
+## D-148 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Exercised the student-service selection seen at 55 to 56 seconds in Navnit V1 against a synthetic local fixture using the source commit served by Cloud Run.
+
+**Why:** The stored hosted Pathlynks cases cover sign-in. The V1 draft gave a falsifiable navigation expectation beyond sign-in with a corresponding opening-page control.
+
+**Result:** In headed Chromium on commit 33a27f8a, the normal executor and configured grader returned PASS, PASS on the correct build and FAIL, PASS on the changed button destination. The failed run recorded the missing student-setup heading. The two cited screenshots matched the bytes embedded in the failed case section of the portable HTML report. Both reports decoded five screenshots in a fresh visible Chrome session. The text-only qwen3:8b configuration could not grade these screenshots. The hosted project still has zero signed approvals and zero recorded scheduled runs. This fixture establishes one detected regression. A hosted run and an independent human comparison remain open.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md and .work/t206-hosted-delivery/.work/functional-qa-review/v1-frame-draft/serving-services-85pxdf6z/report-readback.json.
+
+## D-149 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened the original redacted V1 for Umesh in a signed-in local video review window and verified the mail configuration on the active hosted revision.
+
+**Why:** Umesh needed to place comments directly on a readable video frame and reopen each note at its timestamp. Cogniv asked which AutoTesting variables the team still needed.
+
+**Result:** Playback advanced on the 17:46 original in visible Chrome. Expansion increased the player width from 851 to 1,136 pixels. Closing and reopening Chrome preserved one spatial comment on the setup heading at 56 seconds. Its reviewer window uses local storage. Cloud Run revision 00100-zvg still served all traffic. Its SMTP settings passed the serving parser with STARTTLS and its public origin matched the hosted address. Saving a hosted report preference returned HTTP 409 in the signed-in test. No report email was sent. The local video fix awaits the combined release check.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md, .work/visible-validation-20261124/serving-report-email-config.json and .work/pathlynks-review-player/.work/umesh-v1-video-review/browser-check.json.
+
+## D-150 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Used a student-facing Pathlynks demonstration to check the text and document intake path on the AutoTesting source served by Cloud Run. Added a shared dashboard exercise to the independent benchmark brief.
+
+**Why:** The restored developer videos showed a different host and role. The school demonstration supplies observable expectations for a student dashboard and subject-based career recommendations. Visible registration alone cannot establish that the tool learned those expectations.
+
+**Result:** The signed-in form registered text and document sources, but the operator command sent both into video ingestion and wrote no canonical review. A separate visible Chrome trial showed two registered source rows without a learning action and an empty review page. Direct text-stage checks on the brief found that qwen3:8b reported learned with zero screens and flows, and granite3.3:8b produced two screens with no populated expected-result checks. The first independent SA7 caller-plan review returned REVISE. A revised same-lineage plan is prepared. The hosted Pathlynks project still has no FlowSpec or signed approvals and uses manual scheduling. The document's release match and the human comparison remain open.
+
+**Links:** T-206, D-099, D-148, D-149. See .work/visible-validation-20261124/student-teaching-results.json, .work/visible-validation-20261124/student-intake-chrome-1qhly3v9/browser-check.json and .work/student-document-learning/.work/student-intake-plan-verdict.md.
+
+## D-151 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Tested the student university-search dialog in visible Chrome using the checked-out Pathlynks component and compiled stylesheet, isolated data and the AutoTester executor from serving commit 33a27f8a. Recounted recorded BFS visits and clicks for the same route.
+
+**Why:** Reaching University Selection does not demonstrate that a student can open the manual search. The accepted portal case waited for a field. A second case explicitly checked the field inside the expected dialog.
+
+**Result:** Five of six completed BFS runs reached the route. Across 14 recorded states there was no matching click and no observed search input. One queued state in a partial run exposed the chooser but recorded no outgoing action. In local Chrome the portal-authored case produced PASS, INCONCLUSIVE, PASS on the original, wrong-dialog and restored components. With an explicit scoped field assertion the same three builds produced PASS, FAIL, PASS under one rubric and one judge model. The failure report contained three screenshots including both cited files, verified by digest. A hidden field with a visible duplicate and a wrong dialog with a visible duplicate both failed the native executor. The delayed correct field passed. An earlier unstyled fixture produced a spurious icon finding and was retained separately. Hosted release, suite coverage, manual and scheduled run receipts, report email and the human benchmark remain open. The independent plan review requested changes to the proposed authoring repair. No product patch was released.
+
+**Links:** T-206, D-148, D-150. See .work/visible-validation-20261124/student-university-action-evidence.json, .work/visible-validation-20261124/student-university-scoped-result.json, .work/visible-validation-20261124/student-university-report-verification.json and .work/functional-wait-observation/.work/student-regression-plan-verdict.md.
+
+## D-152 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Compared the live AutoTesting store with the Pathlynks crawl archive and exercised the normal Create a FlowSpec and review pages in two local Chrome sessions on serving source 33a27f8a.
+
+**Why:** The hosted project had no reviewed workflow. Existing crawl evidence could support a reviewer if the service had the artifacts and the user could identify the underlying actions.
+
+**Result:** The verified serving database held no Pathlynks crawl or run envelopes, no FlowSpec and zero signed approvals. Its three benchmark files matched the local copies and contained no human trial. The complete 30 September read-only archive regenerated one unsigned draft with 21 screens and 17 workflows. Across 43 steps the generated expectations contained no visible-text or DOM checks. The FlowSpec page showed two distinguishable rows by name and length. Nine looked identical to the university workflow. The standalone reconciliation stage enabled generation while grouping seven distinct final route patterns together in each name group. Two scoped merge and reconciliation tests passed with one deprecation warning. The current hosted trial, report email and human comparison remain pending.
+
+**Links:** T-206, D-150, D-151. See .work/visible-validation-20261124/hosted-crawl-review-inventory.json, archived-crawl-visible-review.json and pathlynks-student-navigation-review.md in the same directory.
+
+## D-153 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened a dedicated worktree at serving revision source 33a27f8a for the review-page usability issue measured in D-152 and submitted an implementation plan to an independent checker.
+
+**Why:** The student university workflow shared its visible name and length with eight other entries. A reviewer needs to connect each click to its own source screen, expected result and evidence before signing.
+
+**Result:** The checker returned REVISE. The amended plan binds the dashboard click, university-selection URL expectation and observed edge to step 2. The following step must state that it has no expected result. A position in stored order distinguishes otherwise identical summaries whose private identifiers were withheld. A second same-lineage packet was prepared. The two current normal review-page tests passed with two warnings. Implementation, independent final verification and deployment remain pending. The AutoTesting-only Cogniv reply remains an unsent draft. The work mailbox could not be refreshed in this check.
+
+**Links:** T-206, D-152. See .work/review-learned-workflows/.work/review-plan-prior-verdict.md, .work/review-learned-workflows/.work/review-plan-revised.md and .work/visible-validation-20261124/learned-workflow-repair-status.json.
+
+## D-154 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Measured the deployed-source and crawl-depth BFS against the same 12-route loopback inventory in a visible browser. Implemented the local reviewer display for an archived Pathlynks workflow and verified normal sign-in, navigation and step evidence. Retained the local single-commit video player bundle for the existing release process.
+
+**Why:** The owner asked to ship tested work and establish complete scraping coverage. The historic Pathlynks crawl, the synthetic fixture and the actual hosted project answer different questions. Rendering a link name against the archived recording of a click exposed a mismatch that the original test missed.
+
+**Result:** On source 33a27f8a all 11 reachable navigation routes were entered; the form refusal was named. At the 240-second setting the crawl stopped on time; at 480 it exhausted its queue. The 6b067f0c candidate exhausted the same inventory at the 240-second setting. The local review page distinguished 17 flows, rendered 43 ordered steps, showed the cited University Selection click and preserved the unsigned canonical draft. The review-page tests recorded 14 passes and scoped Ruff passed. The player, storage, grader and master push gates refused their candidate trees, and Cloud Run CLI reauthentication is pending. Hosted Pathlynks coverage, signed runs and email acceptance remain open.
+
+**Links:** T-206; .work/visible-validation-20261124/VALIDATION.md; .work/visible-validation-20261124/visible-inventory-bfs-480s.json; .work/visible-validation-20261124/visible-inventory-bfs-candidate-240s.json; .work/visible-validation-20261124/learned-workflows-archive-after-build.json; .work/visible-validation-20261124/validated-player-8e8de950.bundle
+
+## D-155 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh approved a scoped plan in chat on 2026-11-25 ("build plan keeping all these along with the priority", then approval of the plan text). The plan's goal, with the two Pathlynks accounts already provided (counsellor and user), on the live Cloud Run site:
+1. **BFS crawl end to end.** No screen cap and no time cap; the crawl stops only when nothing new is being found. Umesh, verbatim: "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss" (restates D-134). It ends with no screen unreached, or each leftover named with its reason.
+2. **Proper reporting.** The Group 12 report plan approved in D-137 item 6, built now.
+3. **Every visible error tracked:** DOM, frontend and backend. Umesh, verbatim: "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
+
+Owner direction recorded with it:
+- **T-218 (CEO benchmark) deferred.** Umesh, verbatim: "अभी उसको बेंचमार्क मत बनाओ। मैं तो रेफरेंस के लिए दे रहा था" and "जो अकाउंट्स ऑलरेडी प्रोवाइडेड है पहले उसमें टेस्टिंग करो, बाद के नेक्स्ट अकाउंट मैं बाद में दूंगा।" The CEO's findings arrive later as rules.
+- **T-136 (blind human comparison) deferred.** Umesh, verbatim: "ब्लाइंड टेस्टिंग बाद में कर लूँगा।"
+- **T-212 live leg changed.** AutoTester does not read a mailbox (no IMAP keys). It shows that the mail was sent; afterwards Claude Code checks arrival through the `gws` CLI and records the result. Umesh, verbatim: "मेल चला गया उसे बस वो देखना है ना" and "GWS क्रेडेंशियल है क्लॉड कोड के पास, तो वो यहाँ से वैलिडेट करके उसे अपडेट कर देगा बाद में कि मेल आ गई थी या नहीं आई थी।" Each mailbox read still gets a dry run and its own yes.
+- **T-169 harness login is not a separate build.** Umesh, verbatim: "pathlynks k credentisla user ne diya hai that means we have to run, thats it, ye over engineering kyuu?" A harness login is used only if the acceptance script needs one; it lives in the repo-root `.env` or the Settings page, never in a repo file.
+
+**Why:** Nothing has closed since 20 Oct. Live serves `33a27f8a` while local master is 53 commits ahead, no Pathlynks crawl has ended with an empty frontier (best: 10 of 39 student screens), Group 12 was approved and never built, and case runs attach no page observer, so console and network errors are captured on crawls only.
+
+**Result:** Work runs in waves through the normal maker/checker flow, at most 4 builders at once, one release per wave, push to `origin master` after each checker PASS (D-007). The backlog pause in `qa/.paused` stays; the units of this plan are approved scoped work. Scope freeze: new asks go to `qa/feedback-inbox.md` and wait until this goal is met. Not authorized by this entry: the Cloud Run setting change (timeout, CPU, memory, instances) and any read of Umesh's mailbox; each gets a dry run and its own yes. `/checker` amends `qa/contracts/explore.md` for the stop rule (no default screen, action, depth or time limit; stop after N actions with nothing new) before the crawl units are judged. Code files are authorized per unit by D-141, D-142, D-137 item 6 or a later entry; this entry authorizes none.
+
+**Links:** T-136, T-169, T-206, T-212, T-218, D-007, D-134, D-137, D-141, D-142. Plan: C:/Users/Lenovo/.claude/plans/check-waht-all-have-swift-pudding-of-49d53413-507c-4ce4-a104-6d4d79c36a96.md
+
+**Approved-by:** Umesh (chat 2026-11-25, plan approved; verbatim quotes above)

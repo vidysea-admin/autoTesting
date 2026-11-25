@@ -9,8 +9,10 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Barrier
 from typing import Any
 
 import pytest
@@ -21,6 +23,7 @@ from autotester.auth import db
 from autotester.auth import migrate_auth as ma
 from autotester.auth.store_mongo import MongoAuthStore, reset_auth_store
 from autotester.auth.store_mongo_tx import JOURNAL_COLL, MongoTxBase
+from autotester.stages import video_comments
 from autotester.store.mongo_backend import default_store, reset_default_backend
 
 CANARY_MAIL, CANARY_TOKEN = "canary-share@leak.test", "tok-canary-hash-0001"
@@ -33,9 +36,11 @@ LINKS = [(CANARY_TOKEN, "p", "v1", "up@team.test", "2026-01-03", None),
 REQUESTS = [(4, "p", "v1", CANARY_WHO, "pending", "2026-01-05", None, None),
             (7, "p", "v1", "c@leak.test", "approved", "2026-01-06", "up@team.test", "2026-01-07"),
             (9, "p", "v2", "d@leak.test", "denied", "2026-01-08", "up@team.test", "2026-01-09")]
-COMMENTS = [(3, "p", "v1", "a@leak.test", 1.5, CANARY_TEXT, "2026-01-10", None, None),
-            (5, "p", "v1", "b@leak.test", 2.5, "edited one", "2026-01-11", "2026-01-12", None),
-            (8, "p", "v2", "c@leak.test", 0.5, "pointed", "2026-01-13", None, "line 12")]
+COMMENTS = [
+    (3, "p", "v1", "a@leak.test", 1.5, CANARY_TEXT, "2026-01-10", None, None, None, None),
+    (5, "p", "v1", "b@leak.test", 2.5123456789, "edited one", "2026-01-11", "2026-01-12",
+     None, 0.25, 0.75),
+    (8, "p", "v2", "c@leak.test", 0.5, "pointed", "2026-01-13", None, "line 12", 0.0, 1.0)]
 
 
 @pytest.fixture
@@ -49,7 +54,7 @@ def _seed_video(rig: Rig) -> None:
         for table, rows in (("video_shares", SHARES), ("video_links", LINKS),
                             ("access_requests", REQUESTS), ("video_comments", COMMENTS)):
             marks = ",".join("?" * len(rows[0]))
-            con.executemany(f"INSERT INTO {table} VALUES ({marks})", rows)
+            con.executemany(f"INSERT INTO {table} ({ma.COLUMNS[table]}) VALUES ({marks})", rows)
 
 
 @contextmanager
@@ -88,7 +93,7 @@ def test_every_row_comes_across_and_the_application_reads_it_back(rig: Rig) -> N
                for r in tx.request_rows()]
         assert got == REQUESTS  # ids kept, columns verbatim, oldest first
         pins = [tuple(r[c] for c in ("id", "slug", "video_id", "author", "at_s", "text",
-                                     "created_at", "edited_at", "pointer_line"))
+                                     "created_at", "edited_at", "pointer_line", "pin_x", "pin_y"))
                 for v in ("v1", "v2") for r in tx.comment_rows("p", v)]
         assert sorted(pins) == sorted(COMMENTS)
     docs = {d["_id"]: d for d in rig.docs("video_shares") if not str(d["_e"]).startswith("G:")}
@@ -99,12 +104,62 @@ def test_every_row_comes_across_and_the_application_reads_it_back(rig: Rig) -> N
 def test_a_second_apply_writes_nothing_and_never_replaces(rig: Rig) -> None:
     _seed_video(rig)
     _apply(rig)
+    old = next(d for d in rig.docs("video_comments") if d["_id"] == 3)
+    del old["pin_x"], old["pin_y"]  # The pre-pin importer omitted these null keys.
     again = _apply(rig)
     assert again.exit_code == 0 and "written: 0" in again.output
     for name, rows in zip(ROWS, (SHARES, LINKS, REQUESTS, COMMENTS), strict=True):
         cells = _cells(again.output, name)
         assert cells["unchanged"] == len(rows) and cells["to_insert"] == 0
         assert "written" not in cells or cells["written"] == 0
+
+
+@pytest.fixture
+def legacy_comments(rig: Rig) -> Path:
+    _seed_video(rig)
+    path = db.auth_db_path()
+    with sqlite3.connect(path) as con:
+        con.execute("ALTER TABLE video_comments DROP COLUMN pin_x")
+        con.execute("ALTER TABLE video_comments DROP COLUMN pin_y")
+    db._READY.discard(path)
+    return path
+
+
+def test_legacy_read_only_sqlite_comments_import_without_modifying_source(
+        rig: Rig, legacy_comments: Path) -> None:
+    path = legacy_comments
+    mode = path.stat().st_mode
+    path.chmod(0o444)
+    try:
+        before = path.read_bytes()
+        result = _apply(rig)
+        assert result.exit_code == 0, result.output
+        assert _cells(result.output, "auth_comments")["written"] == len(COMMENTS)
+        with _store(rig) as store, store.reading() as tx:
+            for row in COMMENTS:
+                comment = tx.comment_row(row[0])
+                assert comment is not None
+                assert (comment["at_s"], comment["pin_x"], comment["pin_y"]) == (row[4], None, None)
+        again = _apply(rig)
+        assert again.exit_code == 0 and "written: 0" in again.output
+        assert path.read_bytes() == before
+    finally:
+        path.chmod(mode)
+
+
+def test_legacy_sqlite_upgrades_once_for_concurrent_commenters(legacy_comments: Path) -> None:
+    start = Barrier(2)
+
+    def save(x: float) -> int:
+        start.wait(timeout=10)
+        return video_comments.add_comment("p", "v1", CANARY_WHO, 4.125, "new", x, 0.5).id
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = list(pool.map(save, (0.0, 1.0)))
+    rows = video_comments.list_comments("p", "v1")
+    assert [(r.id, r.pin_x, r.pin_y) for r in rows[:2]] == [(3, None, None), (5, None, None)]
+    assert [r.id for r in rows[2:]] == sorted(ids)
+    assert {(r.pin_x, r.pin_y) for r in rows[2:]} == {(0.0, 0.5), (1.0, 0.5)}
 
 
 def test_the_allocators_start_above_every_imported_id(rig: Rig) -> None:

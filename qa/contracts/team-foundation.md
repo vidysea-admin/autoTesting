@@ -51,6 +51,8 @@ seams in one place so the seven units after it do not collide.
   *Evidence (LOCAL):* `tests/test_run_launcher_approval.py` — `{manual, schedule, ci}` x `{no approval, covering approval}`: refusals leave the
   data-root listing byte-identical and both counters 0; a golden pre-change `run.json` loads. *Mutation:* delete the approval call from the
   launcher -> every refusal row fails; accept a `skip_approval=True` argument -> an AST check that the launcher has no such parameter fails.
+  *Pointer (2026-11-22, D-140):* for a project that declares `view_only_guard`, `explore.md` X27(o) refuses the run first, before the
+  TF1 (b) pre-checks and this approval check; TF1 and TF2 are otherwise unchanged.
 
 - **TF3 — Routers register from one ordered list; the stubs are in place and expose nothing (R63, design rule).**
   `ui/routers.py` holds the ordered list of routers (`ROUTERS`) and `ui/app.py` registers them by iterating it; `app.py` has **no per-unit

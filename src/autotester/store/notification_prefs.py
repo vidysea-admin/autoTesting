@@ -5,7 +5,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from autotester.auth import accounts, db
+from autotester.auth import accounts
+from autotester.auth.store import auth_store
 from autotester.core.paths import repo_root
 from autotester.schema.delivery import NotificationPref
 from autotester.store.filestore import read_json, write_json
@@ -21,7 +22,7 @@ def _preference_generation(user_id: int, root: Path | None) -> str | None:
     """An absent store or unproven root/account never supplies an identity."""
     if root is not None and root.resolve() != repo_root().resolve():
         return None
-    if not db.store_exists():
+    if not auth_store().exists():
         return None
     try:
         user = accounts.get_user(user_id)

@@ -4,7 +4,7 @@
   "north_star": "A reusable AI testing platform where an operator submits any project URL, domain-scoped test-account credential references, and optional evals, conditions, use cases, video, audio, documents, text, email or Google Drive sources. AutoTester learns from supplied evidence or logs in and performs bounded breadth-first exploration, preserves a durable Portal Persona, compiles traceable best/worst/edge evals, reruns them after developer releases in a real visible browser, and reports workflow/API regressions through clear HTML, Excel, text and screenshots. First acceptance targets: Vidysea ERP and Pathlynks.",
   "status": "active",
   "created": "2026-09-03T07:26:17",
-  "updated": "2026-11-14T08:42:01",
+  "updated": "2026-11-25T11:57:08",
   "progress": {
     "total": 106,
     "done": 101,
@@ -1790,7 +1790,7 @@
         "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/t-206-g10-acceptance.md",
         "expect_exit": 0
       },
-      "note": "Evidence only, no code (D-074). Depends on units G2-G9; the hosted check waits on T-203 deploy. | Acceptance: end to end on Pathlynks with redacted videos, reviews, bugs, a schedule tick, a Test press, reports on the website and by email for a user who ticked it; review recall against the oracle as numbers; persona walks (dev, admin) in a live browser; Ubuntu run once T-203 deploys. | HOSTED CHECK 2026-10-14 (Umesh): production host is Ubuntu; exact host and DNS details come later; the hosted leg waits on them.",
+      "note": "Evidence only, no code (D-074). Depends on units G2-G9; the hosted check waits on T-203 deploy. | Acceptance: end to end on Pathlynks with redacted videos, reviews, bugs, a schedule tick, a Test press, reports on the website and by email for a user who ticked it; review recall against the oracle as numbers; persona walks (dev, admin) in a live browser; Ubuntu run once T-203 deploys. | HOSTED CHECK 2026-10-14 (Umesh): production host is Ubuntu; exact host and DNS details come later; the hosted leg waits on them. | 24 November hosted acceptance remains pending. Cloud Run serves 33a27f8a. The dedicated QA account can open Pathlynks. Two local Mongo repairs passed independent review, and visible Chromium caught an intentional login regression with a passing homepage control. The scheduler's completed local run appeared in project history and was missing from My reports. Its separate repair plan is at REVISE. Hosted manual and scheduled run receipts, report email and the independent human comparison remain open. See D-145. | 25 November: three hosted recordings were restored to GridFS and V1 was linked. The complete V1 matched eleven browser-session range reads. Ordinary hosted playback still failed on an oversized response. The local candidate played the actual V1, sought and restored a frame pin at 48.625 s in expanded review. Hosted release and end-to-end runs remain pending. See D-146. | 25 November local player sign-off: independent PASS and 37 Linux CI tests; commit 8e8de950 is awaiting the combined release gate. Of seven hosted cases, four are retired and three cover sign-in only. A separate V1 service-selection draft was reopened on the local review page. No hosted RunApproval or FlowSpec present. See D-147. | 25 November: on serving source 33a27f8a the local V1 service-selection fixture passed on the correct build, failed on the wrong destination, and the opening-page control passed on both. Two report citations matched embedded screenshot bytes. Hosted acceptance remains pending. See D-148. | D-149: Original redacted V1 opened in a signed-in local reviewer, with a 56-second spatial comment retained after restarting Chrome. The serving revision has valid SMTP settings and public origin. Hosted video release, durable email opt-in, run approvals and hosted acceptance remain open. | D-150: Pathlynks student demo supplied four dashboard expectations and a subject-selection exercise. Normal text/document intake registered successfully but could not produce a review on serving commit 33a27f8a. First independent SA7 caller plan review returned REVISE. Hosted approval count remains zero. | D-151: Five of six completed BFS runs reached University Selection. None recorded opening manual search. On the local student component a portal-authored wait yielded PASS, INCONCLUSIVE, PASS. A scoped field assertion yielded PASS, FAIL, PASS with matching report evidence. Hosted functional runs and the human benchmark remain pending. | D-152: Verified the serving store has no Pathlynks crawl envelopes, run envelopes, FlowSpec or signed approvals. Its three benchmark files match local records and contain no human trial. Visible local Chrome reconstructed an unsigned 17-flow draft from an archived crawl twice. Only two distinct flow rows appear in the reviewer. A separate review sheet records all 17 journeys. | D-153: An independent review of the workflow display plan requested step-level evidence binding and distinguishable masked identifiers. Both are in the revised plan, pending independent approval. The serving implementation is unchanged. | 25 Nov 2026: On the serving source, visible loopback BFS accounted for 11 reachable routes and the refused form; the 480s run exhausted its queue. The crawl-depth candidate drained the same fixture at the 240s setting. The new local review page displayed 17 distinct workflows and all 43 archived steps in order, including the University Selection control and its own source edge. GitHub remains at 33a27f8a. Hosted full coverage, production release, signed manual/scheduled runs and report delivery remain open. Evidence: .work/visible-validation-20261124/VALIDATION.md.",
       "criticality": "critical"
     },
     {
@@ -2575,9 +2575,9 @@
     "risk_tolerance": "conservative"
   },
   "analytics": {
-    "velocity_per_day": 1.15,
-    "eta_days": 4.3
+    "velocity_per_day": 1.0,
+    "eta_days": 5.0
   },
-  "last_deterministic_tick": "2026-11-14T08:42:01",
+  "last_deterministic_tick": "2026-11-25T11:57:08",
   "last_agentic_tick": "2026-09-03T10:32:18"
 }

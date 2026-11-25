@@ -262,17 +262,11 @@ class SecretStore:
         return Redactor(values)
 
     def public_values(self) -> frozenset[str]:
-        """Values of the explicitly declared-public `.env` keys
-        (`core.env.PUBLIC_ENV_KEYS`) -- but ONLY when no OTHER, non-public key
-        on this machine's `.env` holds the identical value.
-
-        AT-086's hard boundary: declaring one key public must never exempt a
-        DIFFERENT key's value merely because the two happen to collide -- a
-        value is "public" only when its sole source is a declared-public key."""
-        values = self._all_values()
-        public = {v for k, v in values.items() if k in core_env.PUBLIC_ENV_KEYS}
-        other = {v for k, v in values.items() if k not in core_env.PUBLIC_ENV_KEYS}
-        return frozenset(v for v in public if v and v not in other)
+        """Values of the explicitly declared-public `.env` keys (`core.env.PUBLIC_ENV_KEYS`) --
+        but ONLY when no OTHER, non-public key holds the identical value (AT-086's hard boundary:
+        two keys that happen to collide never exempt a different key's value). The one rule is
+        `core.env.public_env_values`, shared with the store's gates (D-143)."""
+        return core_env.public_env_values(self._all_values())
 
     def scrub_optional(self, text: str | None) -> str | None:
         """`redactor().scrub(text)`, passing `None`/empty text through unchanged.
