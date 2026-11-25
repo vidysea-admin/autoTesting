@@ -3650,3 +3650,26 @@ The maker's reading of what stays unchanged was stated to Umesh in the same repl
 **Links:** D-137, D-155, D-157, D-080, AT-780, AT-840. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9. Unit: fix/review-learned-workflows (C6).
 
 **Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)
+
+## D-160 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh answered in chat on 2026-11-25 after the maker explained what D-159 left masked.
+1. **Text that AutoTester already sends to the model chain is sent unmasked.** Umesh, verbatim: "data model ko bejo jo api key mai hai". The maker reads "the model whose API key is set" as the configured chain, which `uv run autotester providers` printed on 2026-11-25 as `ollama_chat/glm-5.3-flash`, then `ollama_chat/deepseek-v4.1-flash` (both on Ollama Cloud), then `gemini/gemini-3.6-flash` (Google). Names, emails, mobile numbers and other page text of the crawled accounts go to that chain as they are. The maker told Umesh that on the counsellor account this includes the students' records that the counsellor's pages show. This is his per-use approval for that egress. It replaces exception 2 of D-159 ("the outbound mask before a model call is unchanged"); the rest of D-159 stands.
+2. **Secrets are not data and are never sent.** `Redactor.scrub` and `core.redact.assert_no_raw_secrets` stay in front of every model call, so no password, token, API key or `{{SECRET:KEY}}` value reaches a provider.
+3. **No prompt gains new content.** This removes the PII mask from text a call already sends. It does not widen what a prompt contains. D-135's form-value prompt still sends field labels only. D-135's phone guard also stays: a typed phone value is never a dialable number, so no OTP or SMS reaches a real person.
+4. **Clarification, no change.** Umesh asked whether real passwords and API keys are needed, or whether the Mongo URI in `.env` is enough. The maker's answer: the Mongo URI reaches only AutoTester's own store. The site logins and the provider keys are separate, and they are already set on the live service as environment settings. The names were listed read-only on 2026-11-25: `PATHLYNKS_COUNSELLOR_*`, `PATHLYNKS_USER_*`, `GEMINI_API_KEY`, `OLLAMA_API_KEY`, `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`; no values were printed. Nothing new is needed from Umesh.
+
+Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user's data?". The maker asked whether that is by design (for example a counsellor seeing their students) or a defect. The answer decides how the leak oracles (MP18 to MP20) and MP9 treat it. Until then MP9 is unchanged.
+
+**Why:** A judge that reads `<phone>` cannot tell a wrong number from a right one. The masking that hid defects from a human (D-159) hides them from the model judge in the same way. Umesh approved the egress for the accounts provided for demo testing. Only the provider chain whose keys are configured receives the data.
+
+**Result:**
+- `/checker` amends `qa/contracts/explore.md` X19 and every other criterion that requires `mask_pii` on outbound model text. That includes the AT-1436 bypass forms under X19(m) and the rule at explore.md near line 2358. In each, the outbound mask becomes `redactor.scrub(t)` plus `assert_no_raw_secrets`. No criterion is amended before this entry exists.
+- The maker builds that as one unit after Release 1. The callers are found first, and `mask_pii` is removed from outbound paths in place. The unit is dual-checked (student-data trigger).
+- The maker shows Umesh the list of outbound callers before the build.
+
+**Changes-authorized:** none in this entry. The code files are named in the unit's manifest after the callers are listed, and each is cited back to this entry.
+
+**Links:** D-159, D-157, D-135, D-134, D-122, D-123, AT-780, AT-840, AT-1436. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9, MP18 to MP20.
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)
