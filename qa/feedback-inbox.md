@@ -6690,3 +6690,28 @@ Maker's reading: AutoTester's criterion is "the send is recorded as sent"; deliv
 > "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
 
 **Status:** open, for `/checker` to fold (explore stop rule; T-212 criterion; Group 12 and error-tracking contracts).
+
+**Status update 2026-11-25:** folded. Items 1-3 (crawl stop rule, low memory on the server, mail check) and the T-212 item are folded into the checker-written contracts merged from `contracts/d155-fold` (explore.md X30/X22/X25/X29, team-schedule.md TS8, multi-role-platform.md MP34, team-test-button.md TT10) and the new `contracts/d155-new` files (report-parity.md, error-capture.md). The harness-login and CEO-benchmark items are not marked here.
+
+## 2026-11-25 (later) — Owner answers: T-217 live leg, Group 13 new files, loop question (D-156)
+
+- **T-217 live leg.** Umesh chose, verbatim: "T-212 jaisa abhi: AutoTester signup/reset chalayega aur sirf "mail gaya" record karega. Baad me Claude Code gws se inbox padhega (dry run + aapka yes) aur sirf "rule toota: haan/nahi" likhega, password kabhi nahi". For /checker: MP34 today closes only T-212's live leg. Extend it, or add a criterion, so that T-217's live leg is judged the same way: the send is recorded, no IMAP, and delivery plus "rule broken yes/no" is checked afterwards via gws, never a value. Side effects told to him first: signup creates new production accounts, and reset changes the password of the account it uses (never the crawl's demo account).
+- **Group 13 new files.** Umesh, verbatim: "go for it". The nine files are listed in D-156 Changes-authorized.
+- **Crawl stop count N.** Still open. Umesh asked, verbatim: "happen when there is a loop? Like what will happen in that case? Let's suppose A takes to B, B takes to C, C takes to D, and D takes to A ... So when the A again comes, so it should be marked that okay, this page is already visited ... then I think it is a really good thing, and we can even take n equals to 10 also, or 20 also." Maker's answer: an already-known screen is never queued again (`stages/explore_node.py:105`), so N is not needed for loops. The owner's choice of N is pending.
+
+Status: open, for /checker to fold.
+
+**Status update 2026-11-25 (checker, branch `contracts/d157-fold`):** folded in part. Loop question: answered by D-157 item 1 and folded into `explore.md` X22(h) (stop count defaults to off, a typed N>0 turns it on), new X22(j) (longest nothing-new streak reported), X29(e)(2) and X30(a)/(b)/(f). T-217 live leg: folded as new `multi-role-platform.md` MP36 (live leg judged like T-212: send recorded, no IMAP connection, gws afterwards with rule name and yes/no only, reset account disjoint from the crawl account, delivery not a pass condition), with MP34 and MP27 amended to point at it. Group 13 new files ("go for it"): no contract change; the authorization is D-156 Changes-authorized and needs nothing in `qa/contracts/`.
+
+## 2026-11-25 (evening) — Owner answers: stop count, per-screen limit, roles, intake egress, video, AT-668 (D-157)
+
+- **Crawl stop count N.** Umesh quoted the maker's suggestion "Suggested: 0, yaani pehle crawl me yeh rule band ..." with no objection; recorded as accepted in D-157. For /checker: X30 today reads "N = 50, DEFAULT PENDING OWNER". The owner's default is off (0): the crawl ends on an empty frontier, Stop, approval expiry, low memory or a crash, and a typed N > 0 turns the rule on. Add to the summary criteria the longest nothing-new streak that was followed by a new screen.
+- **Per-screen limit 25.** Umesh, verbatim: "abhi tho rakho , hum kisi essi website mai test nhi krne wale filhaal". No contract change.
+- **Roles.** Umesh, verbatim: "keep both different later i will add more accounts  just fix and build the product for now". RPT34 "not run" stands.
+- **Intake egress.** Umesh, verbatim: "dot stop anything let the data go for now". The intake plan's egress gate is dropped; provider visibility and the secret guard stay. For /checker: do not write an egress-refusal criterion for intake.
+- **Video.** Umesh, verbatim: "jaane do, let it go, just ensure functionlaity should work for now".
+- **AT-668.** Umesh, verbatim: "ye check ki vese need hai nhi". Parked.
+
+Status: open, for /checker to fold.
+
+**Status update 2026-11-25 (checker, branch `contracts/d157-fold`):** folded in part. Stop count: `explore.md` X22(h), X22(j), X29(e)(2), X30 (the maker's reading, "Suggested: 0", is recorded as accepted by D-157 and noted as such in the amendment log). Per-screen limit 25: no contract change, X28 stays. Roles: no contract change (RPT34 "not run" stands). Intake egress: intake criteria `source-adapters.md` SA10-SA18 and `review-gate.md` R6 written with NO egress-refusal criterion, as asked; the secret guard (SA15) and provider visibility (SA17) stay. Video: no contract change. AT-668: parked, nothing written.

@@ -4,15 +4,15 @@
   "north_star": "A reusable AI testing platform where an operator submits any project URL, domain-scoped test-account credential references, and optional evals, conditions, use cases, video, audio, documents, text, email or Google Drive sources. AutoTester learns from supplied evidence or logs in and performs bounded breadth-first exploration, preserves a durable Portal Persona, compiles traceable best/worst/edge evals, reruns them after developer releases in a real visible browser, and reports workflow/API regressions through clear HTML, Excel, text and screenshots. First acceptance targets: Vidysea ERP and Pathlynks.",
   "status": "active",
   "created": "2026-09-03T07:26:17",
-  "updated": "2026-11-25T11:57:08",
+  "updated": "2026-11-25T12:32:02",
   "progress": {
-    "total": 106,
+    "total": 124,
     "done": 101,
     "in_progress": 0,
     "blocked": 0,
-    "pending": 5,
+    "pending": 23,
     "current": "T-136",
-    "percent": 95
+    "percent": 81
   },
   "tasks": [
     {
@@ -2065,6 +2065,314 @@
       "criticality": "high",
       "created": "2026-10-16T00:00:00",
       "completed": "2026-10-20T01:02:32"
+    },
+    {
+      "id": "T-221",
+      "title": "G12 report-row: the row model, adapters, severity table, fixed sentences",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/report-row.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R1 (docs/plan.md, D-155). Reqs R90, R91, R93. Tier M. Gate: `/checker` writes `report-parity.md` first. Files: E `schema/unified_report.py` (125), `stages/unified_report_findings.py` (29)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-223",
+      "title": "G12 report-evidence-check: quote must be in stored evidence, else the row is held back and counted",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-221"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/report-evidence-check.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R2 (docs/plan.md, D-155). Reqs R92. Tier M. Gate: none. Files: E `stages/unified_report_findings.py` or, if it passes 300 lines, a file proposed to Umesh by name",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-224",
+      "title": "G12 report-render-export: P0 banner then every P1 and P2 row, role filter, xlsx and CSV in the team's column order",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-221",
+        "T-223"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/report-render-export.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R3 (docs/plan.md, D-155). Reqs R95, R96. Tier M. Gate: none. Files: E `stages/unified_report_render.py` (180), `ui/routes_unified_report.py` (36), `stages/report_export.py` (297, at cap), `ui/routes_report.py` (288)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-222",
+      "title": "G12 report-grouping: repeats under one key with counts; navigation and overlay rows to the tool-failure sheet; 191 raw rows to about 12-15",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-221",
+        "T-238"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/report-grouping.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R4 (docs/plan.md, D-155). Reqs R94. Tier L. Gate: Umesh sees the 13 Nov before/after counts. Files: E `stages/crawl_report.py` (234), `ui/routes_issues.py`, `ui/routes_tracker.py` (read only unless a column changes), the crawl-issue converter of D-106 (the contract pins the file)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-226",
+      "title": "G12 report-wording: model-written title, suggestion, proposed severity, with grader and the 50-row set",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-221",
+        "T-223"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/report-wording.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R5 (docs/plan.md, D-155). Reqs R97, R98. Tier L (secrets before a model call; `ai-engineer` review). Gate: **human set**: a person marks 50 of our own findings (error rate stated); until then text is labelled \"AI-written, not reviewed\". Files: N `prompts/report_wording_v1.md`, `stages/report_wording.py` (named in D-137 item 6); E `stages/unified_report_findings.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-227",
+      "title": "G12 known-bug-compare: dated team list, one-to-one comparison, labelled re-checks",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-221"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/known-bug-compare.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R6 (docs/plan.md, D-155). Reqs R99, R100, R101. Tier M. Gate: the list itself is private; count and hash recorded before a run; T-136 stays open. Files: E `schema/bench.py` (211), `stages/known_bugs.py` (36), `scripts/known_bugs_corpus.py`, `stages/acceptance_comparison.py` (169), `schema/acceptance.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-225",
+      "title": "G12 crosscheck-start: scenario loader, CLI command, UI button, signed approval, Pathlynks declared as two role accounts",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/crosscheck-start.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R7 (docs/plan.md, D-155). Reqs R102, R103, R116. Tier L (consent and secrets; dual check). Gate: a signed approval before any live start; the two accounts sit in different environments, so a live cross-role result is \"not run\" until Umesh supplies linked accounts (D-155). Files: N `cli_crosscheck.py`, `stages/scenario_loader.py` (named in D-137 item 6); E `cli.py` (300, at cap: one registration line only), `projects/pathlynks/project.json` (key names only)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-228",
+      "title": "G12 scheduled-report-and-mail: scheduled run's report in \"My reports\"; one real report email; arrival check afterwards",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/scheduled-report-and-mail.md",
+        "expect_exit": 0
+      },
+      "note": "Group 12 unit R8 (docs/plan.md, D-155). Reqs R104, R105. Tier M. Gate: the `gws` read of Umesh's mailbox gets its own dry run and yes (D-155). Files: E the files the diagnosis names (the scheduler and \"My reports\" path; `stages/run_launcher.py` (298, at cap) is read-only unless named); no mailbox reader in AutoTester",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-229",
+      "title": "G13 case-run-observer: the case-run path gets the crawl's page observer",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/case-run-observer.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E1 (docs/plan.md, D-155). Reqs R106. Tier L (touches the run path for every case). Gate: none. Files: E `ui/run_execution.py` (299, at cap), `stages/execute.py` (288), `browser/observe.py` (192)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-230",
+      "title": "G13 frontend-signals: `pageerror`, page `crash`, CSP and mixed-content, WebSocket",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-229"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/frontend-signals.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E2 (docs/plan.md, D-155). Reqs R107, R108. Tier M. Gate: none. Files: E `browser/observe.py`, `schema/issue_kind.py` (28)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-231",
+      "title": "G13 api-call-record: method, URL, status, time and screen per call; failures kept; documents, API calls and assets separated; 401 and 403; slow responses",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-230"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/api-call-record.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E3 (docs/plan.md, D-155). Reqs R110. Tier L. Gate: none. Files: E `stages/network_capture.py` (93), `browser/observe.py`, `schema/crawl.py` (299, at cap)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-232",
+      "title": "G13 body-errors: 5xx bodies, 200 with an error in the JSON body, leaked stack traces, from a bounded scrubbed body read",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-231"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/body-errors.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E4 (docs/plan.md, D-155). Reqs R111. Tier L (reads response bodies: secrets and personal data; dual check). Gate: the stored value is a class plus a short scrubbed excerpt, never raw body text. Files: E `browser/observe.py`; scrub through `core/redact.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-233",
+      "title": "G13 owned-hosts: product-owned hosts outside `allowed_domains` observed as issues, not dropped",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/owned-hosts.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E5 (docs/plan.md, D-155). Reqs R112. Tier M (touches the crawl guard; checker decides on dual). Gate: which hosts a project may declare is Umesh's call: Pathlynks's S3 bucket and `countriesnow.space` are the two seen so far. Files: E `stages/explore_safety.py` (207, `classify_request`), `schema/project.py` for the per-project declaration",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-234",
+      "title": "G13 errored-edges: timeouts and lost-return edges become issues with their reason",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-229"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/errored-edges.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E6 (docs/plan.md, D-155). Reqs R109. Tier M. Gate: after the crawl-depth merge (both edit explore files, D-141, D-142). Files: E `stages/explore_node.py` (298, at cap), `stages/execute.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-235",
+      "title": "G13 screen-evidence-link: fill `ScreenNode.console_errors` and the failed-request count; issue carries status, method, screenshot ref; console and network rows of one failure merge",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-231",
+        "T-234"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/screen-evidence-link.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E7 (docs/plan.md, D-155). Reqs R113. Tier L. Gate: none. Files: E `stages/explore_node.py`, `schema/crawl.py`, `schema/screen_graph.py` (254), `stages/crawl_report.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-236",
+      "title": "G13 visible-error-text: record visible error text during a crawl; render the DOM row in the run and crawl reports",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-235"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/visible-error-text.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E8 (docs/plan.md, D-155). Reqs R114. Tier M. Gate: none. Files: E `stages/explore_node.py`, `browser/error_text.py` (84), `stages/report_export.py` (297, at cap), `ui/routes_report.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-237",
+      "title": "G13 screen-health: blank page, endless spinner, failed images, dead controls, unresolved links, each bounded per screen",
+      "status": "pending",
+      "base_criticality": "medium",
+      "deps": [
+        "T-236"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/screen-health.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E9 (docs/plan.md, D-155). Reqs R115. Tier M. Gate: thresholds (spinner wait, link budget per screen) are proposals in the contract; Umesh sets them if he wants other values. Files: E `browser/evidence.py` (211), `stages/explore_node.py`, `schema/issue_kind.py`",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
+    },
+    {
+      "id": "T-238",
+      "title": "G13 error-list: one list per crawl and per run, per screen, merged, \"not observed\" where a path cannot see a signal",
+      "status": "pending",
+      "base_criticality": "high",
+      "deps": [
+        "T-229",
+        "T-230",
+        "T-231",
+        "T-232",
+        "T-233",
+        "T-234",
+        "T-235",
+        "T-236",
+        "T-237"
+      ],
+      "done_check": {
+        "type": "cmd",
+        "cmd": "uv run python scripts/check_deliverable.py --exists qa/verdicts/error-list.md",
+        "expect_exit": 0
+      },
+      "note": "Group 13 unit E10 (docs/plan.md, D-155). Reqs R117. Tier L. Gate: the live crawl's list shows console, request and visible errors with evidence (checked in D-155 Phase V). Files: E `stages/crawl_report.py`, `stages/report_export.py`, `ui/routes_report.py`, `stages/unified_report_findings.py` (the adapter T-222 reads)",
+      "user_value": "high",
+      "created": "2026-11-25T00:00:00"
     }
   ],
   "decisions": [],
@@ -2578,6 +2886,6 @@
     "velocity_per_day": 1.0,
     "eta_days": 5.0
   },
-  "last_deterministic_tick": "2026-11-25T11:57:08",
+  "last_deterministic_tick": "2026-11-25T12:32:02",
   "last_agentic_tick": "2026-09-03T10:32:18"
 }
