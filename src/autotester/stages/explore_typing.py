@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 from autotester.browser.observe import observe
 from autotester.browser.session import NavigationRefused, check_destination
-from autotester.core.host_memory import is_resource_exhaustion
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import (
     ElementRef,
@@ -55,8 +55,7 @@ def _own_value(rt: ExploreRuntime, selector: str) -> str:
     try:
         return rt.session.field_value(selector)
     except Exception as exc:
-        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
-            raise
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         return ""
 
 
@@ -109,6 +108,7 @@ def _form_plan(rt: ExploreRuntime, node: ScreenNode) -> dict[int, str | None]:
             rt.store.save_form_values(rt.crawl.id, FormValueCache(
                 entries={k: [red.scrub(v) for v in row] for k, row in rt.value_cache.items()}))
         except Exception as exc:
+            raise_if_exhausted(exc)  # X26: a full disk is a crash, not an EVIDENCE issue
             add_issue(rt, node.id, IssueKind.EVIDENCE, f"form values not cached: {exc}")
     return dict(zip(index, values, strict=True))
 
@@ -141,8 +141,7 @@ def _type_one(rt: ExploreRuntime, node: ScreenNode, el: object,
     except NavigationRefused as exc:
         return record_edge(rt, node, el, action, EdgeOutcome.OFF_DOMAIN_REFUSED, str(exc))
     except Exception as exc:
-        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
-            raise
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         return record_edge(rt, node, el, action, EdgeOutcome.ERRORED,
                            f"{type(exc).__name__}: {exc}")
     rt.session.settle(timeout_ms=rt.bounds.settle_ms)
@@ -168,8 +167,7 @@ def _attempt(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, planned: str 
     try:
         _type_one(rt, node, el, planned)
     except Exception as exc:
-        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
-            raise
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         record_edge(rt, node, el, Action.SELECT if el.role == "combobox" else Action.FILL,
                     EdgeOutcome.ERRORED, f"{type(exc).__name__}: {exc}")
 

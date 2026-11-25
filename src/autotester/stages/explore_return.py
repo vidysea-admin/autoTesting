@@ -15,7 +15,7 @@ import time
 from typing import TYPE_CHECKING
 
 from autotester.browser.observe import observe
-from autotester.core.host_memory import is_resource_exhaustion
+from autotester.core.host_memory import is_resource_exhaustion, raise_if_exhausted
 from autotester.schema.screen_graph import ElementRef, ScreenNode
 from autotester.stages import explore_replay
 from autotester.stages import explore_summary as persisted
@@ -102,8 +102,7 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
         _recover(rt)
         return False
     except Exception as exc:
-        if is_resource_exhaustion(exc):  # X26: a crash, never an errored edge
-            raise
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         rt.return_error = f"{type(exc).__name__}: {exc}"
         _recover(rt)
         return False

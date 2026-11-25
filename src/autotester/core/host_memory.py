@@ -26,6 +26,14 @@ def is_resource_exhaustion(exc: BaseException) -> bool:
     return isinstance(exc, OSError) and exc.errno in _EXHAUSTED_ERRNOS
 
 
+def raise_if_exhausted(exc: BaseException) -> None:
+    """X26: the first line of every `except Exception` that wraps a session call. A resource
+    error is re-raised so it reaches the crawl's crash handler; anything else returns and the
+    handler goes on as before. One place, so a new handler has one thing to copy."""
+    if is_resource_exhaustion(exc):
+        raise exc
+
+
 def parse_meminfo(text: str) -> int | None:
     """`MemAvailable` (kB) of a `/proc/meminfo` text, in MB; None when absent or malformed."""
     for line in text.splitlines():

@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from autotester.browser import assertions
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.enums import EvidenceKind
 from autotester.schema.run import Evidence
 from autotester.stages.run_budget import RunBudgetExceeded
@@ -60,7 +61,8 @@ def _capture_pending(session) -> bool:
     effort -- a frame that cannot be probed must not stall the capture)."""
     try:
         return session.page.evaluate(_PENDING_JS) is True
-    except Exception:
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
         return False
 
 
@@ -83,8 +85,8 @@ def settle_for_capture(session, label: str, step_order: int | None,
             session.page.wait_for_timeout(delay)
         except RunBudgetExceeded:
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26
         session._timeout()
         elapsed += delay
     return True
@@ -97,7 +99,8 @@ def _is_blank(path: str) -> bool:
 
         with Image.open(path) as image:
             low, high = image.convert("L").getextrema()
-    except Exception:
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26: decoding a large frame can run out of memory
         return False
     return high - low <= BLANK_SPREAD
 
@@ -128,7 +131,8 @@ class EvidenceMixin:
                     if isinstance(value, str) else "unavailable")
         except RunBudgetExceeded:
             raise
-        except Exception:
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26
             self._timeout()
             return "unavailable"
 
@@ -148,7 +152,8 @@ class EvidenceMixin:
             return value if isinstance(value, str) else ""
         except RunBudgetExceeded:
             raise
-        except Exception:
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26: also keeps `_own_value`'s re-raise reachable
             return ""
 
     def screenshot(self, label: str, *, step_order: int | None = None) -> Evidence:
@@ -194,8 +199,8 @@ class EvidenceMixin:
                             "timeout", ms))
                 except RunBudgetExceeded:
                     raise
-                except Exception:
-                    pass
+                except Exception as exc:
+                    raise_if_exhausted(exc)  # X26
             self.page.screenshot(path=path, full_page=False, **self._timeout())
             self._timeout()
         if _is_blank(path):

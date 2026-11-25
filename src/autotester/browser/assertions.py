@@ -23,6 +23,7 @@ from __future__ import annotations
 import contextlib
 
 from autotester.browser import error_text
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.enums import EvidenceKind
 from autotester.schema.flowspec import ExpectedState
 from autotester.stages.run_budget import RunBudgetExceeded
@@ -47,15 +48,15 @@ def settle(session, expected: ExpectedState | None = None, timeout_ms: int = 800
         session.page.wait_for_load_state("networkidle", timeout=ceiling)
     except RunBudgetExceeded:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
     grace = session._timeout(500).get("timeout", 500)
     try:
         session.page.wait_for_timeout(grace)
     except RunBudgetExceeded:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
     session._timeout()
 
 
@@ -76,15 +77,15 @@ def _poll_for_expected(session, expected: ExpectedState, timeout_ms: int) -> Non
                     return
         except RunBudgetExceeded:
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26
         delay = session._timeout(min(poll_ms, timeout_ms - elapsed)).get("timeout", poll_ms)
         try:
             session.page.wait_for_timeout(delay)
         except RunBudgetExceeded:
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26
         session._timeout()
         elapsed += delay
 
@@ -263,6 +264,6 @@ def selector_exists(session, selector: str) -> bool:
         return found
     except RunBudgetExceeded:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
     return False
