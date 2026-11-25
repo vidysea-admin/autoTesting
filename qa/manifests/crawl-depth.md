@@ -1,7 +1,8 @@
 # Manifest - crawl-depth (D-141; X28(a)-(f))
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 1
+**Close-out:** dual check PASS cycle 1 on code 6a887c5a: coordinator A qa/verdicts/crawl-depth.md (77 stub + 35 live passed, X28(a)-(f) MET) and coordinator B qa/verdicts/crawl-depth.b.md (117 stub + 13 live passed, X28(c) D1 repaired); 2026-11-25.
 **Contract:** qa/contracts/explore.md X28 (a)-(f) at commit 5c65569e. D-141, Approved-by Umesh 2026-11-22. Branch wave/crawl-depth, code commit abcdb749 (src last changed in b07c0e4a; the 4a616a8d review Block is answered by fixes 1-8).
 Criteria: `x28a-shared-chrome`, `x28b-submit-after-typing`, `x28c-overlay-closed-on-return`, `x28d-records`, `x28e-safety`, `x28f-defaults-determinism`
 **Issues addressed:** none
