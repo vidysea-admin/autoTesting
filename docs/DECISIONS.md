@@ -3555,3 +3555,31 @@ Owner direction recorded with it:
 **Links:** T-136, T-169, T-206, T-212, T-218, D-007, D-134, D-137, D-141, D-142. Plan: C:/Users/Lenovo/.claude/plans/check-waht-all-have-swift-pudding-of-49d53413-507c-4ce4-a104-6d4d79c36a96.md
 
 **Approved-by:** Umesh (chat 2026-11-25, plan approved; verbatim quotes above)
+
+## D-156 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Two owner answers given in chat on 2026-11-25, in reply to questions the maker put to him under D-155.
+1. **New files for Group 13 (error capture): approved.** The maker showed nine new source files and the reason for them. The observation files they would otherwise go into are at 288 to 299 lines against the 300-line rule, so splitting them creates a new file either way. Umesh, verbatim: "go for it". The files are listed under Changes-authorized.
+2. **T-217 live leg: done the same way as T-212.** Umesh picked the option shown to him, verbatim: "T-212 jaisa abhi: AutoTester signup/reset chalayega aur sirf "mail gaya" record karega. Baad me Claude Code gws se inbox padhega (dry run + aapka yes) aur sirf "rule toota: haan/nahi" likhega, password kabhi nahi". AutoTester opens no mailbox. The live run records that the signup or reset mail was sent. Afterwards Claude Code reads the receiving inbox through the `gws` CLI, read-only, after a dry run and a yes for that read, and records only whether a rule was broken, never a password or token value.
+
+Still open: the crawl's nothing-new stop count N. Umesh asked how loops are handled before choosing it.
+
+**Why:** D-155 authorized no code file, and the user-level rule allows a new file only when Umesh says so. D-155 changed T-212's live leg but did not name T-217, so the checker left T-217's live leg open (MP34) for the owner to rule on.
+
+**Result:** The Group 13 units may create exactly the files below, each listed again in its spec or plan line before it is created; any other new file needs a new entry. `/checker` amends `qa/contracts/multi-role-platform.md` MP34, or adds a criterion, so that T-217's live leg is judged the same way as T-212's. Known side effects, told to Umesh before his answer: the signup check creates new accounts on production Pathlynks, and the reset check changes the password of the account it uses. The account used for the reset check is chosen when that run is planned, and it is never the demo account the crawl logs in with. The live leg runs in Phase V, after the crawl, reporting and error goals.
+
+**Changes-authorized:**
+- New file `src/autotester/schema/observed_error.py` (the one stored shape for every caught error).
+- New file `src/autotester/browser/observe_signals.py` (page crash, uncaught exception, WebSocket and CSP listeners).
+- New file `src/autotester/browser/observe_hooks.js` (the in-page script that catches errors).
+- New file `src/autotester/browser/response_probe.py` (bounded, scrubbed reading of response bodies: 5xx message, error inside a 200, leaked stack trace).
+- New file `src/autotester/browser/internals_patterns.py` (patterns that recognise leaked stack traces and internals).
+- New files `src/autotester/browser/dom_probe.py` and `src/autotester/browser/dom_probe.js` (visible error text, toasts, a spinner that never clears, a blank page).
+- New file `src/autotester/stages/error_dedupe.py` (one error counted once, not once as console and once as network).
+- New file `src/autotester/stages/error_rows.py` (errors turned into report rows).
+- Their test files.
+Approved by Umesh 2026-11-25 ("go for it").
+
+**Links:** T-212, T-217, T-229, T-230, T-231, T-232, T-233, T-234, T-235, T-236, T-237, T-238, D-137, D-155. Contracts: `qa/contracts/error-capture.md`, `qa/contracts/multi-role-platform.md` MP34.
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)

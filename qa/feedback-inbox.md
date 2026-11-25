@@ -6690,3 +6690,13 @@ Maker's reading: AutoTester's criterion is "the send is recorded as sent"; deliv
 > "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
 
 **Status:** open, for `/checker` to fold (explore stop rule; T-212 criterion; Group 12 and error-tracking contracts).
+
+**Status update 2026-11-25:** folded. Items 1-3 (crawl stop rule, low memory on the server, mail check) and the T-212 item are folded into the checker-written contracts merged from `contracts/d155-fold` (explore.md X30/X22/X25/X29, team-schedule.md TS8, multi-role-platform.md MP34, team-test-button.md TT10) and the new `contracts/d155-new` files (report-parity.md, error-capture.md). The harness-login and CEO-benchmark items are not marked here.
+
+## 2026-11-25 (later) — Owner answers: T-217 live leg, Group 13 new files, loop question (D-156)
+
+- **T-217 live leg.** Umesh chose, verbatim: "T-212 jaisa abhi: AutoTester signup/reset chalayega aur sirf "mail gaya" record karega. Baad me Claude Code gws se inbox padhega (dry run + aapka yes) aur sirf "rule toota: haan/nahi" likhega, password kabhi nahi". For /checker: MP34 today closes only T-212's live leg. Extend it, or add a criterion, so that T-217's live leg is judged the same way: the send is recorded, no IMAP, and delivery plus "rule broken yes/no" is checked afterwards via gws, never a value. Side effects told to him first: signup creates new production accounts, and reset changes the password of the account it uses (never the crawl's demo account).
+- **Group 13 new files.** Umesh, verbatim: "go for it". The nine files are listed in D-156 Changes-authorized.
+- **Crawl stop count N.** Still open. Umesh asked, verbatim: "happen when there is a loop? Like what will happen in that case? Let's suppose A takes to B, B takes to C, C takes to D, and D takes to A ... So when the A again comes, so it should be marked that okay, this page is already visited ... then I think it is a really good thing, and we can even take n equals to 10 also, or 20 also." Maker's answer: an already-known screen is never queued again (`stages/explore_node.py:105`), so N is not needed for loops. The owner's choice of N is pending.
+
+Status: open, for /checker to fold.
