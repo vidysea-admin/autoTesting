@@ -3695,3 +3695,25 @@ Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user'
 **Links:** D-155, D-158, D-160, D-142, D-159, D-007. Contracts: `qa/contracts/explore.md` X29, `qa/contracts/multi-role-platform.md` MP9, MP18 to MP20. Unit: fix/grader-structured-judges.
 
 **Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
+
+## D-162 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Unit `scheduler-bounds` (branch fix/scheduler-bounds) is built now, as Lane 4 item 2 of the D-155 plan. A scheduled run's pre-enqueue gate and its dry-run preview ask for the same request the manual launcher computes from the same case set: actions (`action_cost`), probes (`probe_request`), wall clock (`wall_clock_request_s`) and the account keys the cases reference. A limits shortfall is recorded as `refused` and names the limit that fell short and by how much. A missing credential keeps its own outcome. A project with no runnable cases is refused before anything is queued, as the manual launcher refuses it.
+
+**Why:** Today the gate asks for a fixed request taken from the `CrawlBounds()` defaults, 200 actions and 600 s (`stages/schedule_gate.py:74`, `schema/crawl.py:67-68`). The preview asks for 0 actions and 0 s (`stages/schedule_wiring.py:153-163`). So a too-narrow signed approval passes the preview and the gate and is refused only later by the worker, and a small case set is refused for asking 200. The D-155 plan, which Umesh approved, names the fix: "The scheduler's approval check asks for the same bounds the manual form computes, not a fixed 200 / 600." The D-155 entry text lists only the three goal items, and `qa/contracts/team-schedule.md` TS8 cites "D-155 item 2" for this unit. This entry is the record that names it.
+
+**Result:**
+- The criterion is `qa/contracts/team-schedule.md` TS8, already on master.
+- The builder records three behaviours that TS8 does not yet word: probes, account keys and zero cases. The checker decides whether TS8 is amended to name them, and corrects TS8's citation to this entry.
+- Files edited in place: `stages/schedule_gate.py`, `stages/schedule_wiring.py`, `stages/scheduler.py` (the gate-outcome lines only) and `stages/run_gates.py` (one shared request helper).
+- A carrier type for the outcome, if one is needed, goes in an existing `schema/` file.
+- New test file: `tests/test_schedule_bounds.py`.
+- Not edited: `stages/run_budget.py`, `core/consent.py`, `schema/approval.py`, `stages/run_launcher.py`, `stages/explore_consent.py`.
+- AT-1354 (inbox) and AT-1421 (wall-clock overrun) stay separate units.
+- Dual check: `dual-trigger: security stages/schedule_gate.py:74`.
+
+**Changes-authorized:** none in `docs/ARCHITECTURE.md` or `qa/contracts/` (the checker owns the TS8 wording).
+
+**Links:** D-155, D-161, D-018, D-068, D-088. Contract `qa/contracts/team-schedule.md` TS5, TS8. Issues AT-946, AT-993, AT-1354, AT-1421. Facts: `.work/plan-d155/scheduler-bounds-facts.md` (not committed).
+
+**Approved-by:** not required: no enforcement path is touched. Scope is item 2 of Lane 4 of the D-155 plan, which Umesh approved (D-155).
