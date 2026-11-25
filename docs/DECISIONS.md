@@ -3273,3 +3273,164 @@ No enforcement path.
 **Links:** D-134, D-135, D-136, D-094, D-106, D-128, AT-1435, AT-1436, AT-1447, AT-1449, C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md
 
 **Approved-by:** Umesh (chat 2026-11-14, verbatim quotes above)
+
+## D-138 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh added the centre ERP (https://www.vidysea.com/erp, project `erp`) as a second AutoTester target and chose where its first crawl runs. Asked "ERP crawl kahan chalana hai?" with four options, he picked "Live, login ke saath". That option was described to him as: he supplies a separate test login (Center Manager, one empty test centre); view only, no typing and no form submit; the Admin and Finance pages stay out; the guard code is changed first so buttons such as Start/Close Batch, Mark Paid and Notify are not pressed. Earlier the same day he said: "even add the new tool named ERP ... cross validate bhi kar sakte hain. Along with path links."
+This lifts the ERP park of D-052 for this one scope only (a view-only width crawl). The rest of D-052 stands.
+
+**Why:** The width question Umesh asked for Pathlynks (how many screens the crawler really covers) can be cross-checked on the ERP, because its code is on this machine (`D:/erp/center-erp`): 31 routes, of which a Center Manager reaches 15. AutoTester knows 5 of the 31 today. The live ERP has real staff, cost approvals and real mail. A review agent read the guard on 2026-11-22 (`src/autotester/schema/crawl.py:30`): under `read_only` it refuses real form submits and controls matching 19 destructive words, and most ERP write buttons are plain click buttons whose names match none of them. A click-everything crawl would press lifecycle, money and notify buttons, so the guard changes before any crawl.
+
+**Result:** Order of work. None of it has started.
+1. Umesh creates the test login and enters it under the key names `ERP_EMAIL` and `ERP_PASSWORD`, and states its role and centre. No agent types or prints the values.
+2. A guard unit through maker-checker, edited in place. The mechanism is shown to Umesh first and no code is written before his yes. Proposed: after login the crawl session refuses every request to the product host that is not GET or HEAD (all 116 write calls found in the ERP code are POST, PATCH, PUT or DELETE); a path scope keeps the crawl inside `/erp` and out of `/erp/admin` and `/erp/finance`; downloads are refused; more refused button words are a second layer.
+3. `projects/erp/project.json`: `allowed_domains` only `www.vidysea.com`, `production: true`, `write_policy` stays `read_only`, typing stays off, and a human-authored login case.
+4. A one-day signed crawl approval granted by Umesh in chat, then the crawl through `autotester explore erp`, never alongside another crawl.
+5. After the run the result is compared with the route list read from the ERP code. That list is never fed into the crawl.
+The backlog pause in `qa/.paused` stays; this is approved scoped work. Project `vidysea-erp` is a stale duplicate; retiring it is asked separately.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`, new criteria for the view-only guard, by `/checker`.
+- `projects/erp/project.json` (the fields in Result 3) and a login case for project `erp`.
+- The existing crawl guard modules, edited in place, only after Umesh approves the mechanism: `src/autotester/schema/crawl.py` (deny patterns), `src/autotester/schema/project.py` (a path scope or deny field), and the browser session module that owns request handling.
+
+No new source file. No enforcement path.
+
+**Links:** D-052, D-018, D-053, D-134, D-137, `qa/gates/erp-credentials.md`, `qa/gates/write-policy-tier.md`
+
+**Approved-by:** Umesh (chat 2026-11-22, option "Live, login ke saath")
+
+## D-139 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved the mechanism of the ERP view-only guard that D-138 left open. Shown the four parts in chat, he answered: "hnn guard ka tareeka thik hai, bana do". The four parts as shown to him:
+1. Network stop: after login, every POST, PUT, PATCH or DELETE request the browser sends to the ERP is stopped before it leaves.
+2. Path limit: the crawl stays inside `/erp`; `/erp/admin` and `/erp/finance` are out.
+3. Downloads off.
+4. A longer list of refused button names (Start / Close Batch, Mark Paid, Notify, Sync Now and the like) as a second layer.
+He was also told the side effect: a page that loads its data by POST can show empty or an error, and the report says "stopped by the guard", not a bug.
+
+**Why:** A refused-word list alone guesses which buttons write, and the ERP's write buttons have names no list holds in full. All 116 write calls found in the ERP code use POST, PATCH, PUT or DELETE and none uses GET, so stopping those methods at the browser keeps a crawl view-only even when a button is pressed. The word list, the path limit and the download stop cover what the method stop does not: pages that should not be opened, and files that hold personal data.
+
+**Result:** One maker unit, `erp-view-guard`, with a dual check because it is a safety guard on a production target (`dual-trigger: security`). `/checker` writes the criteria first. The guard is opt-in per project, so no existing project changes behaviour; `projects/erp/project.json` then declares it. The session and schema modules are at the 300-line cap, so a new source file is likely; it is asked of Umesh by name before it is created.
+
+**Changes-authorized:**
+- `qa/contracts/explore.md`: new criteria for the view-only guard, by `/checker`.
+- In-place edits on the crawl guard path: `src/autotester/schema/project.py`, `src/autotester/schema/crawl.py`, `src/autotester/stages/explore_consent.py`, `src/autotester/browser/session.py`, the explore stage modules that decide whether a control is pressed and that write the crawl summary, and their tests.
+- `projects/erp/project.json`: the guard declaration, `allowed_domains` only `www.vidysea.com`, `production: true`.
+- `docs/ARCHITECTURE.md`, the execution and security model section: one paragraph naming the guard.
+
+No enforcement path.
+
+**Links:** D-138, D-016, D-018, D-053
+
+**Approved-by:** Umesh (chat 2026-11-22: "hnn guard ka tareeka thik hai, bana do")
+
+## D-140 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh answered three open points of the ERP view-only guard (D-139, contract X27) with one line: "haan teeno, bana do". The three points as shown to him:
+1. Two new source files, asked by name because `browser/session.py` (298 lines), `schema/project.py` (297) and `schema/crawl.py` (299) are at the 300-line limit: `src/autotester/browser/view_only_guard.py` (puts the stops on the browser: requests, websocket, service worker, downloads; keeps the counts of what was stopped) and `src/autotester/schema/view_only_guard.py` (the project's guard declaration and the test of whether a path is inside the limit).
+2. On a project that declares the guard, ordinary test case runs are refused too. X27 as first written made only the crawl view-only, so the Run button could still write on the ERP.
+3. An Admin or Finance page is stopped at the network before it opens, in place of opening it and going straight back.
+
+**Why:** No existing module has the guard's job or the room for it. A guard that covers the crawl but not the Run button leaves the same account able to write through the other door. And when an excluded page opens, its data has already reached the browser even if no screenshot or text is kept; stopping the request keeps it out.
+
+**Result:** `/checker` amends X27 for points 2 and 3. The maker builds unit `erp-view-guard` in two stages: first the two new modules and their tests; then the wiring into `browser/session.py`, the crawl stages and the run entry points, after the `wave/d137-fixes` fix commit, because both change `browser/session.py`. Dual check as in D-139.
+
+**Changes-authorized:**
+- New files `src/autotester/browser/view_only_guard.py` and `src/autotester/schema/view_only_guard.py`, and their tests.
+- `qa/contracts/explore.md`, and the contract that governs case runs if the checker places point 2 there: amendment by `/checker`.
+- In-place edits at the case-run entry points, `src/autotester/ui/routes_runs.py` and the CLI run command, and their tests.
+- Everything D-139 authorized stands.
+
+No enforcement path.
+
+**Links:** D-138, D-139
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno, bana do")
+
+## D-141 | 2026-11-22 | type: decision | status: ACTIVE
+
+**What:** Umesh approved three crawler fixes with one line: "haan teeno theek karo". The three points as shown to him:
+1. A fixed limit of 25 actions per screen (`schema/crawl.py:70` `per_node_action_cap`, no command-line switch). The header and sidebar controls of every page use it up, so a page's own controls are mostly never pressed. Fix shown: header and sidebar controls are pressed once in the whole crawl, not on every screen, so the limit goes to the page's own controls.
+2. No "fill, then submit" step. Fields are filled, the form's submit control waits in line behind the other controls and is not reached ("Save Changes" on `/settings` and "Find Best Matches" on `/resource-library` were never pressed on 22 Nov). Controls named Submit or Send are parked until the end of the crawl. Fix shown: right after the fields are filled, the same form's submit is pressed.
+3. "Take a tour" opens an overlay that the crawler counts as a new screen. It cannot return and abandons the screen: all six abandoned screens of the 22 Nov crawl, and its 40 recorded screens are about 16 pages. Fix shown: on return, close the overlay once (Skip or Close), then continue.
+
+In the same message the maker asked whether controls named Submit or Send may be pressed at once on the demo account, with Pay, Delete and Logout staying stopped. Umesh's line did not answer that separately. The maker reads D-134 (type and submit allowed on the test demo accounts) as covering it; `/checker` rules on that reading.
+
+**Why:** The 22 Nov uncapped, typed crawl of production Pathlynks typed 24 values, submitted no form, and explored 10 of the 39 known student screens. Read-only digs traced that to these three code limits, not to the product or to the time given.
+
+**Result:** `/checker` writes the criteria in `qa/contracts/explore.md`. The maker builds one unit, `crawl-depth`, with tests first; then review, check, merge, and a fresh crawl under a new one-day approval. Test runs wait until no crawl is running, because a crawl runs alone on this machine.
+
+**Changes-authorized:**
+- In-place edits in `src/autotester/stages/explore_return.py`, `explore_typing.py`, `explore_node.py` and `explore_traversal.py`; where the limit itself is touched, `src/autotester/schema/crawl.py` and `src/autotester/cli_crawl.py`; their existing test files.
+- `qa/contracts/explore.md`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-134, D-137
+
+**Approved-by:** Umesh (chat 2026-11-22: "haan teeno theek karo")
+
+## D-142 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** Three things on 23 Nov 2026. Points 1 and 2 are Umesh's approvals: he pasted the two asks back and answered "hnn". Point 3 is a scope record by the maker, not a new approval.
+1. Copy of the `pathlynks` project definition and its two declared login keys into the deployed server's `autotester` store (gate G1): `autotester store migrate --project pathlynks --only projects,credentials --apply`. The dry run with `--check-remote` just before showed 68 to insert (66 documents and rows, 2 secrets), 0 conflicts, 0 blobs. The apply wrote 65, refused 3 (the `projects` row, the cases document, one bench document) and exited 1. It printed no reason. A read-only diagnosis found one cause for all three: the store's secret gate (`store/mongo_backend.py` `_guard`, value list from `store/mongo_routes.py` `repo_redactor`) refuses any document that contains a non-empty `.env` value, and the value of `PATHLYNKS_USER_LOGIN_URL`, which is also the project's `base_url`, is in all three. `core/env.py` `PUBLIC_ENV_KEYS` (AT-086) already declares that key a public URL and not a credential, but only `SecretStore.public_values()` reads that list; its docstring says every other masking path stays strict on purpose (C5). Whether the store gate should also read it is NOT decided here: it loosens a secret gate and is asked of Umesh separately. No second apply and no edit of the three documents or of `.env` to get around the gate. A re-run skips the 65 written documents. Until the `projects` row exists the project does not show on the site.
+2. One new source file, approved by name: `src/autotester/ui/crawl_runner.py`. Crawls started on the deployed site run in the background and get a Stop control.
+3. Scope record for D-141: the three crawler fixes needed in-place edits in existing files beyond D-141's list: `schema/screen_graph.py`, `schema/crawl_summary.py`, `store/crawl_store.py`, `browser/enumerate.js`, `stages/crawl_coverage.py`, `stages/explore.py`, `stages/explore_runtime.py`, `stages/explore_summary.py`. No new source file was created. Umesh was told in chat on 23 Nov; he has neither objected nor approved this list separately.
+
+**Why:** Umesh, 22 Nov: crawls belong on the deployed server, not on his laptop. Measured that day: the crawl start route runs the whole crawl inside one web request (`ui/routes_crawls.py`), the live service cuts a request at 300 s and gives CPU only during a request, there is no Stop control, and the server store held no project, login or approval. On 23 Nov the laptop's free memory stayed between 0.4 and 2 GB all morning, so a crawl cannot run there either. `ui/routes_crawls.py` (288 lines) and `ui/run_queue.py` (297) cannot take a runner inside the 300-line limit, so the runner needs its own module.
+
+**Result:** `/checker` writes the criteria for unit `crawl-runner` from the inbox item. A stop pressed by the user is a new stop reason, and the stop-reason and terminal-status sets in the contract are closed lists, so a criterion is needed before code. The maker builds after `wave/crawl-depth` merges, because both edit `stages/explore_runtime.py`. Resume from the saved frontier is not built. The crawl form gets the limits the command line already has (wall clock, stop when nothing new, minimum free memory). The Cloud Run settings this needs (CPU always allocated, one instance, a longer timeout) are a separate step: a dry run is shown first and it is applied only on Umesh's yes for that change.
+
+**Changes-authorized:**
+- New file `src/autotester/ui/crawl_runner.py` and its tests.
+- In-place edits for unit `crawl-runner`: `src/autotester/ui/routes_crawls.py`, `ui/crawl_view.py`, `ui/app.py`, `auth/policy.py` (the authorization class of the new stop route only), `stages/explore_runtime.py`, `stages/explore_status.py`, `stages/explore_summary.py`, `store/crawl_store.py`; the existing tests that post to the explore route; `tests/golden/ui_routes.json`.
+- In-place edits for unit `crawl-depth`: the eight files named in What 3.
+- `qa/contracts/`: amendment by `/checker`.
+- No other new source file.
+
+No enforcement path.
+
+**Links:** D-018, D-132, D-134, D-141
+
+**Approved-by:** Umesh (chat 2026-11-23: "hnn", in reply to the two asks in What 1 and 2). What 3 rests on D-141's approval and is the maker's record.
+
+## D-143 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The store's secret gate stops treating a value as secret when the value is declared public in source. `store/mongo_routes.py` `repo_redactor` (the value list behind the document gate `MongoBackend._guard` and the blob gate `_vet`) leaves out a repo `.env` value whose key is in `core/env.py` `PUBLIC_ENV_KEYS`, and only when the same value sits under no other, non-public key. Today that list holds one key, `PATHLYNKS_USER_LOGIN_URL`, the address of a public login page. Every other `.env` value, every stored credential, every stored browser-session value and the Mongo URI stay refused as now. After the change is on local master, the copy of D-142 What 1 is run again (`autotester store migrate --project pathlynks --only projects,credentials`): first the dry run with `--check-remote`, then `--apply` only if the dry run shows the three refused documents to insert, nothing else to insert, and 0 conflicts.
+
+**Why:** D-142 What 1: the copy of project `pathlynks` wrote 65 of 68 entries, and the gate refused the `projects` row, the cases document and one bench document, because each holds the project's `base_url`, which equals the `.env` value of `PATHLYNKS_USER_LOGIN_URL`. AT-086 already declared that key public for the UI submission guard and the browser fill path (`browser/secrets.py`), and `providers/litellm_provider.py` already skips `PUBLIC_ENV_KEYS` in the model-prompt gate; the store gate did not read the list. A read-only check on 23 Nov found: the migrate tool has no flag or allowlist for a public value; the deployed service carries no repo `.env` file, so its own gate does not treat this URL as secret and the refusal happens only on the machine that runs the copy; a crawl needs the `projects` row and, to run signed in, the cases document that holds the login case. The other route put to Umesh (he creates the project through the site's form) needs no code change but gives a project with no login case. He was shown both and chose this one.
+
+**Result:** `/checker` writes the criterion from the inbox item; which contract file is the checker's choice. The docstring of `PUBLIC_ENV_KEYS` says every other masking path stays strict (C5), so the checker either amends that criterion or writes a stated exception. The maker builds test-first, in place. A secret gate is loosened, so the manifest carries a `dual-trigger: security` line and two independent checkers judge the unit. This decision adds no key to `PUBLIC_ENV_KEYS`; widening that list stays a reviewed source change. No edit of `.env`, of the three project documents or of the migrate tool to get around the gate.
+
+**Changes-authorized:**
+- In-place edits: `src/autotester/store/mongo_routes.py` (`repo_redactor`); `src/autotester/core/env.py` (the `PUBLIC_ENV_KEYS` docstring, and the shared public-value rule if it would otherwise be written twice); `src/autotester/browser/secrets.py` (only to call the shared rule, no change of behaviour).
+- Tests of the store gate: the existing test files, or one new test file if those are at the 300-line limit.
+- `qa/contracts/`: amendment by `/checker`.
+- No new source file.
+
+No enforcement path.
+
+**Links:** D-142, D-132, D-123, D-122
+
+**Approved-by:** Umesh (chat 2026-11-23: "go with the recommended way", in reply to the two routes; the recommended one was this code fix, then the same copy run again).
+
+## D-144 | 2026-11-23 | type: decision | status: ACTIVE
+
+**What:** The pre-push integration check (step 6c) of local master is accepted on a scoped basis, not on a third full-suite run (HUMAN_GATE, answer A). The one full serial suite on head `4b33b425` ended 18 failed, 12219 passed, 14 skipped, 1 xfailed in 6850 s. All 18 reds are accounted for: 8 are recorded in `qa/checkpoints/baseline-reds.md`; 1 (`tests/test_crawl_inventory_live.py`) is a load flake (it failed with free commit at 459 MB and passes alone); 9 (`tests/test_session_store_u12.py`, `_u12f.py`, `_u12_redaction.py`) come from a wall-clock time bomb in the test rig, fixed in place by unit `session-store-clock`. After that fix is on local master, step 6c re-runs only: ruff, `autotester doctor`, a full collection check, the three session-store files (unshifted, and with the clock shifted +3700 s after collection), and every other test file that imports `tests/session_store_support.py`. It then stamps and runs the push gate. No third full suite before the push. The full suite stays the periodic backstop.
+
+**Why:** A second full red in one 6c wall is a HUMAN_GATE. Umesh was shown two routes: A, the scoped re-check above; B, a third full suite of about 2 hours with the push held until it ended. He chose A (chat, 23 Nov 2026). Evidence for the 9: `tests/session_store_support.py:26` sets `NOW = time.time()` at import and line 37 gives the default cookie `expires=NOW+3600`; `src/autotester/browser/profiles.py:104-128` drops expired cookies on save and restore, so a run more than 3600 s past collection loses every default cookie while origins survive. A clock shift of +3700 s on the three files reproduced exactly the 9 known failures with the same message (9 failed, 37 passed), and the unshifted run passed (46 passed). No commit in `33a27f8a..4b33b425` touches the cookie save/restore path. This is the maker's reading of that evidence; a checker has not ruled on it.
+
+**Result:** unit `session-store-clock` is test-only (test-lane, no checker per the pinned policy) and edits only `tests/session_store_support.py` and its manifest. The product code in `profiles.py` is correct and is not touched. Other import-time clock constants in `tests/` that could expire in a long run are listed in the manifest as candidates for the owner, not fixed here. The load flake is not added to the baseline-reds list by this decision. This acceptance covers the 6c of this one head only; it is not a standing waiver of the full-suite rule.
+
+**Changes-authorized:**
+- In-place edit: `tests/session_store_support.py`.
+- New manifest `qa/manifests/session-store-clock.md` and its commit.
+- No source file, no edit of `qa/contracts/`.
+
+No enforcement path.
+
+**Links:** D-007, D-142, D-143
+
+**Approved-by:** Umesh (chat 2026-11-23: "A", in reply to the two routes A, the scoped re-check, and B, a third full suite).
