@@ -66,4 +66,5 @@ Not UI-touching — no surface changed (schema/verdict.py, skills/grade/SKILL.md
 4. The senior review of 24 Nov was on the release branch base 33a27f8a; this cherry-pick onto master had no conflicts, the diff is identical (21 insertions, 3 deletions).
 5. Scoreboard: `scoreboard` is now schema-required but G3/grade.py does not validate it; an empty string still passes parsing.
 
-## Status: ready-for-check
+## Status: checked-PASS
+**Close-out:** dual check PASS cycle 0 (tier L) on code 7fd04faf: coordinator A qa/verdicts/grader-structured-judges.md (42-file scoped set, 786 passed, 1 skipped; S1 and P1 falsified red then restored) and coordinator B qa/verdicts/grader-structured-judges.b.md (47-file scoped set, 869 passed, 1 skipped; S1 and P1 falsified red then restored). Earlier BLOCKED-PROCESS verdicts kept as .r0-1, .b.r0-1, .b.r0-2 (suite-lock waits, no cycle burned). shard_suite --affected returned integration_required, so the 6c pre-push check runs the full suite (.13-2 d). 2026-11-25.
