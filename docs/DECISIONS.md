@@ -3624,3 +3624,29 @@ Approved by Umesh 2026-11-25 ("haan").
 **Links:** D-142, D-154, D-155, X29. Trigger `59a1c567-144c-4659-98c3-8af5a2ae0784`.
 
 **Approved-by:** Umesh (chat 2026-11-25, "hnn run krr dee")
+
+## D-159 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh ruled in chat on 2026-11-25 that the data of the provided demo/test accounts is shown on AutoTester's own pages and reports as it is, not masked. That covers names, emails, mobile numbers, and button and link labels. The question came from the review page fix (unit review-learned-workflows, fix cycle 1). That fix showed click labels again but still masked emails, phone numbers and `name:` fields inside a label. The maker asked whether a label that is a person's name may show. Umesh, verbatim: "Button ke naam dikhenge, sabb dikhne doo yrr  tabhi tho pta legega like system abhi kabhiname and mobile number k issues mai hai tho vo pakad maihi nhi aayega and here is no nee dto hide as we have user approval as they provided the account details for demo testing".
+
+The maker's reading of what stays unchanged was stated to Umesh in the same reply, for him to correct:
+1. **Secrets stay masked everywhere.** This covers passwords, tokens, API keys and every `{{SECRET:KEY}}` value. `Redactor.scrub`, the masking of secret inputs in screenshots, and `core.redact.assert_no_raw_secrets` before any model call are unchanged.
+2. **The outbound mask before a model call is unchanged** (`qa/contracts/explore.md` X19: `mask_pii(redactor.scrub(t))`). This decision is about what a human sees in AutoTester, not about what is sent to a provider.
+3. **MP9 is unchanged.** It covers third-party data found by a leak probe: other people's records, not the demo accounts' own. That data stays hashed and counted.
+4. **The public repo carries no real personal data.** Tests, fixtures, verdicts, evidence and crawl summaries use made-up values. The D-137 item 2 scan for secrets and personal data before committing a crawl summary stays.
+
+**Why:** Masking names and mobile numbers on the page a tester reads hides exactly the defects a tester must catch in those fields: a wrong number, a truncated name, a field showing another user's value. The accounts were provided by their owners for demo testing, which is the approval. No earlier decision or contract requires PII masking on a display page. The display masking came from the general PII masker of AT-780 and AT-840, where `core/redact_pii_forms.py` `_NAME_FIELD` read `name="X"` in a selector as a person-name field. That is the cause of the C6 failure. D-080 records the at780-pii branch only as a landing step and sets no rule.
+
+**Result:**
+- Unit review-learned-workflows, fix cycle 1, is reworked before its check. `review_text` (`ui/routes_product_map.py:41`) shows labels and step text unmasked and keeps the secret scrub. The cycle-1 helpers `mask_pii_keep_labels` and `mask_labels` are removed if nothing else uses them. The tests assert that a name, an email and a mobile number show on the review page and that a secret value does not. The checker for cycle 1 that had started was stopped as superseded.
+- The other places where AutoTester masks test-account data on a page or in a report a human reads are listed by the maker. They are fixed as units within the Group 12 report work, with the same four exceptions. `/checker` amends any contract criterion that requires such masking.
+
+**Changes-authorized:**
+- `src/autotester/ui/routes_product_map.py` (`review_text`).
+- `src/autotester/core/redact.py` and `src/autotester/core/redact_pii_forms.py`: only removal of the cycle-1 helpers. `mask_pii`, `Redactor.scrub` and `assert_no_raw_secrets` are not changed.
+- `tests/test_ui_learn.py`, `tests/test_ui_learn_guard.py`.
+- No new file.
+
+**Links:** D-137, D-155, D-157, D-080, AT-780, AT-840. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9. Unit: fix/review-learned-workflows (C6).
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)
