@@ -16,14 +16,20 @@ from pathlib import Path
 from autotester.browser.secrets import SecretStore
 from autotester.core.paths import RepoDocs
 from autotester.core.redact import Redactor, mask_pii
-from autotester.providers.base import Provider, load_skill_prompt
+from autotester.providers.base import Provider, ProviderError, load_skill_prompt
 from autotester.schema.enums import EvidenceKind, Outcome, Result
 from autotester.schema.run import RawResult
 from autotester.schema.verdict import Failure, Judgment, Rubric, Verdict
-from autotester.stages.grade_images import judge_images, met_assertions, visual_decision
+from autotester.stages.grade_images import (
+    judge_failure_note,
+    judge_images,
+    met_assertions,
+    visual_decision,
+)
 from autotester.stages.grade_note_guard import note_guard
 from autotester.store.run_store import local_blob
 
+NOT_JUDGED = "not judged: the grader failed after execution completed"
 SKILL_NAME = "grade"  # src/autotester/skills/grade/SKILL.md (T-175, was grade_v1.md)
 
 
@@ -200,15 +206,12 @@ def grade(rubric: Rubric, result: RawResult, run_id: str, judge: Provider,
           mask_limit: float | None = None) -> Verdict:
     """Judge one case's execution against `rubric`. Never sees the case's own steps.
 
-    `secrets`, when given, gates the built prompt through
-    `SecretStore.guard_prompt` before it reaches a model. That gate is
-    documented as "call before every model call" but had no production
-    caller: protection rested entirely on evidence having been scrubbed at
-    `session._record`. Optional so the existing script callers are unchanged.
-    D-032/AT-540: an ASSERTION_FAILED run still reaches the judge — the
-    recorded unmet assertions travel inside the evidence list. D-074(b)/AT-773:
-    the judge can no longer overrule them; its PASS on such a run is downgraded
-    to INCONCLUSIVE by `_assertion_guard`."""
+    `secrets`, when given, gates the built prompt through `SecretStore.guard_prompt` before it
+    reaches a model (optional so the existing script callers are unchanged). D-032/AT-540: an
+    ASSERTION_FAILED run still reaches the judge, the unmet assertions travel inside the evidence;
+    D-074(b)/AT-773: its PASS is downgraded to INCONCLUSIVE by `_assertion_guard`. AT-1423: a
+    judge that cannot give a usable answer (`ProviderError`) is this one case's INCONCLUSIVE
+    verdict, never an exception that stops the caller's other cases (C12: fail closed)."""
     outcome = _outcome_verdict(result, rubric, run_id)
     if outcome is not None:
         return outcome
@@ -218,14 +221,17 @@ def grade(rubric: Rubric, result: RawResult, run_id: str, judge: Provider,
     if withheld is not None:
         return withheld
     prompt = _pii_masked(prompt)
-
     # AT-366/B11: count absent and privacy-withheld images as incomplete observation.
     requested = _screenshot_paths(result, run_dir)
     seen = [path for path in requested if path.exists()]
     counts = {"images_requested": len(requested), "images_seen": len(seen)}
-
-    judgment, delivered = judge_images(judge, prompt, seen, prompt_file=SKILL_NAME,
-                                       fed_id=result.case_id, mask_limit=mask_limit)
+    try:
+        judgment, delivered = judge_images(judge, prompt, seen, prompt_file=SKILL_NAME,
+                                           fed_id=result.case_id, mask_limit=mask_limit)
+    except ProviderError as exc:
+        return _verdict(run_id, result, rubric, verdict_result=Result.INCONCLUSIVE,
+                        provider_id="rule", scoreboard=NOT_JUDGED,
+                        note=judge_failure_note(exc, secrets, redactor), **counts)
     counts["images_seen"] = len(delivered)
     problem = _inconsistency(rubric, judgment)
     if problem is not None:
@@ -277,12 +283,8 @@ def _defect_decision(judgment: Judgment, final: Result, note: str | None,
 
 
 def _shortfall(*, images_requested: int, images_seen: int) -> str | None:
-    """One sentence naming what the judge did not see, or None (AT-366).
-
-    A structured count nothing renders is the same silence one layer up, so this
-    goes into BOTH the `note` (the durable record) and the `scoreboard` — the
-    scoreboard because that is what `report_export.py` actually puts on the page
-    (`_case_section`, the summary table); `note` is not rendered anywhere today."""
+    """One sentence naming what the judge did not see, or None (AT-366). Goes into BOTH the `note`
+    (the durable record) and the `scoreboard` (what `report_export._case_section` renders)."""
     if images_seen >= images_requested:
         return None
     return (
