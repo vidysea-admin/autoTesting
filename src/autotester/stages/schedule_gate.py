@@ -93,7 +93,8 @@ def limits_refusal(reason: str) -> str | None:
     parts = [f"{name} needs {need:.10g}{unit.get(name, '')}, approved {got:.10g}"
              f"{unit.get(name, '')} (short by {need - got:.10g}{unit.get(name, '')})"
              for name, (need, got) in best.items()]
-    return "limits_short: the approved limits are below what this project's cases need: " + "; ".join(parts)
+    return ("limits_short: the approved limits are below what this project's cases need: "
+            + "; ".join(parts))
 
 
 def _preview_cover(project: Project, store: ProjectStore, cases: list[Case]) -> None:

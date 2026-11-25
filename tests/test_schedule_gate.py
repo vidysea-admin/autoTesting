@@ -57,7 +57,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     def make(project: Project, *, value: bool = True):
         store = ProjectStore("demo", root)
         store.save_project(project)
-        store.add_case(Case(project="demo", flow_id="f", kind=CaseKind.BEST,  # TS8(f): a run needs one
+        store.add_case(Case(project="demo", flow_id="f", kind=CaseKind.BEST,  # TS8(f): needs one
                             case_class=CaseClass.HAPPY, title="t",
                             steps=[Step(order=0, action=Action.CLICK, target="#go")]))
         (root / ".env").write_text(f"DEMO_USER={SECRET}\n" if value else "", encoding="utf-8")
@@ -134,7 +134,7 @@ def test_a_missing_approval_after_the_state_check_is_blocked_with_the_reason(
     def _refuse(*a, **k):
         raise ApprovalRequired("approval is not available for this run")
 
-    monkeypatch.setattr(run_gates, "covering_approval", _refuse)  # the gate asks as the launcher does
+    monkeypatch.setattr(run_gates, "covering_approval", _refuse)  # asks as the launcher does
     out, q = _tick(project, store, tmp_path)
     assert [r.outcome for r in out] == [SlotOutcome.BLOCKED_NO_CREDENTIALS]
     assert "approval" in (out[0].detail or "") and len(q) == 0
