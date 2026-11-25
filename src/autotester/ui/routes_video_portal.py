@@ -12,6 +12,8 @@ import mimetypes
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from starlette.datastructures import MutableHeaders
+from starlette.types import Message, Receive, Scope, Send
 
 from autotester.auth import accounts, audit
 from autotester.auth.access import authorize, resource_for
@@ -29,6 +31,30 @@ from autotester.ui.video_review_view import review_panel
 
 router = APIRouter()
 K = PermissionKey
+_CLOUD_RUN_HTTP1_LIMIT = 32 * 1024 * 1024
+
+
+class _VideoFileResponse(FileResponse):
+    """Keep Starlette's range handling and let Uvicorn stream large responses to Cloud Run."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("method") != "GET":
+            return await super().__call__(scope, receive, send)
+        extensions = scope.get("extensions", {})
+        if "http.response.pathsend" in extensions:
+            # FileResponse must emit body chunks for the server to choose streamed framing.
+            scope = {**scope, "extensions": {k: v for k, v in extensions.items()
+                                             if k != "http.response.pathsend"}}
+
+        async def stream_large_body(message: Message) -> None:
+            if message["type"] == "http.response.start" and message["status"] in (200, 206):
+                headers = MutableHeaders(raw=list(message["headers"]))
+                if int(headers.get("content-length", "0")) >= _CLOUD_RUN_HTTP1_LIMIT:
+                    del headers["content-length"]
+                    message = {**message, "headers": headers.raw}
+            await send(message)
+
+        await super().__call__(scope, receive, stream_large_body)
 
 
 def who_is() -> Principal:
@@ -77,7 +103,7 @@ def video_page(slug: str, video_id: str) -> Response:
 
 
 def render_player(who: Principal, slug: str, video_id: str, res: ResourceRef, source: Source,
-                  refused: tuple[str, str, str] | None = None) -> str:
+                  refused: view.RefusedComment | None = None) -> str:
     """The player page for a viewer who has access; `refused` re-renders it after a refused
     comment with the reason and the typed values (see `video_portal_view._comment_form`)."""
     project = resource_for(slug)
@@ -102,9 +128,9 @@ def video_media(slug: str, video_id: str) -> Response:
     if path is None:
         raise HTTPException(404, "no such video")
     kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    return FileResponse(path, media_type=kind, filename=f"video{path.suffix}",
-                        content_disposition_type="inline",
-                        headers={"X-Content-Type-Options": "nosniff"})
+    return _VideoFileResponse(path, media_type=kind, filename=f"video{path.suffix}",
+                              content_disposition_type="inline",
+                              headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/projects/{slug}/videos/{video_id}/share-link")

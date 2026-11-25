@@ -69,7 +69,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_pending_request
 CREATE TABLE IF NOT EXISTS video_comments (
     id INTEGER PRIMARY KEY, slug TEXT NOT NULL, video_id TEXT NOT NULL,
     author TEXT NOT NULL, at_s REAL NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
-    edited_at TEXT, pointer_line TEXT);
+    edited_at TEXT, pointer_line TEXT, pin_x REAL, pin_y REAL);
 """
 
 _READY: set[Path] = set()
@@ -144,6 +144,10 @@ def connect() -> sqlite3.Connection:
         conn.execute("BEGIN IMMEDIATE")
         try:
             _migrate_account_generations(conn)
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(video_comments)")}
+            for axis in ("pin_x", "pin_y"):
+                if axis not in columns:
+                    conn.execute(f"ALTER TABLE video_comments ADD COLUMN {axis} REAL")
             _seed_once(conn)
             conn.execute("COMMIT")
         except BaseException:

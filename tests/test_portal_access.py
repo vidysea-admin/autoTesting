@@ -33,15 +33,29 @@ def _media(w: World) -> str:
     return w.page() + "/media"
 
 
-def test_tp1_members_get_the_player_and_the_bytes(world: World) -> None:
+def test_tp1_members_get_the_player_and_the_bytes(
+        world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("autotester.ui.routes_video_portal._CLOUD_RUN_HTTP1_LIMIT", 128)
     for name in ALLOWED:
         who = world.users[name]
         page = who.get(world.page(), headers=HTML)
         assert page.status_code == 200 and "<video" in page.text, name
         full = who.get(_media(world))
         assert full.status_code == 200 and full.content.startswith(SENTINEL), name
+        assert "content-length" not in full.headers
+        size = len(full.content)
+        initial = who.get(_media(world), headers={"Range": "bytes=0-"})
+        assert initial.status_code == 206 and initial.content == full.content
+        assert initial.headers["content-range"] == f"bytes 0-{size - 1}/{size}"
+        assert "content-length" not in initial.headers
         part = who.get(_media(world), headers={"Range": "bytes=0-9"})
         assert part.status_code == 206 and part.content == SENTINEL[:10], name
+        assert part.headers["content-length"] == "10"
+        tail = who.get(_media(world), headers={"Range": "bytes=-10"})
+        assert tail.status_code == 206 and tail.content == full.content[-10:]
+        assert tail.headers["content-range"] == f"bytes {size - 10}-{size - 1}/{size}"
+        invalid = who.get(_media(world), headers={"Range": f"bytes={size}-"})
+        assert invalid.status_code == 416 and invalid.headers["content-range"] == f"bytes */{size}"
 
 
 @pytest.mark.parametrize("name", SIGNED_IN_DENIED)

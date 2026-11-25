@@ -42,14 +42,15 @@ def comments_json(slug: str, video_id: str) -> Response:
     """The comments as data (JSON); the text is as stored and the page escapes it."""
     rows = [{"id": c.id, "at_s": c.at_s, "author": c.author, "text": c.text,
              "created_at": c.created_at.isoformat(), "edited": c.edited_at is not None,
-             "promoted": c.pointer_line is not None}
+             "promoted": c.pointer_line is not None,
+             **({"pin_x": c.pin_x, "pin_y": c.pin_y} if c.pin_x is not None else {})}
             for c in comments.list_comments(slug, video_id)]
     return JSONResponse({"comments": rows})
 
 
 @router.post("/projects/{slug}/videos/{video_id}/comments")
 def comment_create(request: Request, slug: str, video_id: str, at_s: str = Form(""),
-                   text: str = Form("")) -> Response:
+                   text: str = Form(""), pin_x: str = Form(""), pin_y: str = Form("")) -> Response:
     """A refused comment stays a 400 and stores nothing. A browser gets the video page back with
     the reason inline and its typed time and text kept (escaped); an API client gets the JSON."""
     who = who_is()
@@ -57,13 +58,13 @@ def comment_create(request: Request, slug: str, video_id: str, at_s: str = Form(
     try:
         second = comments.parse_at_s(at_s, source.duration_s if source else None)
         body = comments.clean_text(text)
+        comments.add_comment(slug, video_id, who.email, second, body, pin_x or None, pin_y or None)
     except comments.CommentError as exc:
         res = access.video_resource(slug, video_id)
         if source is None or res is None or "text/html" not in request.headers.get("accept", ""):
             raise _refused(exc) from None
-        page = render_player(who, slug, video_id, res, source, (str(exc), at_s, text))
+        page = render_player(who, slug, video_id, res, source, (str(exc), at_s, text, pin_x, pin_y))
         return HTMLResponse(page, status_code=400)
-    comments.add_comment(slug, video_id, who.email, second, body)
     return _back(slug, video_id)
 
 
