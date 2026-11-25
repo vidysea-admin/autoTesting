@@ -6,7 +6,9 @@
 Criteria: `merge-keeps-x28`, `merge-keeps-at1447`
 **Issues addressed:** none
 **Tier:** L (whole-range floor, see Route) - the resolution itself routes to no floor
-dual-trigger: none on the resolution (`tick.mjs --route --plan` on the resolution files). The whole-range line fires `student-data`, `auth-secrets`, `prod-write` only on master's own files (projects/pathlynks*, auth/*, schema/*), already checked on master; the crawl-depth side's own dual PASS stands (qa/verdicts/crawl-depth.md, crawl-depth.b.md). A small checker is the ask.
+**Dual check:** required
+dual-trigger: prod-write src/autotester/schema/crawl.py:205
+**Dual-check note (conductor, 2026-11-25):** `tick.mjs --route 79c6a86e..HEAD` (the git merge base) fires prod-write on crawl-depth's own schema files (schema/crawl.py, crawl_summary.py, screen_graph.py). Coordinator A showed they are byte-identical to the dual-passed 32c15ffb and that the resolution's own hunks route null. Rule .8-3 still makes a fired prod-write route with no dual a dispatch blocker, and neither maker nor checker may lower it, so a blind coordinator B is dispatched. A human may waive it instead; none has. The route tool's lack of a merge-aware base is a PROPOSED-ISSUE (A's P1).
 Route: `tick.mjs --route --plan src/autotester/stages/explore_return.py src/autotester/stages/explore_typing.py src/autotester/stages/explore_node.py` is the resolution restricted route; `--route 79c6a86e..HEAD` gives {"floor":"L","dual":true} from master's files only.
 **Persona walk:** skip (no screen, flow or navigation of the product UI changes)
 **Executor:** claude-opus-subagent (one maker, one branch)
