@@ -91,4 +91,5 @@ Archive probe, trimmed: status 200; flows 17; distinct_summaries 17; steps 43; o
 ## Live browser evidence
 SKIP - the visible-Chrome reopening of the 17-flow archive (plan step 5) is left to the checker; the maker did not drive a browser. Server-side render of the same archive through the real GET is C6 above. Changed paths that make this UI-touching: `src/autotester/ui/routes_learn.py`, `src/autotester/ui/routes_product_map.py`, `src/autotester/ui/theme.py`. Deployed behaviour is tracked separately from this local acceptance (plan step 5).
 
-## Status: ready-for-check
+## Status: checked-PASS
+**Close-out:** checker PASS cycle 1 (tier L by citation of the D-159-authorized protected test changes; route floor null, one checker) on code af031f46, verdict qa/verdicts/review-learned-workflows.md (Retry: 3). Evidence: 19 passed on the three review test files; C6 and C4b falsified red for the right reason, then restored; archive probe green on af031f46 and red on the C6 copy; Mode D browser shows 17 distinct closed flows, flow_1d01473fcd20 step 2 labelled University Selection, 0 console errors. Earlier BLOCKED-PROCESS verdicts (suite-lock waits, no cycle burned) are kept as .r1-1, .r1-2, .r1-3. PROPOSED-ISSUE P1-P4 (all low) are left for the ledger fold. 2026-11-25.
