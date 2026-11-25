@@ -11,7 +11,6 @@ Contract: qa/contracts/explore.md X3, X4 (the replay chain is bounded).
 
 from __future__ import annotations
 
-import contextlib
 import time
 from typing import TYPE_CHECKING
 
@@ -131,10 +130,12 @@ def _landed(rt: ExploreRuntime, node: ScreenNode, timeout_ms: int = RETURN_SETTL
 
 def _landed_on(rt: ExploreRuntime) -> str:
     """X28(c)(7): the templated path and screen id of the page the browser is on (no page text)."""
-    with contextlib.suppress(Exception):
+    try:
         here = node_from(observe(rt.session), rt.crawl.id, rt.project.slug, 0)
-        return f"landed on {here.url_template} (screen {here.id})"
-    return "landed page not observable"
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash is not "not observable"
+        return "landed page not observable"
+    return f"landed on {here.url_template} (screen {here.id})"
 
 
 def _dismiss_control(elements: list[ElementRef]) -> ElementRef | None:
@@ -160,7 +161,8 @@ def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
         if rt.overlay_pressed:
             return False
         obs = observe(rt.session)
-    except Exception:
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
         return False  # a page that cannot be observed is reported by the ladder's own rungs
     here = node_from(obs, rt.crawl.id, rt.project.slug, node.depth)
     if here.id == node.id or here.url_template != node.url_template:
@@ -185,6 +187,7 @@ def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
                     f"{OVERLAY_CLOSED}: {exc}")
         return False
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         reason = f"{OVERLAY_CLOSED}: {type(exc).__name__}: {exc}"
         record_edge(rt, node, el, Action.CLICK, EdgeOutcome.ERRORED, reason,
                     error_class=type(exc).__name__)

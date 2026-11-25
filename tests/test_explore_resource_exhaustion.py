@@ -176,7 +176,7 @@ def test_return_to_and_recover_do_not_swallow_resource_exhaustion(
     fail_on: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(explore_return, "_matches", lambda *_a, **_k: False)
-    node = SimpleNamespace(url_example="https://app.test/here", depth=0, id="n1")
+    node = SimpleNamespace(url_example="https://app.test/here", depth=0, id="n1", elements=[])
     with pytest.raises(MemoryError):
         explore_return.return_to(_return_rt(fail_on), node)  # type: ignore[arg-type]
 

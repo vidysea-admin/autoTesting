@@ -89,8 +89,7 @@ def record_edge(rt: ExploreRuntime, node: ScreenNode, el: ElementRef, action: Ac
 
 
 def drain(rt: ExploreRuntime, node_id: str) -> bool:
-    """Fold the observer's buffer into issues and noise. Returns True when the
-    dialog circuit breaker has tripped for this node (X8)."""
+    """Fold the observer's buffer into issues and noise; True when the dialog breaker tripped."""
     console, failed, dialogs, _popups = rt.observer.drain()
     tripped = any(rt.breaker.record(node_id, event) for event in dialogs)
     for line in console:
@@ -141,8 +140,7 @@ def heartbeat(rt: ExploreRuntime) -> None:
 
 
 def _perform(rt: ExploreRuntime, el: ElementRef) -> Action:
-    """Do the thing: navigate a safe link by URL, otherwise click. Returns the
-    `Action` performed so the edge records it truthfully."""
+    """Do the thing: navigate a safe link by URL, else click. Returns the `Action` performed."""
     if el.role == "link" and el.href:
         rt.session.goto(urljoin(rt.session.current_url(), el.href))
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
