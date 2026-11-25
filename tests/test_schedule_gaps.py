@@ -11,6 +11,9 @@ from pathlib import Path
 import pytest
 from schedule_fakes import daily, make_deps, utc
 
+from autotester.schema.case import Case
+from autotester.schema.enums import Action, CaseClass, CaseKind
+from autotester.schema.flowspec import Step
 from autotester.schema.project import Project
 from autotester.schema.run_queue import QueueEntry
 from autotester.schema.schedule import CredentialState, SlotOutcome, SlotRecord
@@ -174,7 +177,9 @@ def test_an_absent_queue_file_is_still_an_idle_queue(
 def test_dry_run_refuses_a_production_project_without_a_human_approval(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _save(tmp_path, production=True)
+    _save(tmp_path, production=True).add_case(Case(  # TS8(f): the preview needs a case to ask for
+        project="demo", flow_id="f", kind=CaseKind.BEST, case_class=CaseClass.HAPPY, title="t",
+        steps=[Step(order=0, action=Action.CLICK, target="#go")]))
     monkeypatch.setattr(schedule_wiring, "refusal_for", lambda *_: None)
     monkeypatch.setattr(schedule_wiring, "auth_disabled", lambda: True)
     report = tick_all(NOW, root=tmp_path, queue=NullQueue(), dry_run=True)

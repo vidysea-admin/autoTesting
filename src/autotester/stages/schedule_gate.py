@@ -4,23 +4,39 @@
 target. `credential_gate` is the `TickDeps.gate` the tick asks before it touches the queue: it
 returns a refusal sentence (state value first, never a credential value) or None. It runs in
 ADDITION to the owner's rights (HO24), so no role skips it (AU15). Only a provisioned state
-reaches `covering_approval`, which mints or reuses the signed audit row; every refused state
+reaches the approval check, which mints or reuses the signed audit row; every refused state
 writes nothing.
+
+TS8: the approval check asks for exactly what the manual launcher asks for over the same case
+set (`run_gates.require_live_case_approval`, `live_case_request`); the dry-run preview asks the
+same request read-only. A short limit or a project with no case is a `GateRefused` (recorded
+`refused`); a missing credential or approval stays a plain `str` (`blocked_no_credentials`).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from autotester.browser.secrets import SecretStore, _host_matches, host_of
-from autotester.core.consent import ApprovalRequired
-from autotester.schema.crawl import CrawlBounds
+from autotester.core.consent import ApprovalRequired, require_project_approval
+from autotester.schema.case import Case
 from autotester.schema.enums import ApprovalKind
 from autotester.schema.project import Project
-from autotester.schema.schedule import CredentialState
-from autotester.stages.explore_consent import covering_approval, signing_key_available
+from autotester.schema.schedule import CredentialState, GateRefused
+from autotester.stages.explore_consent import signing_key_available
+from autotester.stages.run_gates import (
+    LaunchRefused,
+    live_case_request,
+    planned_cases,
+    require_declared_values,
+    require_live_case_approval,
+)
 from autotester.stages.scheduler import Slot
 from autotester.store.project_store import ProjectStore
+
+NO_CASES = "no_cases: this project has no cases to run; add or restore a case first"
+_SHORT = re.compile(r"(actions|probes|wall clock) (\d+(?:\.\d+)?)s? > approved (\d+(?:\.\d+)?)s?")
 
 _SAYS = {
     CredentialState.NO_SECRETREF:
@@ -63,17 +79,66 @@ def refusal_for(project: Project, store: ProjectStore,
     return None
 
 
-def credential_gate(project: Project, store: ProjectStore, bounds: CrawlBounds | None = None,
-                    secrets: SecretStore | None = None) -> Callable[[Slot], str | None]:
-    """The `TickDeps.gate` for one project. `bounds` are the run's brakes (the approval's own)."""
-    def gate(slot: Slot) -> str | None:
-        refusal = refusal_for(project, store, secrets)
-        if refusal is not None:
-            return refusal
-        try:
-            covering_approval(project, store, bounds or CrawlBounds(),
-                              kind=ApprovalKind.LIVE_CASE, secrets=secrets)
-        except ApprovalRequired as exc:
-            return f"approval_required: {exc}"
+def limits_refusal(reason: str) -> GateRefused | None:
+    """TS8(b): the covering rows' own shortfall lines ("actions N > approved M", `core.consent`)
+    turned into one sentence naming each limit that fell short and by how much (against the
+    widest row that lists it). None when the refusal is not a limits shortfall."""
+    best: dict[str, tuple[float, float]] = {}
+    for name, need, got in _SHORT.findall(reason):
+        best[name] = (float(need), max(float(got), best.get(name, (0.0, 0.0))[1]))
+    if not best:
         return None
+    unit = {"wall clock": "s"}
+    parts = [f"{name} needs {need:.10g}{unit.get(name, '')}, approved {got:.10g}"
+             f"{unit.get(name, '')} (short by {need - got:.10g}{unit.get(name, '')})"
+             for name, (need, got) in best.items()]
+    return GateRefused("refused: the approved limits are below what this project's cases need: "
+                       + "; ".join(parts))
+
+
+def _preview_cover(project: Project, store: ProjectStore, cases: list[Case]) -> None:
+    """Read-only twin of the real check: the same request against the signed rows, nothing
+    minted. Only a production project is checked: any other is covered by a row the real check
+    mints to size (D-068)."""
+    if not project.production:
+        return
+    bounds, probes = live_case_request(cases)
+    try:
+        require_project_approval(
+            store.list_approvals(), project=project, kind=ApprovalKind.LIVE_CASE,
+            target=project.base_url, actions=bounds.max_actions, probes=probes,
+            wall_clock_s=bounds.wall_clock_s)
+    except ApprovalRequired as exc:
+        raise LaunchRefused(403, str(exc)) from exc
+
+
+def request_refusal(project: Project, store: ProjectStore, secrets: SecretStore | None = None,
+                    *, read_only: bool = False) -> str | None:
+    """TS8: the approval step of a scheduled run, after the credential state is provisioned.
+    The case set, account keys and request are the manual launcher's (`prepare_run`); the real
+    check calls its `require_live_case_approval`, `read_only` (the preview) only reads the rows."""
+    cases = planned_cases(store)
+    if not cases:
+        return GateRefused(NO_CASES)
+    secrets = secrets or SecretStore.load(project, store.paths.env_file, strict=False)
+    try:
+        keys = require_declared_values(project, secrets, project.slug, cases)
+        if read_only:
+            _preview_cover(project, store, cases)
+        else:
+            require_live_case_approval(project, store, cases, secrets, keys)
+    except LaunchRefused as exc:
+        if exc.status != 403:  # a referenced credential has no value: TS5's own state
+            return f"{CredentialState.SECRETREF_WITHOUT_VALUE.value}: {exc.reason}"
+        short = limits_refusal(exc.reason)
+        return short or "approval_required: " + (exc.reason.splitlines()[0] if read_only
+                                                 else exc.reason)
+    return None
+
+
+def credential_gate(project: Project, store: ProjectStore, secrets: SecretStore | None = None,
+                    ) -> Callable[[Slot], str | None]:
+    """The `TickDeps.gate` for one project. The request is the case set's, never a constant."""
+    def gate(slot: Slot) -> str | None:
+        return refusal_for(project, store, secrets) or request_refusal(project, store, secrets)
     return gate

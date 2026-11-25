@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from autotester.schema.schedule import (
+    GateRefused,
     ScheduleConfig,
     ScheduleMode,
     SchedulerHealth,
@@ -160,8 +161,9 @@ def _fire(project: str, slot: Slot, intended: SlotOutcome, now: datetime, deps: 
                            detail=deps.scrub(denied)[:500])
         refusal = deps.gate(slot)  # before any queue or run work: a refusal leaves no trace
         if refusal is not None:
-            return _record(slot, project, now, SlotOutcome.BLOCKED_NO_CREDENTIALS,
-                           detail=deps.scrub(refusal)[:500])
+            kind = (SlotOutcome.REFUSED if isinstance(refusal, GateRefused)  # TS8: limits, no cases
+                    else SlotOutcome.BLOCKED_NO_CREDENTIALS)
+            return _record(slot, project, now, kind, detail=deps.scrub(refusal)[:500])
         blocker = blocking_entry(snapshot, project)
         if blocker is not None:
             return _record(slot, project, now, SlotOutcome.SKIPPED_OVERLAP,
