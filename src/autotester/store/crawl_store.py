@@ -12,6 +12,7 @@ from autotester.schema.crawl_summary import CrawlSummary
 from autotester.schema.run import Evidence
 from autotester.schema.screen_graph import (
     CrawlFrontier,
+    FormRecord,
     FormValueCache,
     ScreenEdge,
     ScreenNode,
@@ -118,6 +119,13 @@ class CrawlStoreMixin:
         except ValueError:
             return {}
         return dict(cache.entries) if cache else {}
+
+    def add_form(self, record: FormRecord) -> None:
+        """X28(b)(6): one row per form the crawl typed into, `forms.jsonl` beside `edges.jsonl`."""
+        append_jsonl(self.paths.crawl_dir(record.crawl_id) / "forms.jsonl", record)
+
+    def list_forms(self, crawl_id: str) -> list[FormRecord]:
+        return read_jsonl(self.paths.crawl_dir(crawl_id) / "forms.jsonl", FormRecord)
 
     def add_typed_value(self, record: TypedValueRecord) -> None:
         """X20(e): one post-guard typed value, a jsonl beside `edges.jsonl`."""

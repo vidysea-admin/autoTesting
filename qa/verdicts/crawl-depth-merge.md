@@ -1,0 +1,46 @@
+# Verdict - crawl-depth-merge (Mode A, single checker, tier L)
+
+Date: 2026-11-25. Cycle checked: 0. Policy-Version: proportional-verification/2026-11-22.19 (manifest pin, judged under it).
+Bound: worktree wt-crawl-depth, head 5d036184 (manifest commit), code 383f9747, merge 5ab3410d (parents 32c15ffb crawl-depth, 79c6a86e master). Base from git: `git merge-base HEAD master` = 79c6a86e.
+Checkpoint: qa/checkpoints/crawl-depth-merge.md (identities, falsification table).
+
+## Check plan (step 0)
+Signals: logic/exception-handling changed in stages (affected tests + falsification floor); no UI/rendered output, no prompt, no data artifact, no live portal, no security/hooks/config file in the unit's hunks. Persona walk: skip is correct (no screen or flow changes). No coordinator fan-out (one check type). Tier L (see ROUTE RULING). Checks run: step 4c diff scope; merge-resolution preservation of both sides; 383f9747 read; the two test edits ruled; CD, AT, EX sets (own runs, no reuse); ruff; doctor; 5 falsifications in copies.
+
+## ROUTE RULING (.19-2 recompute, my own runs)
+- `tick.mjs --route 79c6a86e..HEAD` (base from git): `floor L, dual true`, rule prod-write on src/autotester/schema/crawl.py, crawl_summary.py, screen_graph.py. These are crawl-depth's OWN X28 schema files, not master's: the manifest line "only on master's own files" is wrong for this base.
+- `--route 32c15ffb..HEAD`: `floor L, dual true` (student-data, auth-secrets, prod-write, contracts) on MASTER's own files (projects/pathlynks*, auth/*, schema/video_share.py, qa/contracts/*).
+- `--route 5ab3410d..HEAD` and `--route --plan` on all six files of this unit's hunks (explore_return.py, explore_typing.py, explore_node.py, both test files, docs/SNAPSHOT.md): `floor null, dual false`.
+- Every file that fires is byte-identical to the already-checked side: `git diff 32c15ffb HEAD -- schema/crawl.py crawl_summary.py screen_graph.py` empty (these had the dual PASS qa/verdicts/crawl-depth.md and crawl-depth.b.md, trigger schema/crawl.py:285); `git diff 79c6a86e HEAD` empty for the master-fired files (identical to master tip). The merge adds no new unchecked hunk to any trigger path.
+- Line check: every line master added since a42eaf0e (72 files) is present in HEAD except 5 lines that are the intended renames (`_crashed_error`->`crashed_error` in `_recover`, the ALLOWED key, two generated SNAPSHOT lines); every line crawl-depth added since a42eaf0e (31 files) is present except the 4 lines 383f9747 rewrote (contextlib import, suppress, one bare `except Exception:`, the `_recover` condition). Script: scratchpad chk_lines.py.
+- RULING: the git-range outputs are the union of two already-checked branches, not this unit's hunks (step 4c: "judge only this unit's hunks"). The unit's own hunks route null. I check at tier L (floor null raised by me: the AST-guard test file is edited, and exception handling in the crawl path changes) with ONE checker, and rule that no new dual check is required. I read .19-2 literally as "dual:true with no `Dual check: required` line = blocker"; the literal range reading would send 100+ unmodified, already dual-passed files to a third dual. PROPOSED-ISSUE P1 asks the maker/human to confirm this reading and to add a merge-aware base to `--route`. If Umesh rules the literal reading, this PASS does not stand and a dual is required.
+
+## Judgements
+1. Conflict resolution keeps both sides. `git show --cc 5ab3410d`: hunk 1 import union (NavigationRefused, check_destination, Action, EdgeOutcome, IssueKind, is_resource_exhaustion, raise_if_exhausted, plus explore_runtime helpers); hunk 2 `_recover` raises on `crashed_error or is_resource_exhaustion or (closed_error and browser_is_dead)`; hunk 3 `_attempt -> ScreenEdge` with `return _type_one(...)` / `return record_edge(...)` and `raise_if_exhausted(exc)` first in the except. Falsified both ways (m1 crawl-depth side, m2/m3 master side): each side's removal goes red. `browser_is_dead` body moved to explore_runtime.py:~226 is identical to master's.
+2. 383f9747 (explore_return.py:136, 165, 190): `_landed_on` suppress -> try/except with `raise_if_exhausted(exc)` first, ordinary errors still return "landed page not observable"; both `_close_overlay` handlers guard first. `explore_node.py` change is two docstrings folded to one line each (file 300 lines), nothing else. No deletion beyond those; all files are in the manifest's What changed (SNAPSHOT.md is generated). `_close_overlay` 49 lines, doctor clean.
+3. Test edits. (a) tests/test_explore_exhaustion_sites.py ALLOWED key `explore_return.py`->`explore_runtime.py` for `browser_is_dead`: ruled NOT a weakening. Same function, byte-identical body moved by crawl-depth, same reason text, entry count unchanged, no assertion, GUARDED_FILES or glob changed; the stale-entry assertion stays live (the old key would fail it) and the guard still reddens on an unguarded handler (m4, m5). It edits a guard's allowlist, so it keeps the unit at L and I justify it here. Not a protected change in the "deleted/weakened assertion, lowered threshold, skip/xfail, qa/contracts or conftest" sense. (b) tests/test_explore_resource_exhaustion.py:179 stub `elements=[]`: ruled a fixture completion, not protected: `return_to` now reads `node.elements` through `_close_overlay`, a real ScreenNode has it; `pytest.raises(MemoryError)` unchanged; the test still reaches `go_back/settle/goto` and passes (74 AT passed).
+4. Scope: no unexplained removal, no file outside What changed.
+
+## Criteria
+- merge-keeps-x28: MET. CD set 90 passed (756 s, own run); m1 red 32 failed (first names: test_submit_is_pressed_once_right_after_typing_with_the_values_in_it, test_the_submit_edge_carries_the_mark_and_no_other_edge_does: the submit-after-typing assertions).
+- merge-keeps-at1447: MET. AT set 74 passed; EX neighbours 47 passed; m2 red (test_recover_does_not_swallow_resource_exhaustion + the AST guard), m3 red (test_fill_raising_memory_error_aborts_the_crawl, test_select_option_raising_memory_error_aborts_the_crawl + AST guard), m4 and m5 red (exactly the AST guard test_every_broad_handler_is_guarded_or_listed, the assertion named for it); AST guard `test_every_broad_handler_is_guarded_or_listed` covers the crawl-depth handlers (it caught the two unguarded ones before 383f9747 per the manifest, and m4/m5 here).
+
+## Lints and low findings
+`tick.mjs --lint-manifest`: exit 0, WARN stage-log-missing (no `crawl-depth-merge` row in qa/stage-log.jsonl). ruff clean, doctor clean.
+PROPOSED-ISSUE: {"type":"process","sev":"low","title":"P1 route.mjs --route has no merge-aware base: on a merge unit the git-derived range is the union of two already-checked branches and prints dual true; manifest claim 'only master's own files' is true only for base 32c15ffb, for the git base 79c6a86e the fired files are crawl-depth's schema files","fix":"maker records Dual check: no with a merge-union waiver citing qa/verdicts/crawl-depth.md and .b.md; Umesh confirms the reading"}
+PROPOSED-ISSUE: {"type":"process","sev":"low","title":"P2 stage-log row missing for crawl-depth-merge (WARN stage-log-missing)"}
+PROPOSED-ISSUE: {"type":"process","sev":"low","title":"P3 suite_lock.py run has no --slots flag (dispatches that pass it are rejected); checker used the exclusive form and waited 2.5 min on another holder"}
+PROPOSED-ISSUE: {"type":"low","sev":"low","title":"P4 maker bundle3.out records only the start commit; no input blobs, config or runtime identity, so it cannot be reused under .8-2 (all sets rerun, ~21 min)"}
+
+VERDICT: PASS
+SCOREBOARD: 2/2 criteria met, 0/0 invariants named by the manifest (core-invariants not touched by the unit's hunks)
+TIER: L (floor null on the unit's hunks, raised by me: guard-test allowlist edit and exception handling in src/autotester/stages/explore_return.py:136,165,190); dual: not required, ruling above
+FAILURES: none
+CAPABILITY-COVERAGE: 5/5 falsification rows reproduced in copies (2 floor, 3 guidance)
+LIVE-BROWSER: not-applicable (no UI paths changed; the CD set drives Chromium on 127.0.0.1 as test evidence)
+ISSUES-WRITTEN: none (PROPOSED-ISSUE lines above, no ledger write)
+EXECUTOR: claude-opus-subagent (checker: claude-sonnet-subagent)
+EXPLANATION: The merge keeps both sides of all three hunks and 383f9747 only adds `raise_if_exhausted` first in handlers that swallowed MemoryError; ordinary-error behaviour is unchanged. Both test edits are fixture/allowlist-key adjustments that weaken no assertion. PASS rests on the route ruling that the dual-firing paths are byte-identical to already dual-passed content; P1 flags it for confirmation.
+Metrics: start=2026-11-25T16:30:49+05:30 end=2026-11-25T17:33:00+05:30 wall_min=46 agent_min=unavailable blocked_min=15 suite_runs=0 repeat_runs=0 mutations=5 cycle=0 resumes=0 tokens=unavailable policy=proportional-verification/2026-11-22.19 check_s=3730 mutants=3 defects_unit=0 defects_6c=0
+slow: unit tests (wall passed the 45 min L target by about 1 min after 15 min of lock waits; all mandatory evidence was complete before that; the names re-run was the last step)
+slow-detail: unit tests (CD set 12.6 min, AT+EX 5 min, falsification copies 6 min, serialized under one exclusive lock hold)

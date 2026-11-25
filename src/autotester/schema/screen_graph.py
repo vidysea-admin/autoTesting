@@ -77,6 +77,21 @@ class ElementRef(BaseModel):
         "`nameOf` falls back to the `value` attribute / a textarea's text), so a model prompt "
         "must not carry it (X19(c)). In memory only (exclude=True): never persisted",
     )
+    overlay: bool = Field(
+        default=False, exclude=True,
+        description="X28(c): inside an element with role dialog/alertdialog or aria-modal=true. "
+        "In memory only (exclude=True): never persisted, so nodes.jsonl is unchanged",
+    )
+    chrome: bool = Field(
+        default=False, exclude=True,
+        description="X28(a): inside a header, nav or aside element or a banner / navigation / "
+        "complementary landmark. In memory only (exclude=True): never persisted",
+    )
+    form_ix: int = Field(
+        default=-1, exclude=True,
+        description="X28(b): index of the enclosing <form> in document.forms, -1 = in no form. "
+        "In memory only (exclude=True): never persisted",
+    )
 
 
 class ApiCall(BaseModel):
@@ -156,6 +171,10 @@ class ScreenEdge(Artifact):
         default=None,
         description="for an `errored` edge: the exception class name (e.g. 'TimeoutError') or "
         "'ReturnLost'; `reason` then holds its redacted, single-line, bounded message",
+    )
+    is_submit: bool | None = Field(
+        default=None, description="X28(b)(4): True on an edge that pressed a form's submit; None "
+        "(omitted from disk) on every other edge and on a graph written before it",
     )
 
     def model_post_init(self, _context: object) -> None:
@@ -252,3 +271,29 @@ class TypedValueRecord(BaseModel):
     selector: str
     action: Action
     value: str
+
+
+class SharedSkip(BaseModel):
+    """X28(a)(7): a shared page-chrome control not pressed again, and where it WAS pressed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    node_id: str
+    selector: str
+    name: str = ""
+    pressed_on: str
+
+
+class FormRecord(BaseModel):
+    """X28(b)(6): one `forms.jsonl` row per form typed into. Not submitted -> exactly one `reason`:
+    no_submit_control | submit_unavailable | refused:<rule> | deferred_destructive | bound:<name>
+    | lost_screen | off_domain."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    crawl_id: str
+    node_id: str
+    fields_typed: int
+    submitted: bool
+    submit_edge: str | None = None
+    reason: str | None = None

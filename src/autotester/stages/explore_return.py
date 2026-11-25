@@ -15,10 +15,15 @@ import time
 from typing import TYPE_CHECKING
 
 from autotester.browser.observe import observe
+from autotester.browser.session import NavigationRefused, check_destination
 from autotester.core.host_memory import is_resource_exhaustion, raise_if_exhausted
+from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, ScreenNode
-from autotester.stages import explore_replay
+from autotester.stages import crawl_coverage, explore_replay, explore_runtime
 from autotester.stages import explore_summary as persisted
+from autotester.stages.crawl_coverage import OVERLAY_CLOSED
+from autotester.stages.explore_runtime import browser_is_dead, closed_error, crashed_error
+from autotester.stages.explore_safety import deny_reason, link_is_safe, normalise_label
 from autotester.stages.screen_identity import is_layout_toggle, node_from
 
 if TYPE_CHECKING:
@@ -47,6 +52,10 @@ common case (already matches) still returns immediately; bounded so X4
 still holds -- this is a ceiling, not a retry without one."""
 
 _RETURN_POLL_S = 0.15
+
+_DISMISS_NAMES = frozenset({"skip", "skip tour", "skip the tour", "close", "close tour",
+                            "close dialog", "dismiss", "dismiss tour"})
+"""X28(c)(2): the WHOLE folded name must equal one of these ("Skip to main content" is not)."""
 
 
 def _matches(rt: ExploreRuntime, node: ScreenNode,
@@ -79,6 +88,8 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
     `_replay_discovery` is the way back to such a screen.
     """
     rt.return_error = None  # never report a previous node's cause as this one's
+    if depth == 0:
+        rt.overlay_pressed = rt.return_moved = False  # X28(c)(3): one close press per return
     # AT-335 follow-up: at the terminal depth the replay rung bails at once, so
     # a poll after back/goto only delays that bail -- check once, no window.
     window_ms = 0 if depth >= MAX_REPLAY_DEPTH else RETURN_SETTLE_TOLERANCE_MS
@@ -86,19 +97,22 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
         if (rt.session.current_url() == node.url_example
                 and _fingerprint(rt, node.depth) == node.id):
             return True
+        rt.return_moved = True  # X28(b)(2): past this a close, reload or replay may drop typing
+        if _close_overlay(rt, node):  # X28(c): same page, overlay open
+            return True
         rt.session.go_back()
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
-        if _matches(rt, node, window_ms):
+        if _landed(rt, node, window_ms):
             return True
         rt.session.goto(node.url_example)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
-        if _matches(rt, node, window_ms):
+        if _landed(rt, node, window_ms):
             return True
         replay_failed = _replay_discovery(rt, node, depth)
         if replay_failed is None:
             return True
-        rt.return_error = ("back and the node URL both landed on a different screen; "
-                           f"replaying the action that discovered it: {replay_failed}")
+        rt.return_error = (f"{_landed_on(rt)}; back and the node URL both landed on a different "
+                           f"screen; replaying the action that discovered it: {replay_failed}")
         _recover(rt)
         return False
     except Exception as exc:
@@ -106,6 +120,82 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
         rt.return_error = f"{type(exc).__name__}: {exc}"
         _recover(rt)
         return False
+
+
+def _landed(rt: ExploreRuntime, node: ScreenNode, timeout_ms: int = RETURN_SETTLE_TOLERANCE_MS
+            ) -> bool:
+    """On `node` now, or after the one overlay close this return may make."""
+    return _matches(rt, node, timeout_ms) or _close_overlay(rt, node)
+
+
+def _landed_on(rt: ExploreRuntime) -> str:
+    """X28(c)(7): the templated path and screen id of the page the browser is on (no page text)."""
+    try:
+        here = node_from(observe(rt.session), rt.crawl.id, rt.project.slug, 0)
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash is not "not observable"
+        return "landed page not observable"
+    return f"landed on {here.url_template} (screen {here.id})"
+
+
+def _dismiss_control(elements: list[ElementRef]) -> ElementRef | None:
+    """X28(c)(2): the first usable control inside an overlay whose WHOLE folded name is a word."""
+    for el in elements:
+        if el.overlay and crawl_coverage.is_candidate(el) and (
+                normalise_label(el.name).casefold() in _DISMISS_NAMES):
+            return el
+    return None
+
+
+def _close_overlay(rt: ExploreRuntime, node: ScreenNode) -> bool:
+    """X28(c): on `node`'s page (same templated path) with an overlay open and the signature not
+    matching: press ONE dismiss control, once per `return_to`; True only on a FULL id match (X3).
+    The usual refusals (a policy deny, an off-domain link), bound check and host re-check apply;
+    one action, none of the cap. A node that is itself an overlay state closes nothing (X28(c)(4)),
+    and the press is drained like any action (its console and network lines are its own)."""
+    from autotester.stages.explore_node import add_issue, drain, record_edge  # lazy: imports us
+
+    if any(e.overlay for e in node.elements):  # X28(c)(4): the tour's own state stays as it is
+        return False
+    try:
+        if rt.overlay_pressed:
+            return False
+        obs = observe(rt.session)
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26
+        return False  # a page that cannot be observed is reported by the ladder's own rungs
+    here = node_from(obs, rt.crawl.id, rt.project.slug, node.depth)
+    if here.id == node.id or here.url_template != node.url_template:
+        return False
+    el = _dismiss_control(obs.elements)  # only an overlay's own control; a veil-covered one is
+    if el is None or explore_runtime.stop_reason(rt):  # not a candidate (is_candidate)
+        return False
+    if deny_reason(el, rt.policy, page=node.url_template + node.title,
+                   destroy_ctx=getattr(rt.session, "destroy_ctx", None)) is not None or (
+            el.href and not link_is_safe(el, rt.project, rt.session.current_url())):
+        return False
+    rt.overlay_pressed = True
+    rt.frontier.spend_action()
+    try:
+        rt.session.click(el.selector)
+        rt.session.settle(timeout_ms=rt.bounds.settle_ms)
+        check_destination(rt.project, rt.session.current_url())  # X7
+        drain(rt, node.id)
+    except NavigationRefused as exc:
+        add_issue(rt, node.id, IssueKind.NAVIGATION, str(exc))
+        record_edge(rt, node, el, Action.CLICK, EdgeOutcome.OFF_DOMAIN_REFUSED,
+                    f"{OVERLAY_CLOSED}: {exc}")
+        return False
+    except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
+        reason = f"{OVERLAY_CLOSED}: {type(exc).__name__}: {exc}"
+        record_edge(rt, node, el, Action.CLICK, EdgeOutcome.ERRORED, reason,
+                    error_class=type(exc).__name__)
+        return False
+    ok = _matches(rt, node)
+    record_edge(rt, node, el, Action.CLICK, EdgeOutcome.SAME_SCREEN, OVERLAY_CLOSED,
+                node.id if ok else None)  # a near match is not this screen
+    return ok
 
 
 def _replay_discovery(rt: ExploreRuntime, node: ScreenNode, depth: int) -> str | None:
@@ -141,7 +231,7 @@ def _replay_discovery(rt: ExploreRuntime, node: ScreenNode, depth: int) -> str |
         return failed
     # AT-335: arrival is confirmed by the bounded poll, not a single sample --
     # a replayed edge is exactly the slow path the tolerance was measured for.
-    if _matches(rt, node):
+    if _landed(rt, node):
         return None
     return f"re-performing {edge.name or edge.target!r} landed on a different screen"
 
@@ -180,29 +270,6 @@ def _fingerprint(rt: ExploreRuntime, depth: int) -> str:
     return node_from(observe(rt.session), rt.crawl.id, rt.project.slug, depth).id
 
 
-def _closed_error(exc: BaseException) -> bool:
-    """Whether `exc` LOOKS like Playwright's closed-target error: the trigger to look, not proof."""
-    return ("has been closed" in str(exc)
-            or any(c.__name__ == "TargetClosedError" for c in type(exc).__mro__))
-
-
-def _crashed_error(exc: BaseException) -> bool:
-    """A renderer that crashed (OOM-killed: "Page crashed" / "Target crashed"). Unlike a closed
-    page, `is_closed()` stays False, and every later call on that page raises again: proof."""
-    return "Page crashed" in str(exc) or "Target crashed" in str(exc)
-
-
-def browser_is_dead(session: object) -> bool:
-    """X24 (D-136): whether the crawl session's main page is really closed. A closed popup or
-    secondary tab leaves it alive; a probe that itself fails is dead. Only the page is probed:
-    `BrowserSession.start` makes a persistent context, whose `.browser` is always None."""
-    page = getattr(session, "_page", None)
-    try:
-        return page is None or bool(getattr(page, "is_closed", lambda: False)())
-    except Exception:
-        return True
-
-
 def _recover(rt: ExploreRuntime) -> None:
     """Last resort: put the browser back on the base URL. A failure here is
     the most serious thing that can happen mid-crawl — every screen visited
@@ -215,8 +282,8 @@ def _recover(rt: ExploreRuntime) -> None:
         rt.session.goto(rt.project.base_url)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
     except Exception as exc:
-        if (_crashed_error(exc) or is_resource_exhaustion(exc)  # X24, X26
-                or (_closed_error(exc) and browser_is_dead(rt.session))):
+        if (crashed_error(exc) or is_resource_exhaustion(exc)  # X24, X26
+                or (closed_error(exc) and browser_is_dead(rt.session))):
             raise
         rt.return_error = (f"{rt.return_error or 'return failed'}; recovery to "
                            f"{rt.project.base_url} also failed — "

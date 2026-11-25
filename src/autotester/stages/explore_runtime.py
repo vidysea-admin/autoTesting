@@ -15,6 +15,8 @@ inside `_bootstrap_login`, so `explore.md` X1's verify grep is unaffected.
 NOT a schema model, for the reason the original docstring gave: it duplicates
 no persisted shape (C1). Nothing here reaches disk except through the `Crawl`
 envelope and the JSONL the store writes.
+X24's three closed-or-crashed-browser probes (`closed_error`, `crashed_error`,
+`browser_is_dead`) live here too: moved from `explore_return.py` at its cap (D-141).
 """
 
 from __future__ import annotations
@@ -30,7 +32,13 @@ from autotester.core import host_memory
 from autotester.schema.crawl import Crawl, CrawlBounds, SafetyPolicy
 from autotester.schema.enums import TraversalStrategy
 from autotester.schema.project import Project
-from autotester.schema.screen_graph import CrawlFrontier, ElementRef, ScreenEdge, ScreenNode
+from autotester.schema.screen_graph import (
+    CrawlFrontier,
+    ElementRef,
+    ScreenEdge,
+    ScreenNode,
+    SharedSkip,
+)
 from autotester.stages import network_capture
 from autotester.stages.explore_incremental import PersonaIndex
 from autotester.stages.explore_safety import DialogBreaker
@@ -114,6 +122,17 @@ class ExploreRuntime:
     """(node id, selector) -> the layout toggle whose press made that control visible, so
     `explore_return.press_revealer` re-presses it first (a reload hides it)."""
 
+    overlay_pressed: bool = False
+    """X28(c)(3): a close press was made during the current `return_to` (reset when it starts)."""
+    return_moved: bool = False  # the last `return_to` did more than match the page as it was
+    chrome_tried: dict[tuple[str, str, str], str] = field(default_factory=dict)
+    """X28(a): shared-control key -> the screen id where it was tried (pressed, typed or parked)."""
+    shared_skips: list[SharedSkip] = field(default_factory=list)
+    """X28(a)(7): every appearance of a shared control that was not pressed again."""
+    pressed_submits: set[tuple[str, str]] = field(default_factory=set)
+    """X28(b): (node id, selector) of a submit already pressed right after typing, so the click
+    loop does not press it a second time."""
+
     def take_responses(self, node_id: str | None) -> None:
         """Drain the observer. Everything joins `net_log`; the XHR/fetch subset is
         attributed to `node_id` (None: logged only, attributed to no screen)."""
@@ -186,3 +205,26 @@ def close_on_low_memory(rt: ExploreRuntime) -> None:
     if rt.stop_reason == "low_memory":
         with contextlib.suppress(Exception):
             rt.session.close()
+
+
+def closed_error(exc: BaseException) -> bool:
+    """Whether `exc` LOOKS like Playwright's closed-target error: the trigger to look, not proof."""
+    return ("has been closed" in str(exc)
+            or any(c.__name__ == "TargetClosedError" for c in type(exc).__mro__))
+
+
+def crashed_error(exc: BaseException) -> bool:
+    """A renderer that crashed (OOM-killed: "Page crashed" / "Target crashed"). Unlike a closed
+    page, `is_closed()` stays False, and every later call on that page raises again: proof."""
+    return "Page crashed" in str(exc) or "Target crashed" in str(exc)
+
+
+def browser_is_dead(session: object) -> bool:
+    """X24 (D-136): whether the crawl session's main page is really closed. A closed popup or
+    secondary tab leaves it alive; a probe that itself fails is dead. Only the page is probed:
+    `BrowserSession.start` makes a persistent context, whose `.browser` is always None."""
+    page = getattr(session, "_page", None)
+    try:
+        return page is None or bool(getattr(page, "is_closed", lambda: False)())
+    except Exception:
+        return True

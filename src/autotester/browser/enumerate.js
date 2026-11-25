@@ -1,7 +1,8 @@
 // Enumerate interactive elements on the current page. Loaded by
 // browser/observe.py via page.evaluate(). Returns an array of
 // {role, name, selector, enabled, visible, obscured, href, is_form_submit, in_row,
-// target_blank, tag, type, field_label, placeholder, maxlength, options, name_is_value} objects, one per interactive element found.
+// target_blank, tag, type, field_label, placeholder, maxlength, options, name_is_value, overlay,
+// chrome, form_ix} objects, one per interactive element found.
 //
 // Selector priority: data-testid > a stable (non-generated-looking) #id >
 // [aria-label] > a role+name locator with an nth index > an xpath fallback.
@@ -159,7 +160,11 @@
     const key = `${role}|${name}`;
     const nth = seen.get(key) || 0;
     seen.set(key, nth + 1);
-    if (name) return `role=${role}[name="${name}"] >> nth=${nth}`;
+    // A <select>'s name is its option texts (nameOf), not its accessible name (a label), so a
+    // role+name locator never finds it: it falls through to the xpath fallback below.
+    if (name && el.tagName.toLowerCase() !== "select") {
+      return `role=${role}[name="${name}"] >> nth=${nth}`;
+    }
     // last resort: an xpath by tag + index among same-tag siblings
     let path = "";
     let node = el;
@@ -210,6 +215,50 @@
     return !(ref && ref.innerText);
   }
 
+  // X28: page chrome (header / nav / aside, or the matching ARIA landmark) and the identity of the
+  // enclosing <form> (-1 = none). Both are in-memory only on the Python side. A form's id is given
+  // the first time it is seen and kept for the life of the page, in a registry the page cannot
+  // enumerate: its place in document.forms would shift when a form is inserted earlier (a cookie
+  // form that appears after typing), and the crawl would press the wrong form's submit.
+  const CHROME = 'header, nav, aside, [role="banner"], [role="navigation"], ' +
+    '[role="complementary"]';
+  function formIndex(el) {
+    const form = el.form || el.closest("form");
+    if (!form) return -1;
+    if (!window.__autotesterForms) {
+      Object.defineProperty(window, "__autotesterForms", { value: { ids: new WeakMap(), next: 0 } });
+    }
+    const reg = window.__autotesterForms;
+    if (!reg.ids.has(form)) reg.ids.set(form, reg.next++);
+    return reg.ids.get(form);
+  }
+
+  // X28(c)(1): an overlay that carries no dialog markup, a full-page veil that covers the screen's
+  // own controls. Narrowest reading: an element (or an ancestor of the control) that is fixed or
+  // absolute, spans the whole viewport, and has a control of the page that is not inside it under
+  // it at that control's centre. A full-page app shell holds every control, so it covers none.
+  const veils = new Map();
+  function isVeil(node, all) {
+    if (!veils.has(node)) {
+      const pos = window.getComputedStyle(node).position;
+      const r = node.getBoundingClientRect();
+      const full = (pos === "fixed" || pos === "absolute") && r.left <= 0 && r.top <= 0 &&
+        r.right >= window.innerWidth && r.bottom >= window.innerHeight;
+      veils.set(node, full && all.some((el) => !node.contains(el) && isObscured(el) &&
+        node.contains(document.elementFromPoint(
+          el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2,
+          el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2))));
+    }
+    return veils.get(node);
+  }
+  function inVeil(el, all) {
+    for (let n = el; n && n !== document.body && n !== document.documentElement;
+      n = n.parentElement) {
+      if (isVeil(n, all)) return true;
+    }
+    return false;
+  }
+
   const SELECTOR = "a, button, input, select, textarea, [onclick], [tabindex]";
   const elements = Array.from(document.querySelectorAll(SELECTOR));
   const out = [];
@@ -237,6 +286,10 @@
       maxlength: Number.isInteger(el.maxLength) && el.maxLength >= 0 ? el.maxLength : null,
       options: optionsOf(el),
       name_is_value: nameIsValue(el),
+      chrome: !!el.closest(CHROME),
+      form_ix: formIndex(el),
+      overlay: !!el.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ||
+        inVeil(el, elements),
     });
   }
   return out;

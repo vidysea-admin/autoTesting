@@ -19,6 +19,7 @@ from autotester.schema.crawl import Crawl
 from autotester.schema.crawl_summary import CrawlSummary
 from autotester.schema.enums import NodeStatus
 from autotester.stages import network_capture
+from autotester.stages.crawl_coverage import OVERLAY_CLOSED
 
 if TYPE_CHECKING:
     from autotester.stages.explore_runtime import ExploreRuntime
@@ -115,6 +116,18 @@ def _split_paths(rt: ExploreRuntime) -> tuple[list[str], list[str]]:
     return sorted(reached), sorted(rest - reached)
 
 
+def depth_fields(rt: ExploreRuntime) -> dict[str, int]:
+    """X28(d): the crawl-depth numbers, counted from what the graph holds: the skipped shared
+    appearances, the `forms.jsonl` rows, the overlay-close edges."""
+    forms = rt.store.list_forms(rt.crawl.id)
+    closed = sum(1 for e in rt.store.list_edges(rt.crawl.id)
+                 if (e.reason or "").startswith(OVERLAY_CLOSED))
+    submitted = sum(f.submitted for f in forms)
+    return {"shared_skipped": len(rt.shared_skips), "forms_filled": len(forms),
+            "forms_submitted": submitted, "forms_not_submitted": len(forms) - submitted,
+            "overlays_closed": closed}
+
+
 def write(rt: ExploreRuntime, crawl: Crawl) -> CrawlSummary:
     reached, unreached = _split_paths(rt)
     summary = CrawlSummary(
@@ -125,6 +138,7 @@ def write(rt: ExploreRuntime, crawl: Crawl) -> CrawlSummary:
         started_at=crawl.started_at, finished_at=crawl.finished_at,
         stop_reason=safe_stop_reason(crawl.stop_reason),
         screens=crawl.screens, edges=crawl.edges, actions=crawl.actions,
-        denied=crawl.denied, issues=crawl.issues, tool_failures=crawl.tool_failures)
+        denied=crawl.denied, issues=crawl.issues, tool_failures=crawl.tool_failures,
+        **depth_fields(rt))
     rt.store.save_crawl_summary(scrubbed(rt, summary))
     return summary

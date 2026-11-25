@@ -187,7 +187,7 @@ ALLOWED = {
     ("stages/explore_guidance.py", "_persona"): "reads a stored graph, no session call",
     ("stages/explore_guidance_payload.py", "href_path"): "parses a URL string, no session call",
     ("stages/explore_incremental.py", "load_index"): "loads the stored persona, no session call",
-    ("stages/explore_return.py", "browser_is_dead"): "X24 probe: a probe that fails is dead",
+    ("stages/explore_runtime.py", "browser_is_dead"): "X24 probe: a probe that fails is dead",
     ("stages/explore_typing.py", "_redactor"): "builds the redactor, no session call",
     ("stages/explore_typing.py", "_budget_s"): "reads the wall clock, no session call",
     ("browser/evidence.py", "screenshot"): "re-raises everything but the one CDP compositor race",

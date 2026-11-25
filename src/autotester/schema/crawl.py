@@ -16,6 +16,7 @@ from autotester.core.ids import content_id, run_id
 from autotester.schema.base import Artifact
 from autotester.schema.crawl_guidance import CrawlGuidance
 from autotester.schema.enums import CrawlStatus, IssueKind, TraversalStrategy, WritePolicy
+from autotester.schema.screen_graph import SharedSkip
 
 
 class DialogEvent(BaseModel):
@@ -201,6 +202,8 @@ class CrawlCoverage(BaseModel):
                     "is NOT permission coverage and every surface must say so.")
     permitted_total: int | None = None
     permitted_exercised: int | None = None
+    shared_skips: list[SharedSkip] = Field(
+        default_factory=list, description="X28(a)(7): shared page-chrome appearances not pressed")
     permitted_holes: list[CoverageHole] = Field(
         default_factory=list,
         description="V9: every PERMITTED control not exercised, each named, each with one "
@@ -249,13 +252,11 @@ class Crawl(Artifact):
     """CR1: `bfs` is byte-identical to the original FIFO frontier; `hybrid` adds a
     bounded depth-first descent per workflow under the SAME X4 bounds."""
     incremental: bool = False
-    """CR3: whether this crawl was seeded from `portal_persona.json` (a screen whose
-    stored `(key, signature)` still matches is skipped). OFF by default."""
+    """CR3: seeded from `portal_persona.json` (a screen whose stored key and signature still
+    match is skipped). OFF by default."""
     skipped_unchanged: int = 0
-    """CR3/CR5: screens skipped as unchanged. Counted APART from `screens` for the
-    same reason `tool_failures` is counted apart from `issues`: a number a human
-    reads as "screens explored" must never silently include screens nobody looked
-    at. A non-zero value here means this crawl did NOT explore the whole portal."""
+    """CR3/CR5: screens skipped as unchanged, counted APART from `screens` (a number read as
+    "screens explored" never includes screens nobody looked at); non-zero = NOT the whole portal."""
     approval_id: str | None = Field(
         default=None, description="the RunApproval whose check passed at the start gate; "
                                   "None only on a crawl recorded before this field existed")
@@ -267,8 +268,7 @@ class Crawl(Artifact):
         "which makes no model call (explore.md X4). A record written before this field was "
         "honest says 'mock' (the old schema default, not a stub judge) and reads back as None",
     )
-    guidance: CrawlGuidance | None = None
-    """G8: set only when guidance was active; `provider` then names the serving model."""
+    guidance: CrawlGuidance | None = None  # G8: set only when guidance was active
     started_at: str | None = None
     finished_at: str | None = None
     stop_reason: str | None = None
@@ -280,10 +280,13 @@ class Crawl(Artifact):
     """Problems found in the PRODUCT under test. `IssueKind.EVIDENCE` is
     deliberately excluded — see `tool_failures` (AT-120)."""
     tool_failures: int = 0
-    """Times the crawler itself failed to record something. Counted apart for
-    the same reason `noise_counts` is: a number a human reads as "bugs in my
-    product" must not silently include the tool's own failures. Kept as a
-    count rather than dropped so "we did not report it" stays auditable."""
+    """Times the crawler itself failed to record something, counted apart (like `noise_counts`)
+    so a number read as "bugs in my product" never includes the tool's own failures."""
+    shared_skipped: int = 0  # X28(d): each equals what the graph holds
+    forms_filled: int = 0
+    forms_submitted: int = 0
+    forms_not_submitted: int = 0
+    overlays_closed: int = 0
     noise_counts: list[NoiseCount] = Field(default_factory=list)
     coverage: CrawlCoverage | None = Field(
         default=None, description="V7; None on a crawl recorded before coverage existed")
@@ -293,7 +296,5 @@ class Crawl(Artifact):
         return None if value == "mock" else value
 
     heartbeat_at: str | None = None
-    """AT-483: refreshed mid-BFS by `explore_node`, alongside a fresh snapshot of the
-    progress counts above -- absent (None, and so omitted from disk by `write_json`'s
-    `exclude_none`) on every crawl.json written before this unit, which is exactly the
-    X18(d) legacy shape: nothing to compare, so it is never flagged."""
+    """AT-483: refreshed mid-BFS by `explore_node` with a fresh snapshot of the progress counts;
+    None (omitted by `exclude_none`) on a crawl.json written before it, the X18(d) legacy shape."""

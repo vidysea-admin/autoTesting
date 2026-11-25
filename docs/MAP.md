@@ -864,6 +864,8 @@
 | `SyntheticFormValues` (`schema/screen_graph.py`) | The provider's reply for one form (X19(b)): values only, never a control or a URL. |
 | `FormValueCache` (`schema/screen_graph.py`) | X20(d): the per-crawl cache of typed-value replies, written to the crawl directory. |
 | `TypedValueRecord` (`schema/screen_graph.py`) | X20(e): the post-guard value one typed edge put into one field, as kept in the crawl |
+| `SharedSkip` (`schema/screen_graph.py`) | X28(a)(7): a shared page-chrome control not pressed again, and where it WAS pressed. |
+| `FormRecord` (`schema/screen_graph.py`) | X28(b)(6): one `forms.jsonl` row per form typed into. Not submitted -> exactly one `reason`: |
 | `ScreenVisit` (`schema/screenmap.py`) | One recording that showed this screen. |
 | `MappedScreen` (`schema/screenmap.py`) | One screen folded across every recording that showed it. |
 | `Journey` (`schema/screenmap.py`) | One recording's ordered path through screens. |
