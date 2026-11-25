@@ -1,7 +1,8 @@
 # Manifest - counsellor-label (D-137 item 7: dev-new.vidysea.com is pre-production)
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 0
+**Close-out:** dual check PASS cycle 0 on code bafdb4f9: coordinator A qa/verdicts/counsellor-label.md (212 passed, both falsifications red then restored) and coordinator B qa/verdicts/counsellor-label.b.md; earlier BLOCKED-PROCESS verdicts kept as .r0-1 (2026-11-25).
 **Contract:** none (D-137 item 7 is an owner decision, not a `qa/contracts/` criterion; D-137 Changes-authorized names `projects/pathlynks-counsellor/project.json` environment label and `docs/ARCHITECTURE.md` line 66). Umesh 2026-11-14: "dev is preprod".
 Criteria: `d137-i7-label`, `d137-arch-line66`
 **Issues addressed:** none
