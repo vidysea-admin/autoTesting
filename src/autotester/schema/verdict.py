@@ -103,11 +103,11 @@ class Judgment(BaseModel):
 
     @classmethod
     def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        """The schema a judge model is given: `judge_required` fields are `required` and lose
-        their null alternative and default, so the schema says what `SKILL.md` says."""
+        """Ask models for the full score and evidence while preserving legacy parser defaults."""
         schema = super().model_json_schema(*args, **kwargs)
         props = schema.get("properties", {})
-        for name in cls.judge_required:
+        score_fields = ("criteria_met", "criteria_total", "failures", "scoreboard")
+        for name in (*cls.judge_required, *score_fields):
             prop = props.get(name)
             if prop is None:
                 continue

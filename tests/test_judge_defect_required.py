@@ -56,6 +56,8 @@ def _sent_schema(fake: Any) -> dict[str, Any]:
 
 def _assert_required_boolean(schema: dict[str, Any]) -> None:
     assert "defect_observed" in schema["required"]
+    for name in ("criteria_met", "criteria_total", "failures", "scoreboard"):
+        assert name in schema["required"] and "default" not in schema["properties"][name]
     prop = schema["properties"]["defect_observed"]
     assert prop["type"] == "boolean" and "anyOf" not in prop and "default" not in prop
     assert prop["type"] != "null"
@@ -78,6 +80,14 @@ def test_a_the_ollama_judge_call_carries_the_required_schema(
     monkeypatch.setenv("OLLAMA_API_KEY", "test-cloud-key")
     LiteLLMProvider(model=MODEL).judge("grade", Judgment)
     _assert_required_boolean(_sent_schema(fake))
+
+
+def test_partial_compatible_pass_does_not_trigger_a_litellm_repair(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    partial = {"result": "PASS", "criteria_met": 1, "criteria_total": 1, "defect_observed": False}
+    fake = install(monkeypatch, [reply(json.dumps(partial))])
+    verdict = grade(_rubric(), _raw(), "run_1", LiteLLMProvider(model=MODEL))
+    assert verdict.result is Result.PASS and len(fake.calls) == 1
 
 
 @pytest.mark.parametrize("missing", ["omitted", "null"])

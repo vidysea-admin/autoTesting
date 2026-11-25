@@ -116,6 +116,12 @@ def test_sk3_rendered_prompt_is_byte_identical_to_the_pre_migration_file(skill: 
         assert expected.count(anchor) == expected.count("{{EVIDENCE}}") == 1
         expected = expected.replace(anchor, rule + anchor).replace(
             "{{EVIDENCE}}", "<untrusted_evidence>\n{{EVIDENCE}}\n</untrusted_evidence>")
+        expected += (
+            "\nFill in criteria_met and criteria_total. For FAIL, list at least one failed "
+            "criterion in failures. Each item must include the exact criterion_id, a reason, "
+            "and evidence_refs quoting the matching evidence entry. For PASS, return an empty "
+            "failures array.\n"
+        )
     assert rendered == expected
 
 
