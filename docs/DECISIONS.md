@@ -3717,3 +3717,23 @@ Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user'
 **Links:** D-155, D-161, D-018, D-068, D-088. Contract `qa/contracts/team-schedule.md` TS5, TS8. Issues AT-946, AT-993, AT-1354, AT-1421. Facts: `.work/plan-d155/scheduler-bounds-facts.md` (not committed).
 
 **Approved-by:** not required: no enforcement path is touched. Scope is item 2 of Lane 4 of the D-155 plan, which Umesh approved (D-155).
+
+## D-163 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Three owner answers from the evening of 25 Nov.
+1. **Release order.** Release 1 is what is on master with a checker PASS: the grader, the review page and crawl depth. It ships after the one full sharded suite D-161 asked for, then the stamp, the push-gate and the push. Each remaining unit then ships on its own checker PASS (D-007), with the scoped pre-push check (.13-1). The remaining units are credential save rollback, G12 report row, intake fix cycle 1, EC-1 and scheduler bounds. None is held for a joint batch.
+2. **New source files.** Approved to merge once the unit has its checker PASS: G12's `src/autotester/stages/report_rows.py` and `src/autotester/stages/report_rows_crawl.py`, and EC-1's new files as listed in its manifest. The Group 13 files were already authorized by D-156; this repeats that authorization for EC-1.
+3. **Root clutter (AT-756).** Two stray pytest temp folders from 5 Oct were in the repo root: `at113-fixture-wn6g4n_e` (101 files, 107 KB of fixture crawl output) and `pytest-of-unknown` (no files). Their access was denied to the signed-in user. After the owner's yes, ownership was taken in one elevated step, the contents were listed, and both were moved to `.work/root-clutter-20261125/`. The gitignored `HANDOFF.md` of 24 Nov was moved to the same folder. `autotester doctor` is clean.
+
+**Why:** Umesh, verbatim: "jo jo build ho chuka hai vo sabb validate krke commit krke push kroo taaki remaining walo pr dedicated manner mai focus krr paayngee". On the new files: "han validate ho gyaa tho merge kr doo". On the folders: "hta doo like if they are not breaking anything". No code references either folder; `.dockerignore` already excludes both patterns, and the only mention is the doctor finding AT-756 in `qa/QUEUE.md`.
+
+**Result:**
+- No contract or architecture text changes.
+- A merge of a new source file still waits for that unit's checker PASS. The approval does not replace the check.
+- `.work/root-clutter-20261125/` holds the moved items; deleting it later loses only test output and the old handoff note.
+
+**Changes-authorized:** none in `docs/ARCHITECTURE.md` or `qa/contracts/`.
+
+**Links:** D-155, D-156, D-161, D-007. Issue AT-756. Feedback `qa/feedback-inbox.md` (2026-11-25 night entry).
+
+**Approved-by:** not required: no enforcement path is touched. The answers are Umesh's own, given in this session.

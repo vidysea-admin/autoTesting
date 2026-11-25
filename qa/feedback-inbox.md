@@ -6715,3 +6715,9 @@ Status: open, for /checker to fold.
 Status: open, for /checker to fold.
 
 **Status update 2026-11-25 (checker, branch `contracts/d157-fold`):** folded in part. Stop count: `explore.md` X22(h), X22(j), X29(e)(2), X30 (the maker's reading, "Suggested: 0", is recorded as accepted by D-157 and noted as such in the amendment log). Per-screen limit 25: no contract change, X28 stays. Roles: no contract change (RPT34 "not run" stands). Intake egress: intake criteria `source-adapters.md` SA10-SA18 and `review-gate.md` R6 written with NO egress-refusal criterion, as asked; the secret guard (SA15) and provider visibility (SA17) stay. Video: no contract change. AT-668: parked, nothing written.
+
+## 2026-11-25 (night) — Owner direction: ship what is validated, then focus on the rest
+
+- **Release order.** Umesh, verbatim: "jo jo build ho chuka hai vo sabb validate krke commit krke push kroo taaki remaining walo pr dedicated manner mai focus krr paayngee". Maker's reading: Release 1 is what is on master with a checker PASS (grader, review page, crawl depth). It goes out after the one full sharded suite D-161 asked for, followed by the stamp, the push-gate and the push. Each remaining unit (credential save rollback, G12 report row, intake fix cycle 1, EC-1, scheduler bounds) then ships on its own checker PASS (D-007), with the scoped pre-push check (.13-1). None is held back for a joint batch.
+
+Status: open, for /checker to fold (process direction; no contract change expected).
