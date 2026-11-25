@@ -60,6 +60,15 @@ def judge_images(judge: Provider, prompt: str, paths: list[Path], *,
         return judgment, [src for src, _ in delivered]
 
 
+def judge_failure_note(exc: Exception, secrets=None, redactor=None) -> str:
+    """AT-1423: the INCONCLUSIVE note for a judge that gave no usable answer, scrubbed of every
+    known secret value before it reaches a verdict file (the error text is provider-supplied)."""
+    text = f"{type(exc).__name__}: {exc}"
+    if redactor is not None:
+        text = redactor.scrub(text)
+    return (secrets.scrub_optional(text) if secrets is not None else text) or text
+
+
 def _cites(failure: Failure, image: Path) -> bool:
     name = image.name.lower()
     return any(name in ref.replace("\\", "/").lower() for ref in failure.evidence_refs)
