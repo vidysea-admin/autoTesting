@@ -6642,3 +6642,51 @@ Points for a ruling:
 Edge cases ruled (M56(d), (e)): V contained in a longer listed value S: V exempt, S refused, text with S refused, text with V alone accepted. S contained in V: S stays listed, so any text carrying V is refused (the exemption never drops S). Empty value: dropped as before (`if k and v`). Whitespace-only value under a public key: stays listed. Public key differing between `.env` and process environment: the `.env` value decides, the process value is untouched. Case and trailing-slash variants: exact text, so a variant under a non-public key is a different value (V stays exempt, the variant stays listed and the gate's folded match refuses accordingly).
 Facts checked against code (none contradicted, one added): `mongo_backend.py:62-70`, `mongo_routes.py:189-198`, `blobs.py:118-125`, `core/env.py:261-264` and `:289`, `browser/secrets.py:264-275`, `providers/litellm_provider.py:56-63`, `browser/profiles.py:200-224`, `store/migrate_state.py:146-155` all as the item says. Added: `ui/credential_guard.py:165` also reads the rule (through `public_values`); `tests/test_schedule_tick.py:231-239` holds a strict `xfail` pinning the `repo_redactor -> browser.profiles` lazy import, so that import must stay; and the only `src/` callers of `repo_redactor` are the two gates and their re-exports.
 Unit not built; this fold authorizes it to PASS only with its own dual checker verdicts.
+
+## 2026-11-25 — Scheduled functional test asks for wider bounds than the matching manual test
+
+T-206 observation for the T-200 scheduler owner. On serving commit `33a27f8a`, the hosted project's three proposed sign-in cases have ten steps. The credentials form derives an allowance of 13 actions and 269 seconds. For exactly these case shapes, the manual launcher's production check requests 10 actions and 215 seconds. The scheduler's preview production check requests zero of each, while its real pre-enqueue check requests 200 actions and 600 seconds. A row sized by the form therefore falls short at the scheduled check even when it covers the manual one.
+
+Measured by observing calls to the real production approval checker in an isolated local project with the same case shapes, a loopback URL and an empty approval store. Every path refused the unsigned request. This measurement created no signature or queue entry. [Numerical comparison](../.work/t206-hosted-delivery/.work/functional-qa-review/scheduled-grant-bound-comparison.json)
+
+Acceptance evidence needed from the scheduler owner includes the manual, preview and real scheduled paths for the same approved functional case set, a refusal on insufficient limits, and a refusal when the case set changes beyond the signed scope. The worker must recheck the signed row when it starts.
+
+## 2026-11-25 — Registered student briefing cannot reach review from text or document intake
+
+T-206 observation for the SA7 teaching caller. On the served source revision 33a27f8a, the normal onboarding route accepted the same student briefing as text and as a document. In two isolated projects the operator command selected learn mode for each. Pasted text failed with “has no path to watch” and the document was sent to a video provider. Neither reached MODEL. A separate visible Chrome registration showed both rows on Sources, zero learning buttons on those rows and “Nothing learned yet” on the FlowSpec page.
+
+The existing dedicated document stage reached a local text model. On this briefing qwen3:8b returned “learned” with zero screens and zero flows. Granite 3.3 proposed two document-cited screens and one subject-selection flow, with no selected value or populated expected-result checks. Human adjudication must compare each claim to the student demo. Preserve partial outcomes and show the reviewer the action, expected behavior and source locator. The serving project has no stored FlowSpec or signed run approvals at 02:28 IST.
+
+Evidence in .work/visible-validation-20261124/student-teaching-results.json and .work/visible-validation-20261124/student-intake-chrome-1qhly3v9/browser-check.json. First independent caller-plan review and its amendment are under .work/student-document-learning/.work/. The review returned REVISE. Functional implementation and hosted proof remain open.
+
+T-206 functional acceptance observation from two fresh, signed-in local Chrome sessions on serving source 33a27f8a. Creating a FlowSpec from a complete archived read-only Pathlynks crawl produced the same unsigned 21-screen, 17-flow draft both times. The normal FlowSpec page displayed two distinct combinations of flow name and step count for all 17 journeys. Nine rows matched the University Selection row exactly. Its row had no link to steps or evidence. The stored step cites the observed University Selection click and checks the route. Across all 43 proposed steps, none checks text or a control.
+
+The regular merge left all 17 flows without a kind and the Generate button unavailable. Calling the existing reconciliation stage separately with the archived nodes enabled generation. It grouped seven different final route patterns together under each of two names. No product or human acceptance is inferred from that classification. Evidence and route-level review material in .work/visible-validation-20261124/archived-crawl-visible-review.json and pathlynks-student-navigation-review.md. The hosted store is empty for crawl and run envelopes. Keep the source-backed classification, review usability and current hosted acceptance separate when triaging this evidence.
+
+## 2026-11-25 — Owner direction: crawl stop rule, mail check, deferred benchmarks (D-155)
+
+Source: Umesh in chat, 2026-11-25, verbatim. Authorizing entry: D-155.
+
+**Crawl stop rule** (for `qa/contracts/explore.md`; the shipped defaults in `schema/crawl.py:66-69` are 30 screens, 200 actions, 600 s, depth 6, and `stop_after_no_new` defaults to 0 = off):
+> "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss"
+
+Maker's reading, for the checker to rule on: the start form defaults to no screen, action, depth or time limit; the crawl stops when N actions in a row find nothing new (proposed N = 50); the only other stops are the Stop button, the approval expiring and the memory guard. The memory guard reads Linux `MemAvailable` on Cloud Run (`core/host_memory.py:47`); whether that reflects the container limit is unverified.
+
+**Low memory on the server:**
+> "systme mai low memory ho skti hai but server mai push ho jayega aur vha testing hogi tho vhaa low memory nhihogi naa , croudrun wale live mai right"
+
+**Mail (T-212):**
+> "मेल भेज देगा वो यहाँ से ... GWS क्रेडेंशियल है क्लॉड कोड के पास, तो वो यहाँ से वैलिडेट करके उसे अपडेट कर देगा बाद में कि मेल आ गई थी या नहीं आई थी। ... ऑटो टेस्टिंग वाले को, मेल चला गया उसे बस वो देखना है ना, रिसिपिएंट की डिटेल्स तो कभी मिल ही नहीं पाएगी उसे"
+
+Maker's reading: AutoTester's criterion is "the send is recorded as sent"; delivery is checked afterwards outside the product. No IMAP reader is built.
+
+**Harness login (T-169):**
+> "pathlynks k credentisla user ne diya hai that means we have to run, thats it, ye over engineering kyuu?"
+
+**CEO benchmark (T-218) and blind testing (T-136):**
+> "सीईओ ने जो भी निकाला था वो सारे रूल्स ग्रेजुअली मैं दे दूंगा, बट पॉइंट ये है कि अभी उसको बेंचमार्क मत बनाओ। ... जो अकाउंट्स ऑलरेडी प्रोवाइडेड है पहले उसमें टेस्टिंग करो, बाद के नेक्स्ट अकाउंट मैं बाद में दूंगा। ... ब्लाइंड टेस्टिंग बाद में कर लूँगा।"
+
+**Priorities:**
+> "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
+
+**Status:** open, for `/checker` to fold (explore stop rule; T-212 criterion; Group 12 and error-tracking contracts).

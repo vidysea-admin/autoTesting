@@ -3434,3 +3434,124 @@ No enforcement path.
 **Links:** D-007, D-142, D-143
 
 **Approved-by:** Umesh (chat 2026-11-23: "A", in reply to the two routes A, the scoped re-check, and B, a third full suite).
+
+## D-145 | 2026-11-24 | type: session | status: ACTIVE
+
+**What:** Recorded the current hosted AutoTesting acceptance for Pathlynks. The QA account opened its assigned project and the Test and Schedule pages. The live project showed three videos, seven cases, no FlowSpec and no prior run. On the serving commit, saving the report-email preference returned HTTP 409. The second independent review of the proposed local scheduled inbox change returned REVISE. The proposal response is available for inspection.
+
+**Why:** A successful build, an enabled Test button and a completed case in project history each leave different parts of the user's end-to-end journey unverified. The hosted, desktop and isolated fixture results need separate evidence.
+
+**Result:** Revision `vidysea-autotesting-00100-zvg` served 100 percent of traffic at commit `33a27f8a`. A scoped independent review passed two proposed local Mongo-backed fixes for saving the preference and displaying each saved case verdict. An ordinary visible Chromium fixture passed login and home on the healthy build, then failed login and passed home on the faulty build. A fresh application process reopened the evidence and both report downloads from disposable MongoDB. The scheduler produced a completed local report accessible in project history but missing from My reports. New hosted manual and scheduled runs, completed-run email and the independent human benchmark are open. Six stored student BFS runs with terminal records exercised 13 of 39 route templates. T-206 remains pending. This entry records findings and conveys no release or production approval.
+
+**Links:** T-200, T-201, T-206, T-136, T-169, T-218. Workspace evidence in `.work/visible-validation-20261124/VALIDATION.md` and `.work/t206-hosted-delivery/.work/functional-qa-review/` includes the scoped code verdict, HTML and Excel reports, scheduled inbox plan verdict and response. Production per-run decision in `qa/gates/t206-approval-reuse.md`.
+
+## D-146 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Restored the three registered redacted Pathlynks walkthroughs into the existing hosted AutoTesting GridFS store. Updated the V1 source path under the reviewed single-source activation procedure. V2 and V3 have verified stored bytes and retain their original source paths pending V1 acceptance.
+
+**Why:** The operator asked to find Navnit V1, preserve original uploads and verify a reviewer's ability to play, seek, expand and attach comments to specific frames. The source row and the ability to stream the recording were checked separately.
+
+**Result:** The signed-in reviewer page returned 200. Eleven bounded requests to the original V1 media URL returned the complete 45,156,035-byte original with matching SHA-256. Cloud Run reported that the normal playback response was too large and returned 500. The isolated media transport and player candidate played the 1,066.1-second original in visible Chrome. A reviewer expanded the player from 851 to 1,136 pixels, saved a frame pin at 48.625 seconds, and reopened the same comment after reload. Full and open-ended responses carried the original bytes through chunked transfer. Small ranged responses preserved their lengths and offsets. Live deployment, V1 acceptance, remaining two source activations, manual and scheduled run receipts, email and human benchmark are still pending.
+
+**Links:** T-206. Workspace evidence in .work/visible-validation-20261124/VALIDATION.md, .work/t206-hosted-delivery/.work/functional-qa-review/hosted-ranges-src_714ef4cdbce4.json and .work/pathlynks-review-player/.work/actual-v1-chrome-and-transport.json.
+
+## D-147 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Recorded independent local acceptance of the large-video streaming and spatial-comment repair, the actual hosted Pathlynks case scope, and one V1-derived draft workflow for human review.
+
+**Why:** A count of registered cases does not establish coverage of service allocation. A successful run inside the production Linux image also leaves the existing Cloud Run service on its previously deployed code until release.
+
+**Result:** Google Cloud Build dc2c7b4b-2262-4ac1-b154-8ea5c1b9cb7d verified the hashes of all 13 changed files and passed all 37 selected tests on the deployed Linux image. The independent checker reconstructed the candidate and returned PASS for integrated local behavior. Local commit 8e8de95057f3a2253eada1913f6c8284975d6c7d contains that verified tree. The release push gate exited 1 with no matching combined integration stamp. The hosted project has three proposed sign-in cases and four retired cases, manual scheduling, zero signed approvals, and no saved FlowSpec. The separate local V1 draft fs_7d1af0898094 contains two screens and two timestamped steps. Its unsigned status was verified in visible Chrome.
+
+**Links:** T-206. Local evidence in .work/visible-validation-20261124/VALIDATION.md, .work/pathlynks-review-player/.work/integrated-v1-acceptance-verdict.md, and .work/t206-hosted-delivery/.work/functional-qa-review/hosted-functional-prerequisites.json.
+
+## D-148 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Exercised the student-service selection seen at 55 to 56 seconds in Navnit V1 against a synthetic local fixture using the source commit served by Cloud Run.
+
+**Why:** The stored hosted Pathlynks cases cover sign-in. The V1 draft gave a falsifiable navigation expectation beyond sign-in with a corresponding opening-page control.
+
+**Result:** In headed Chromium on commit 33a27f8a, the normal executor and configured grader returned PASS, PASS on the correct build and FAIL, PASS on the changed button destination. The failed run recorded the missing student-setup heading. The two cited screenshots matched the bytes embedded in the failed case section of the portable HTML report. Both reports decoded five screenshots in a fresh visible Chrome session. The text-only qwen3:8b configuration could not grade these screenshots. The hosted project still has zero signed approvals and zero recorded scheduled runs. This fixture establishes one detected regression. A hosted run and an independent human comparison remain open.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md and .work/t206-hosted-delivery/.work/functional-qa-review/v1-frame-draft/serving-services-85pxdf6z/report-readback.json.
+
+## D-149 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened the original redacted V1 for Umesh in a signed-in local video review window and verified the mail configuration on the active hosted revision.
+
+**Why:** Umesh needed to place comments directly on a readable video frame and reopen each note at its timestamp. Cogniv asked which AutoTesting variables the team still needed.
+
+**Result:** Playback advanced on the 17:46 original in visible Chrome. Expansion increased the player width from 851 to 1,136 pixels. Closing and reopening Chrome preserved one spatial comment on the setup heading at 56 seconds. Its reviewer window uses local storage. Cloud Run revision 00100-zvg still served all traffic. Its SMTP settings passed the serving parser with STARTTLS and its public origin matched the hosted address. Saving a hosted report preference returned HTTP 409 in the signed-in test. No report email was sent. The local video fix awaits the combined release check.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md, .work/visible-validation-20261124/serving-report-email-config.json and .work/pathlynks-review-player/.work/umesh-v1-video-review/browser-check.json.
+
+## D-150 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Used a student-facing Pathlynks demonstration to check the text and document intake path on the AutoTesting source served by Cloud Run. Added a shared dashboard exercise to the independent benchmark brief.
+
+**Why:** The restored developer videos showed a different host and role. The school demonstration supplies observable expectations for a student dashboard and subject-based career recommendations. Visible registration alone cannot establish that the tool learned those expectations.
+
+**Result:** The signed-in form registered text and document sources, but the operator command sent both into video ingestion and wrote no canonical review. A separate visible Chrome trial showed two registered source rows without a learning action and an empty review page. Direct text-stage checks on the brief found that qwen3:8b reported learned with zero screens and flows, and granite3.3:8b produced two screens with no populated expected-result checks. The first independent SA7 caller-plan review returned REVISE. A revised same-lineage plan is prepared. The hosted Pathlynks project still has no FlowSpec or signed approvals and uses manual scheduling. The document's release match and the human comparison remain open.
+
+**Links:** T-206, D-099, D-148, D-149. See .work/visible-validation-20261124/student-teaching-results.json, .work/visible-validation-20261124/student-intake-chrome-1qhly3v9/browser-check.json and .work/student-document-learning/.work/student-intake-plan-verdict.md.
+
+## D-151 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Tested the student university-search dialog in visible Chrome using the checked-out Pathlynks component and compiled stylesheet, isolated data and the AutoTester executor from serving commit 33a27f8a. Recounted recorded BFS visits and clicks for the same route.
+
+**Why:** Reaching University Selection does not demonstrate that a student can open the manual search. The accepted portal case waited for a field. A second case explicitly checked the field inside the expected dialog.
+
+**Result:** Five of six completed BFS runs reached the route. Across 14 recorded states there was no matching click and no observed search input. One queued state in a partial run exposed the chooser but recorded no outgoing action. In local Chrome the portal-authored case produced PASS, INCONCLUSIVE, PASS on the original, wrong-dialog and restored components. With an explicit scoped field assertion the same three builds produced PASS, FAIL, PASS under one rubric and one judge model. The failure report contained three screenshots including both cited files, verified by digest. A hidden field with a visible duplicate and a wrong dialog with a visible duplicate both failed the native executor. The delayed correct field passed. An earlier unstyled fixture produced a spurious icon finding and was retained separately. Hosted release, suite coverage, manual and scheduled run receipts, report email and the human benchmark remain open. The independent plan review requested changes to the proposed authoring repair. No product patch was released.
+
+**Links:** T-206, D-148, D-150. See .work/visible-validation-20261124/student-university-action-evidence.json, .work/visible-validation-20261124/student-university-scoped-result.json, .work/visible-validation-20261124/student-university-report-verification.json and .work/functional-wait-observation/.work/student-regression-plan-verdict.md.
+
+## D-152 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Compared the live AutoTesting store with the Pathlynks crawl archive and exercised the normal Create a FlowSpec and review pages in two local Chrome sessions on serving source 33a27f8a.
+
+**Why:** The hosted project had no reviewed workflow. Existing crawl evidence could support a reviewer if the service had the artifacts and the user could identify the underlying actions.
+
+**Result:** The verified serving database held no Pathlynks crawl or run envelopes, no FlowSpec and zero signed approvals. Its three benchmark files matched the local copies and contained no human trial. The complete 30 September read-only archive regenerated one unsigned draft with 21 screens and 17 workflows. Across 43 steps the generated expectations contained no visible-text or DOM checks. The FlowSpec page showed two distinguishable rows by name and length. Nine looked identical to the university workflow. The standalone reconciliation stage enabled generation while grouping seven distinct final route patterns together in each name group. Two scoped merge and reconciliation tests passed with one deprecation warning. The current hosted trial, report email and human comparison remain pending.
+
+**Links:** T-206, D-150, D-151. See .work/visible-validation-20261124/hosted-crawl-review-inventory.json, archived-crawl-visible-review.json and pathlynks-student-navigation-review.md in the same directory.
+
+## D-153 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened a dedicated worktree at serving revision source 33a27f8a for the review-page usability issue measured in D-152 and submitted an implementation plan to an independent checker.
+
+**Why:** The student university workflow shared its visible name and length with eight other entries. A reviewer needs to connect each click to its own source screen, expected result and evidence before signing.
+
+**Result:** The checker returned REVISE. The amended plan binds the dashboard click, university-selection URL expectation and observed edge to step 2. The following step must state that it has no expected result. A position in stored order distinguishes otherwise identical summaries whose private identifiers were withheld. A second same-lineage packet was prepared. The two current normal review-page tests passed with two warnings. Implementation, independent final verification and deployment remain pending. The AutoTesting-only Cogniv reply remains an unsent draft. The work mailbox could not be refreshed in this check.
+
+**Links:** T-206, D-152. See .work/review-learned-workflows/.work/review-plan-prior-verdict.md, .work/review-learned-workflows/.work/review-plan-revised.md and .work/visible-validation-20261124/learned-workflow-repair-status.json.
+
+## D-154 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Measured the deployed-source and crawl-depth BFS against the same 12-route loopback inventory in a visible browser. Implemented the local reviewer display for an archived Pathlynks workflow and verified normal sign-in, navigation and step evidence. Retained the local single-commit video player bundle for the existing release process.
+
+**Why:** The owner asked to ship tested work and establish complete scraping coverage. The historic Pathlynks crawl, the synthetic fixture and the actual hosted project answer different questions. Rendering a link name against the archived recording of a click exposed a mismatch that the original test missed.
+
+**Result:** On source 33a27f8a all 11 reachable navigation routes were entered; the form refusal was named. At the 240-second setting the crawl stopped on time; at 480 it exhausted its queue. The 6b067f0c candidate exhausted the same inventory at the 240-second setting. The local review page distinguished 17 flows, rendered 43 ordered steps, showed the cited University Selection click and preserved the unsigned canonical draft. The review-page tests recorded 14 passes and scoped Ruff passed. The player, storage, grader and master push gates refused their candidate trees, and Cloud Run CLI reauthentication is pending. Hosted Pathlynks coverage, signed runs and email acceptance remain open.
+
+**Links:** T-206; .work/visible-validation-20261124/VALIDATION.md; .work/visible-validation-20261124/visible-inventory-bfs-480s.json; .work/visible-validation-20261124/visible-inventory-bfs-candidate-240s.json; .work/visible-validation-20261124/learned-workflows-archive-after-build.json; .work/visible-validation-20261124/validated-player-8e8de950.bundle
+
+## D-155 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh approved a scoped plan in chat on 2026-11-25 ("build plan keeping all these along with the priority", then approval of the plan text). The plan's goal, with the two Pathlynks accounts already provided (counsellor and user), on the live Cloud Run site:
+1. **BFS crawl end to end.** No screen cap and no time cap; the crawl stops only when nothing new is being found. Umesh, verbatim: "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss" (restates D-134). It ends with no screen unreached, or each leftover named with its reason.
+2. **Proper reporting.** The Group 12 report plan approved in D-137 item 6, built now.
+3. **Every visible error tracked:** DOM, frontend and backend. Umesh, verbatim: "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
+
+Owner direction recorded with it:
+- **T-218 (CEO benchmark) deferred.** Umesh, verbatim: "अभी उसको बेंचमार्क मत बनाओ। मैं तो रेफरेंस के लिए दे रहा था" and "जो अकाउंट्स ऑलरेडी प्रोवाइडेड है पहले उसमें टेस्टिंग करो, बाद के नेक्स्ट अकाउंट मैं बाद में दूंगा।" The CEO's findings arrive later as rules.
+- **T-136 (blind human comparison) deferred.** Umesh, verbatim: "ब्लाइंड टेस्टिंग बाद में कर लूँगा।"
+- **T-212 live leg changed.** AutoTester does not read a mailbox (no IMAP keys). It shows that the mail was sent; afterwards Claude Code checks arrival through the `gws` CLI and records the result. Umesh, verbatim: "मेल चला गया उसे बस वो देखना है ना" and "GWS क्रेडेंशियल है क्लॉड कोड के पास, तो वो यहाँ से वैलिडेट करके उसे अपडेट कर देगा बाद में कि मेल आ गई थी या नहीं आई थी।" Each mailbox read still gets a dry run and its own yes.
+- **T-169 harness login is not a separate build.** Umesh, verbatim: "pathlynks k credentisla user ne diya hai that means we have to run, thats it, ye over engineering kyuu?" A harness login is used only if the acceptance script needs one; it lives in the repo-root `.env` or the Settings page, never in a repo file.
+
+**Why:** Nothing has closed since 20 Oct. Live serves `33a27f8a` while local master is 53 commits ahead, no Pathlynks crawl has ended with an empty frontier (best: 10 of 39 student screens), Group 12 was approved and never built, and case runs attach no page observer, so console and network errors are captured on crawls only.
+
+**Result:** Work runs in waves through the normal maker/checker flow, at most 4 builders at once, one release per wave, push to `origin master` after each checker PASS (D-007). The backlog pause in `qa/.paused` stays; the units of this plan are approved scoped work. Scope freeze: new asks go to `qa/feedback-inbox.md` and wait until this goal is met. Not authorized by this entry: the Cloud Run setting change (timeout, CPU, memory, instances) and any read of Umesh's mailbox; each gets a dry run and its own yes. `/checker` amends `qa/contracts/explore.md` for the stop rule (no default screen, action, depth or time limit; stop after N actions with nothing new) before the crawl units are judged. Code files are authorized per unit by D-141, D-142, D-137 item 6 or a later entry; this entry authorizes none.
+
+**Links:** T-136, T-169, T-206, T-212, T-218, D-007, D-134, D-137, D-141, D-142. Plan: C:/Users/Lenovo/.claude/plans/check-waht-all-have-swift-pudding-of-49d53413-507c-4ce4-a104-6d4d79c36a96.md
+
+**Approved-by:** Umesh (chat 2026-11-25, plan approved; verbatim quotes above)
