@@ -3434,3 +3434,242 @@ No enforcement path.
 **Links:** D-007, D-142, D-143
 
 **Approved-by:** Umesh (chat 2026-11-23: "A", in reply to the two routes A, the scoped re-check, and B, a third full suite).
+
+## D-145 | 2026-11-24 | type: session | status: ACTIVE
+
+**What:** Recorded the current hosted AutoTesting acceptance for Pathlynks. The QA account opened its assigned project and the Test and Schedule pages. The live project showed three videos, seven cases, no FlowSpec and no prior run. On the serving commit, saving the report-email preference returned HTTP 409. The second independent review of the proposed local scheduled inbox change returned REVISE. The proposal response is available for inspection.
+
+**Why:** A successful build, an enabled Test button and a completed case in project history each leave different parts of the user's end-to-end journey unverified. The hosted, desktop and isolated fixture results need separate evidence.
+
+**Result:** Revision `vidysea-autotesting-00100-zvg` served 100 percent of traffic at commit `33a27f8a`. A scoped independent review passed two proposed local Mongo-backed fixes for saving the preference and displaying each saved case verdict. An ordinary visible Chromium fixture passed login and home on the healthy build, then failed login and passed home on the faulty build. A fresh application process reopened the evidence and both report downloads from disposable MongoDB. The scheduler produced a completed local report accessible in project history but missing from My reports. New hosted manual and scheduled runs, completed-run email and the independent human benchmark are open. Six stored student BFS runs with terminal records exercised 13 of 39 route templates. T-206 remains pending. This entry records findings and conveys no release or production approval.
+
+**Links:** T-200, T-201, T-206, T-136, T-169, T-218. Workspace evidence in `.work/visible-validation-20261124/VALIDATION.md` and `.work/t206-hosted-delivery/.work/functional-qa-review/` includes the scoped code verdict, HTML and Excel reports, scheduled inbox plan verdict and response. Production per-run decision in `qa/gates/t206-approval-reuse.md`.
+
+## D-146 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Restored the three registered redacted Pathlynks walkthroughs into the existing hosted AutoTesting GridFS store. Updated the V1 source path under the reviewed single-source activation procedure. V2 and V3 have verified stored bytes and retain their original source paths pending V1 acceptance.
+
+**Why:** The operator asked to find Navnit V1, preserve original uploads and verify a reviewer's ability to play, seek, expand and attach comments to specific frames. The source row and the ability to stream the recording were checked separately.
+
+**Result:** The signed-in reviewer page returned 200. Eleven bounded requests to the original V1 media URL returned the complete 45,156,035-byte original with matching SHA-256. Cloud Run reported that the normal playback response was too large and returned 500. The isolated media transport and player candidate played the 1,066.1-second original in visible Chrome. A reviewer expanded the player from 851 to 1,136 pixels, saved a frame pin at 48.625 seconds, and reopened the same comment after reload. Full and open-ended responses carried the original bytes through chunked transfer. Small ranged responses preserved their lengths and offsets. Live deployment, V1 acceptance, remaining two source activations, manual and scheduled run receipts, email and human benchmark are still pending.
+
+**Links:** T-206. Workspace evidence in .work/visible-validation-20261124/VALIDATION.md, .work/t206-hosted-delivery/.work/functional-qa-review/hosted-ranges-src_714ef4cdbce4.json and .work/pathlynks-review-player/.work/actual-v1-chrome-and-transport.json.
+
+## D-147 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Recorded independent local acceptance of the large-video streaming and spatial-comment repair, the actual hosted Pathlynks case scope, and one V1-derived draft workflow for human review.
+
+**Why:** A count of registered cases does not establish coverage of service allocation. A successful run inside the production Linux image also leaves the existing Cloud Run service on its previously deployed code until release.
+
+**Result:** Google Cloud Build dc2c7b4b-2262-4ac1-b154-8ea5c1b9cb7d verified the hashes of all 13 changed files and passed all 37 selected tests on the deployed Linux image. The independent checker reconstructed the candidate and returned PASS for integrated local behavior. Local commit 8e8de95057f3a2253eada1913f6c8284975d6c7d contains that verified tree. The release push gate exited 1 with no matching combined integration stamp. The hosted project has three proposed sign-in cases and four retired cases, manual scheduling, zero signed approvals, and no saved FlowSpec. The separate local V1 draft fs_7d1af0898094 contains two screens and two timestamped steps. Its unsigned status was verified in visible Chrome.
+
+**Links:** T-206. Local evidence in .work/visible-validation-20261124/VALIDATION.md, .work/pathlynks-review-player/.work/integrated-v1-acceptance-verdict.md, and .work/t206-hosted-delivery/.work/functional-qa-review/hosted-functional-prerequisites.json.
+
+## D-148 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Exercised the student-service selection seen at 55 to 56 seconds in Navnit V1 against a synthetic local fixture using the source commit served by Cloud Run.
+
+**Why:** The stored hosted Pathlynks cases cover sign-in. The V1 draft gave a falsifiable navigation expectation beyond sign-in with a corresponding opening-page control.
+
+**Result:** In headed Chromium on commit 33a27f8a, the normal executor and configured grader returned PASS, PASS on the correct build and FAIL, PASS on the changed button destination. The failed run recorded the missing student-setup heading. The two cited screenshots matched the bytes embedded in the failed case section of the portable HTML report. Both reports decoded five screenshots in a fresh visible Chrome session. The text-only qwen3:8b configuration could not grade these screenshots. The hosted project still has zero signed approvals and zero recorded scheduled runs. This fixture establishes one detected regression. A hosted run and an independent human comparison remain open.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md and .work/t206-hosted-delivery/.work/functional-qa-review/v1-frame-draft/serving-services-85pxdf6z/report-readback.json.
+
+## D-149 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened the original redacted V1 for Umesh in a signed-in local video review window and verified the mail configuration on the active hosted revision.
+
+**Why:** Umesh needed to place comments directly on a readable video frame and reopen each note at its timestamp. Cogniv asked which AutoTesting variables the team still needed.
+
+**Result:** Playback advanced on the 17:46 original in visible Chrome. Expansion increased the player width from 851 to 1,136 pixels. Closing and reopening Chrome preserved one spatial comment on the setup heading at 56 seconds. Its reviewer window uses local storage. Cloud Run revision 00100-zvg still served all traffic. Its SMTP settings passed the serving parser with STARTTLS and its public origin matched the hosted address. Saving a hosted report preference returned HTTP 409 in the signed-in test. No report email was sent. The local video fix awaits the combined release check.
+
+**Links:** T-206. See .work/visible-validation-20261124/VALIDATION.md, .work/visible-validation-20261124/serving-report-email-config.json and .work/pathlynks-review-player/.work/umesh-v1-video-review/browser-check.json.
+
+## D-150 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Used a student-facing Pathlynks demonstration to check the text and document intake path on the AutoTesting source served by Cloud Run. Added a shared dashboard exercise to the independent benchmark brief.
+
+**Why:** The restored developer videos showed a different host and role. The school demonstration supplies observable expectations for a student dashboard and subject-based career recommendations. Visible registration alone cannot establish that the tool learned those expectations.
+
+**Result:** The signed-in form registered text and document sources, but the operator command sent both into video ingestion and wrote no canonical review. A separate visible Chrome trial showed two registered source rows without a learning action and an empty review page. Direct text-stage checks on the brief found that qwen3:8b reported learned with zero screens and flows, and granite3.3:8b produced two screens with no populated expected-result checks. The first independent SA7 caller-plan review returned REVISE. A revised same-lineage plan is prepared. The hosted Pathlynks project still has no FlowSpec or signed approvals and uses manual scheduling. The document's release match and the human comparison remain open.
+
+**Links:** T-206, D-099, D-148, D-149. See .work/visible-validation-20261124/student-teaching-results.json, .work/visible-validation-20261124/student-intake-chrome-1qhly3v9/browser-check.json and .work/student-document-learning/.work/student-intake-plan-verdict.md.
+
+## D-151 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Tested the student university-search dialog in visible Chrome using the checked-out Pathlynks component and compiled stylesheet, isolated data and the AutoTester executor from serving commit 33a27f8a. Recounted recorded BFS visits and clicks for the same route.
+
+**Why:** Reaching University Selection does not demonstrate that a student can open the manual search. The accepted portal case waited for a field. A second case explicitly checked the field inside the expected dialog.
+
+**Result:** Five of six completed BFS runs reached the route. Across 14 recorded states there was no matching click and no observed search input. One queued state in a partial run exposed the chooser but recorded no outgoing action. In local Chrome the portal-authored case produced PASS, INCONCLUSIVE, PASS on the original, wrong-dialog and restored components. With an explicit scoped field assertion the same three builds produced PASS, FAIL, PASS under one rubric and one judge model. The failure report contained three screenshots including both cited files, verified by digest. A hidden field with a visible duplicate and a wrong dialog with a visible duplicate both failed the native executor. The delayed correct field passed. An earlier unstyled fixture produced a spurious icon finding and was retained separately. Hosted release, suite coverage, manual and scheduled run receipts, report email and the human benchmark remain open. The independent plan review requested changes to the proposed authoring repair. No product patch was released.
+
+**Links:** T-206, D-148, D-150. See .work/visible-validation-20261124/student-university-action-evidence.json, .work/visible-validation-20261124/student-university-scoped-result.json, .work/visible-validation-20261124/student-university-report-verification.json and .work/functional-wait-observation/.work/student-regression-plan-verdict.md.
+
+## D-152 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Compared the live AutoTesting store with the Pathlynks crawl archive and exercised the normal Create a FlowSpec and review pages in two local Chrome sessions on serving source 33a27f8a.
+
+**Why:** The hosted project had no reviewed workflow. Existing crawl evidence could support a reviewer if the service had the artifacts and the user could identify the underlying actions.
+
+**Result:** The verified serving database held no Pathlynks crawl or run envelopes, no FlowSpec and zero signed approvals. Its three benchmark files matched the local copies and contained no human trial. The complete 30 September read-only archive regenerated one unsigned draft with 21 screens and 17 workflows. Across 43 steps the generated expectations contained no visible-text or DOM checks. The FlowSpec page showed two distinguishable rows by name and length. Nine looked identical to the university workflow. The standalone reconciliation stage enabled generation while grouping seven distinct final route patterns together in each name group. Two scoped merge and reconciliation tests passed with one deprecation warning. The current hosted trial, report email and human comparison remain pending.
+
+**Links:** T-206, D-150, D-151. See .work/visible-validation-20261124/hosted-crawl-review-inventory.json, archived-crawl-visible-review.json and pathlynks-student-navigation-review.md in the same directory.
+
+## D-153 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Opened a dedicated worktree at serving revision source 33a27f8a for the review-page usability issue measured in D-152 and submitted an implementation plan to an independent checker.
+
+**Why:** The student university workflow shared its visible name and length with eight other entries. A reviewer needs to connect each click to its own source screen, expected result and evidence before signing.
+
+**Result:** The checker returned REVISE. The amended plan binds the dashboard click, university-selection URL expectation and observed edge to step 2. The following step must state that it has no expected result. A position in stored order distinguishes otherwise identical summaries whose private identifiers were withheld. A second same-lineage packet was prepared. The two current normal review-page tests passed with two warnings. Implementation, independent final verification and deployment remain pending. The AutoTesting-only Cogniv reply remains an unsent draft. The work mailbox could not be refreshed in this check.
+
+**Links:** T-206, D-152. See .work/review-learned-workflows/.work/review-plan-prior-verdict.md, .work/review-learned-workflows/.work/review-plan-revised.md and .work/visible-validation-20261124/learned-workflow-repair-status.json.
+
+## D-154 | 2026-11-25 | type: session | status: ACTIVE
+
+**What:** Measured the deployed-source and crawl-depth BFS against the same 12-route loopback inventory in a visible browser. Implemented the local reviewer display for an archived Pathlynks workflow and verified normal sign-in, navigation and step evidence. Retained the local single-commit video player bundle for the existing release process.
+
+**Why:** The owner asked to ship tested work and establish complete scraping coverage. The historic Pathlynks crawl, the synthetic fixture and the actual hosted project answer different questions. Rendering a link name against the archived recording of a click exposed a mismatch that the original test missed.
+
+**Result:** On source 33a27f8a all 11 reachable navigation routes were entered; the form refusal was named. At the 240-second setting the crawl stopped on time; at 480 it exhausted its queue. The 6b067f0c candidate exhausted the same inventory at the 240-second setting. The local review page distinguished 17 flows, rendered 43 ordered steps, showed the cited University Selection click and preserved the unsigned canonical draft. The review-page tests recorded 14 passes and scoped Ruff passed. The player, storage, grader and master push gates refused their candidate trees, and Cloud Run CLI reauthentication is pending. Hosted Pathlynks coverage, signed runs and email acceptance remain open.
+
+**Links:** T-206; .work/visible-validation-20261124/VALIDATION.md; .work/visible-validation-20261124/visible-inventory-bfs-480s.json; .work/visible-validation-20261124/visible-inventory-bfs-candidate-240s.json; .work/visible-validation-20261124/learned-workflows-archive-after-build.json; .work/visible-validation-20261124/validated-player-8e8de950.bundle
+
+## D-155 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh approved a scoped plan in chat on 2026-11-25 ("build plan keeping all these along with the priority", then approval of the plan text). The plan's goal, with the two Pathlynks accounts already provided (counsellor and user), on the live Cloud Run site:
+1. **BFS crawl end to end.** No screen cap and no time cap; the crawl stops only when nothing new is being found. Umesh, verbatim: "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss" (restates D-134). It ends with no screen unreached, or each leftover named with its reason.
+2. **Proper reporting.** The Group 12 report plan approved in D-137 item 6, built now.
+3. **Every visible error tracked:** DOM, frontend and backend. Umesh, verbatim: "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।"
+
+Owner direction recorded with it:
+- **T-218 (CEO benchmark) deferred.** Umesh, verbatim: "अभी उसको बेंचमार्क मत बनाओ। मैं तो रेफरेंस के लिए दे रहा था" and "जो अकाउंट्स ऑलरेडी प्रोवाइडेड है पहले उसमें टेस्टिंग करो, बाद के नेक्स्ट अकाउंट मैं बाद में दूंगा।" The CEO's findings arrive later as rules.
+- **T-136 (blind human comparison) deferred.** Umesh, verbatim: "ब्लाइंड टेस्टिंग बाद में कर लूँगा।"
+- **T-212 live leg changed.** AutoTester does not read a mailbox (no IMAP keys). It shows that the mail was sent; afterwards Claude Code checks arrival through the `gws` CLI and records the result. Umesh, verbatim: "मेल चला गया उसे बस वो देखना है ना" and "GWS क्रेडेंशियल है क्लॉड कोड के पास, तो वो यहाँ से वैलिडेट करके उसे अपडेट कर देगा बाद में कि मेल आ गई थी या नहीं आई थी।" Each mailbox read still gets a dry run and its own yes.
+- **T-169 harness login is not a separate build.** Umesh, verbatim: "pathlynks k credentisla user ne diya hai that means we have to run, thats it, ye over engineering kyuu?" A harness login is used only if the acceptance script needs one; it lives in the repo-root `.env` or the Settings page, never in a repo file.
+
+**Why:** Nothing has closed since 20 Oct. Live serves `33a27f8a` while local master is 53 commits ahead, no Pathlynks crawl has ended with an empty frontier (best: 10 of 39 student screens), Group 12 was approved and never built, and case runs attach no page observer, so console and network errors are captured on crawls only.
+
+**Result:** Work runs in waves through the normal maker/checker flow, at most 4 builders at once, one release per wave, push to `origin master` after each checker PASS (D-007). The backlog pause in `qa/.paused` stays; the units of this plan are approved scoped work. Scope freeze: new asks go to `qa/feedback-inbox.md` and wait until this goal is met. Not authorized by this entry: the Cloud Run setting change (timeout, CPU, memory, instances) and any read of Umesh's mailbox; each gets a dry run and its own yes. `/checker` amends `qa/contracts/explore.md` for the stop rule (no default screen, action, depth or time limit; stop after N actions with nothing new) before the crawl units are judged. Code files are authorized per unit by D-141, D-142, D-137 item 6 or a later entry; this entry authorizes none.
+
+**Links:** T-136, T-169, T-206, T-212, T-218, D-007, D-134, D-137, D-141, D-142. Plan: C:/Users/Lenovo/.claude/plans/check-waht-all-have-swift-pudding-of-49d53413-507c-4ce4-a104-6d4d79c36a96.md
+
+**Approved-by:** Umesh (chat 2026-11-25, plan approved; verbatim quotes above)
+
+## D-156 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Two owner answers given in chat on 2026-11-25, in reply to questions the maker put to him under D-155.
+1. **New files for Group 13 (error capture): approved.** The maker showed nine new source files and the reason for them. The observation files they would otherwise go into are at 288 to 299 lines against the 300-line rule, so splitting them creates a new file either way. Umesh, verbatim: "go for it". The files are listed under Changes-authorized.
+2. **T-217 live leg: done the same way as T-212.** Umesh picked the option shown to him, verbatim: "T-212 jaisa abhi: AutoTester signup/reset chalayega aur sirf "mail gaya" record karega. Baad me Claude Code gws se inbox padhega (dry run + aapka yes) aur sirf "rule toota: haan/nahi" likhega, password kabhi nahi". AutoTester opens no mailbox. The live run records that the signup or reset mail was sent. Afterwards Claude Code reads the receiving inbox through the `gws` CLI, read-only, after a dry run and a yes for that read, and records only whether a rule was broken, never a password or token value.
+
+Still open: the crawl's nothing-new stop count N. Umesh asked how loops are handled before choosing it.
+
+**Why:** D-155 authorized no code file, and the user-level rule allows a new file only when Umesh says so. D-155 changed T-212's live leg but did not name T-217, so the checker left T-217's live leg open (MP34) for the owner to rule on.
+
+**Result:** The Group 13 units may create exactly the files below, each listed again in its spec or plan line before it is created; any other new file needs a new entry. `/checker` amends `qa/contracts/multi-role-platform.md` MP34, or adds a criterion, so that T-217's live leg is judged the same way as T-212's. Known side effects, told to Umesh before his answer: the signup check creates new accounts on production Pathlynks, and the reset check changes the password of the account it uses. The account used for the reset check is chosen when that run is planned, and it is never the demo account the crawl logs in with. The live leg runs in Phase V, after the crawl, reporting and error goals.
+
+**Changes-authorized:**
+- New file `src/autotester/schema/observed_error.py` (the one stored shape for every caught error).
+- New file `src/autotester/browser/observe_signals.py` (page crash, uncaught exception, WebSocket and CSP listeners).
+- New file `src/autotester/browser/observe_hooks.js` (the in-page script that catches errors).
+- New file `src/autotester/browser/response_probe.py` (bounded, scrubbed reading of response bodies: 5xx message, error inside a 200, leaked stack trace).
+- New file `src/autotester/browser/internals_patterns.py` (patterns that recognise leaked stack traces and internals).
+- New files `src/autotester/browser/dom_probe.py` and `src/autotester/browser/dom_probe.js` (visible error text, toasts, a spinner that never clears, a blank page).
+- New file `src/autotester/stages/error_dedupe.py` (one error counted once, not once as console and once as network).
+- New file `src/autotester/stages/error_rows.py` (errors turned into report rows).
+- Their test files.
+Approved by Umesh 2026-11-25 ("go for it").
+
+**Links:** T-212, T-217, T-229, T-230, T-231, T-232, T-233, T-234, T-235, T-236, T-237, T-238, D-137, D-155. Contracts: `qa/contracts/error-capture.md`, `qa/contracts/multi-role-platform.md` MP34.
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
+
+## D-157 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh's answers in chat on 2026-11-25 to the open questions under D-155 and D-156. The maker explained each question first.
+1. **Crawl stop count N: default off (0) for the first full crawl.** Umesh quoted the maker's suggestion back with no objection ("Suggested: 0, yaani pehle crawl me yeh rule band ..."), and the maker reads that as accepted. The crawl ends when nothing is left to press, or on Stop, approval expiry, low memory or a crash. Already-known screens are never queued again (`stages/explore_node.py:105`), so a loop cannot trap the crawl. The summary reports the longest nothing-new streak that was followed by a new screen, so N can be set later from data.
+2. **Per-screen action limit of 25 stays.** Umesh, verbatim: "abhi tho rakho , hum kisi essi website mai test nhi krne wale filhaal".
+3. **The two Pathlynks roles stay separate projects.** The counsellor is on pre-production `dev-new.vidysea.com` and the user on production `pathlynks.vidysea.com`. Umesh, verbatim: "keep both different later i will add more accounts  just fix and build the product for now". Cross-role checks report "not run" until both roles exist on one server.
+4. **Intake text and documents may go to the default model chain.** Umesh, verbatim: "dot stop anything let the data go for now". This is his explicit approval for the AutoTester intake feature to send teaching text and documents to the configured provider chain (Ollama Cloud, then DeepSeek, then Gemini). The plan's egress gate is dropped. The run view still shows which provider each source went to. The secret guard (`core.redact.assert_no_raw_secrets`) stays.
+5. **Video stays as it is.** Umesh, verbatim: "jaane do, let it go, just ensure functionlaity should work for now".
+6. **Intake new files: approved.** Umesh, verbatim: "haan". The files are listed under Changes-authorized.
+7. **AT-668 parked.** The maker explained that AT-668 is a guard on the dev process (the check that rule files are not changed without approval misses `qa/hooks/*`), not product behaviour. Umesh, verbatim: "ye check ki vese need hai nhi". It joins the parked issues. Nothing is changed in an enforcement path.
+
+**Why:** These were the owner questions left open by D-155, D-156 and the intake plan review (r2 to r4) before the Wave 2 builds.
+
+**Result:**
+- `/checker` changes the X30 default in `qa/contracts/explore.md` from "N = 50, pending owner" to "off by default (0); a typed N > 0 turns it on". It also adds the longest-streak line to the crawl summary criteria.
+- The intake plan drops its egress gate and keeps provider visibility. It is then contracted and built in Wave 2.
+- The Cloud Run request timeout question is open separately; any service change still gets a dry run and its own yes (D-155).
+
+**Changes-authorized:**
+- New file `src/autotester/stages/teach_claim.py` (one learn run per project at a time, with a lease).
+- New file `src/autotester/ui/flowspec_view.py` (the run view and the review forms, moved out of `ui/routes_learn.py`).
+- New file `src/autotester/cli_flowspec.py` (the flowspec commands, moved out of `cli.py`; still registered by `add_typer` in `cli.py`).
+- New test files `tests/test_teach_claim.py` and `tests/test_ui_learn_stale.py`.
+Approved by Umesh 2026-11-25 ("haan").
+
+**Links:** T-165, T-206, T-212, AT-668, D-134, D-150, D-155, D-156. Plan: D:/autoTesting/.work/student-document-learning/.work/student-intake-plan.md (sha256 c7cb4c65f6ea4c66c9321569e3bb569d12bb8eb1c4d377cdca327840f0eb4cac).
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
+
+## D-158 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** The request timeout of the live Cloud Run service `vidysea-autotesting` (project `vidysea-prod`, region `asia-south1`) was raised from 300 s to 3600 s, the documented maximum for a service. Umesh, verbatim: "hnn run krr dee". He said it after a read-only dry run showed him the current value (300), the serving revision (`vidysea-autotesting-00100-zvg`, image tag `33a27f8a`) and the auto-deploy trigger `59a1c567-144c-4659-98c3-8af5a2ae0784`. That trigger's deploy step (`run services update ... --image ... --update-labels ... --region ... --quiet`) does not pass `--timeout`, so the setting survives later pushes. The command run was `gcloud run services update vidysea-autotesting --project vidysea-prod --region asia-south1 --timeout 3600`.
+
+**Why:** The crawl runs inside the Start request (`ui/routes_crawls.py:265`), so a live crawl was cut at 5 minutes. With 3600 s, an inline crawl can run up to 60 minutes on live before the D-142 background crawl runner exists. This changes the timeout only. CPU throttling (on), memory (4 Gi) and instances (min 1, max 3) are unchanged. The CPU and instance settings that a background runner needs are still not authorized; they get their own dry run and yes (D-155).
+
+**Result:** New revision `vidysea-autotesting-00101-6bs` serves 100% of traffic, on the same image `33a27f8a`. A describe after the change printed `timeoutSeconds 3600`, and the service root answered HTTP 401 (login required) in 1.8 s. Rollback is `--timeout 300`, or routing traffic back to `vidysea-autotesting-00100-zvg`. Crawls longer than 60 minutes, and crawls that overlap a push, still die; the crawl runner (X29) remains the lasting fix.
+
+**Links:** D-142, D-154, D-155, X29. Trigger `59a1c567-144c-4659-98c3-8af5a2ae0784`.
+
+**Approved-by:** Umesh (chat 2026-11-25, "hnn run krr dee")
+
+## D-159 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh ruled in chat on 2026-11-25 that the data of the provided demo/test accounts is shown on AutoTester's own pages and reports as it is, not masked. That covers names, emails, mobile numbers, and button and link labels. The question came from the review page fix (unit review-learned-workflows, fix cycle 1). That fix showed click labels again but still masked emails, phone numbers and `name:` fields inside a label. The maker asked whether a label that is a person's name may show. Umesh, verbatim: "Button ke naam dikhenge, sabb dikhne doo yrr  tabhi tho pta legega like system abhi kabhiname and mobile number k issues mai hai tho vo pakad maihi nhi aayega and here is no nee dto hide as we have user approval as they provided the account details for demo testing".
+
+The maker's reading of what stays unchanged was stated to Umesh in the same reply, for him to correct:
+1. **Secrets stay masked everywhere.** This covers passwords, tokens, API keys and every `{{SECRET:KEY}}` value. `Redactor.scrub`, the masking of secret inputs in screenshots, and `core.redact.assert_no_raw_secrets` before any model call are unchanged.
+2. **The outbound mask before a model call is unchanged** (`qa/contracts/explore.md` X19: `mask_pii(redactor.scrub(t))`). This decision is about what a human sees in AutoTester, not about what is sent to a provider.
+3. **MP9 is unchanged.** It covers third-party data found by a leak probe: other people's records, not the demo accounts' own. That data stays hashed and counted.
+4. **The public repo carries no real personal data.** Tests, fixtures, verdicts, evidence and crawl summaries use made-up values. The D-137 item 2 scan for secrets and personal data before committing a crawl summary stays.
+
+**Why:** Masking names and mobile numbers on the page a tester reads hides exactly the defects a tester must catch in those fields: a wrong number, a truncated name, a field showing another user's value. The accounts were provided by their owners for demo testing, which is the approval. No earlier decision or contract requires PII masking on a display page. The display masking came from the general PII masker of AT-780 and AT-840, where `core/redact_pii_forms.py` `_NAME_FIELD` read `name="X"` in a selector as a person-name field. That is the cause of the C6 failure. D-080 records the at780-pii branch only as a landing step and sets no rule.
+
+**Result:**
+- Unit review-learned-workflows, fix cycle 1, is reworked before its check. `review_text` (`ui/routes_product_map.py:41`) shows labels and step text unmasked and keeps the secret scrub. The cycle-1 helpers `mask_pii_keep_labels` and `mask_labels` are removed if nothing else uses them. The tests assert that a name, an email and a mobile number show on the review page and that a secret value does not. The checker for cycle 1 that had started was stopped as superseded.
+- The other places where AutoTester masks test-account data on a page or in a report a human reads are listed by the maker. They are fixed as units within the Group 12 report work, with the same four exceptions. `/checker` amends any contract criterion that requires such masking.
+
+**Changes-authorized:**
+- `src/autotester/ui/routes_product_map.py` (`review_text`).
+- `src/autotester/core/redact.py` and `src/autotester/core/redact_pii_forms.py`: only removal of the cycle-1 helpers. `mask_pii`, `Redactor.scrub` and `assert_no_raw_secrets` are not changed.
+- `tests/test_ui_learn.py`, `tests/test_ui_learn_guard.py`.
+- No new file.
+
+**Links:** D-137, D-155, D-157, D-080, AT-780, AT-840. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9. Unit: fix/review-learned-workflows (C6).
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)
+
+## D-160 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh answered in chat on 2026-11-25 after the maker explained what D-159 left masked.
+1. **Text that AutoTester already sends to the model chain is sent unmasked.** Umesh, verbatim: "data model ko bejo jo api key mai hai". The maker reads "the model whose API key is set" as the configured chain, which `uv run autotester providers` printed on 2026-11-25 as `ollama_chat/glm-5.3-flash`, then `ollama_chat/deepseek-v4.1-flash` (both on Ollama Cloud), then `gemini/gemini-3.6-flash` (Google). Names, emails, mobile numbers and other page text of the crawled accounts go to that chain as they are. The maker told Umesh that on the counsellor account this includes the students' records that the counsellor's pages show. This is his per-use approval for that egress. It replaces exception 2 of D-159 ("the outbound mask before a model call is unchanged"); the rest of D-159 stands.
+2. **Secrets are not data and are never sent.** `Redactor.scrub` and `core.redact.assert_no_raw_secrets` stay in front of every model call, so no password, token, API key or `{{SECRET:KEY}}` value reaches a provider.
+3. **No prompt gains new content.** This removes the PII mask from text a call already sends. It does not widen what a prompt contains. D-135's form-value prompt still sends field labels only. D-135's phone guard also stays: a typed phone value is never a dialable number, so no OTP or SMS reaches a real person.
+4. **Clarification, no change.** Umesh asked whether real passwords and API keys are needed, or whether the Mongo URI in `.env` is enough. The maker's answer: the Mongo URI reaches only AutoTester's own store. The site logins and the provider keys are separate, and they are already set on the live service as environment settings. The names were listed read-only on 2026-11-25: `PATHLYNKS_COUNSELLOR_*`, `PATHLYNKS_USER_*`, `GEMINI_API_KEY`, `OLLAMA_API_KEY`, `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`; no values were printed. Nothing new is needed from Umesh.
+
+Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user's data?". The maker asked whether that is by design (for example a counsellor seeing their students) or a defect. The answer decides how the leak oracles (MP18 to MP20) and MP9 treat it. Until then MP9 is unchanged.
+
+**Why:** A judge that reads `<phone>` cannot tell a wrong number from a right one. The masking that hid defects from a human (D-159) hides them from the model judge in the same way. Umesh approved the egress for the accounts provided for demo testing. Only the provider chain whose keys are configured receives the data.
+
+**Result:**
+- `/checker` amends `qa/contracts/explore.md` X19 and every other criterion that requires `mask_pii` on outbound model text. That includes the AT-1436 bypass forms under X19(m) and the rule at explore.md near line 2358. In each, the outbound mask becomes `redactor.scrub(t)` plus `assert_no_raw_secrets`. No criterion is amended before this entry exists.
+- The maker builds that as one unit after Release 1. The callers are found first, and `mask_pii` is removed from outbound paths in place. The unit is dual-checked (student-data trigger).
+- The maker shows Umesh the list of outbound callers before the build.
+
+**Changes-authorized:** none in this entry. The code files are named in the unit's manifest after the callers are listed, and each is cited back to this entry.
+
+**Links:** D-159, D-157, D-135, D-134, D-122, D-123, AT-780, AT-840, AT-1436. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9, MP18 to MP20.
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)

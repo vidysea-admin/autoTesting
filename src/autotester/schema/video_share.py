@@ -8,8 +8,9 @@ the store cannot open a video. Every model is `extra="forbid"`.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from autotester.schema.team_enums import AccessRequestStatus
 
@@ -19,6 +20,16 @@ MAX_TOKEN_CHARS = 128
 """A longer path value is not one of our tokens and is not even looked up (TP3: oversized)."""
 MIN_COMMENT_CHARS, MAX_COMMENT_CHARS = 1, 2000
 """A comment is 1 to 2000 characters after trim (TP2)."""
+
+PinCoordinate = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
+_PIN_POINT = TypeAdapter(tuple[PinCoordinate, PinCoordinate])
+
+
+def comment_pin(pin_x: object, pin_y: object) -> tuple[float | None, float | None]:
+    """A time-only comment has no point. Otherwise both axes must lie inside the frame."""
+    if pin_x is None and pin_y is None:
+        return None, None
+    return _PIN_POINT.validate_python((pin_x, pin_y))
 
 
 class Share(BaseModel):
@@ -75,3 +86,10 @@ class VideoComment(BaseModel):
     edited_at: datetime | None = None
     pointer_line: str | None = Field(
         default=None, description="the pointer line this comment was promoted to (TP6), once")
+    pin_x: PinCoordinate | None = None
+    pin_y: PinCoordinate | None = None
+
+    @model_validator(mode="after")
+    def _validate_pin(self) -> Self:
+        comment_pin(self.pin_x, self.pin_y)
+        return self

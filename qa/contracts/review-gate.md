@@ -80,6 +80,13 @@ reconcile (D-070)"; `reconcile.md` RC9).
   files before building it. `ui/routes_learn.py::generate_cases` must show the button under the same
   condition (`expand.md` X6).
 
+### R6 — A review form that was rendered from an older spec is rejected, not applied (D-157)
+The approve and request-edit actions (UI and CLI) are conditional on the revision the human actually read: a submission carrying a digest that no
+longer matches the stored spec is refused with a conflict and writes nothing, and R2 and R3 (human attribution, the original status rules, the signed
+APPROVED to NEEDS_EDIT transition) hold unchanged. The full criterion, its digest-less rule and its tests are `source-adapters.md` **SA16**; this
+row only keeps the gate's own contract from contradicting it. **Verify:** SA16's `tests/test_ui_learn_stale.py` tests and the untouched
+`tests/test_ui_learn.py:158`.
+
 ## No-fire list
 
 - Whether and when `stages/expand.py` / `stages/eval_compiler.py` call `require_reviewed` — that is
@@ -107,3 +114,8 @@ reconcile (D-070)"; `reconcile.md` RC9).
   TV9 already assumed this and are unchanged. **Changes-authorized:** D-070 item 2 (contract text only;
   no `src/` change is authorized by it, see R5 build note). **Links:** D-070; D-073; T-065; T-166;
   `qa/feedback-inbox.md` 2026-10-07 "answers to the five asks".
+
+- 2026-11-25 · routine (adds a pointer criterion; R1-R5 unchanged, nothing weakened) · **R6 added.** Why: D-157 items 4 and 6 and the intake plan make
+  approve and request-edit conditional on the revision rendered; R2 and R3 say nothing about a stale submission, and a reader of this contract alone
+  would not find the rule. The criterion lives once, in `source-adapters.md` SA16 (one concept, one place). /checker (contract maintenance; inbox
+  section "2026-11-25 — Registered student briefing cannot reach review from text or document intake"). **Links:** D-157; SA16; R2; R3.

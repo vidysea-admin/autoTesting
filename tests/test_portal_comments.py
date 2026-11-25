@@ -10,8 +10,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from auth_harness import user_id
 from portal_support import SLUG, World, add_video, build_world, email
 
+from autotester.auth import accounts, groups
 from autotester.stages import video_comments as comments
 from autotester.stages.video_pointers import parse_pointers
 
@@ -66,7 +68,11 @@ def test_tp2_a_source_without_a_known_duration_takes_any_finite_nonnegative_seco
 
 def test_tp2_the_author_comes_from_the_session_never_the_body(world: World) -> None:
     assert _post(world, "dev", "5", "mine", author="admin@team.test", email="x@y.z") == 303
-    assert [c["author"] for c in _listed(world)] == [email("dev")]
+    assert _post(world, "dev", "5", "pinned", pin_x="0", pin_y="0.75", author="x@y.z") == 303
+    time_only, pinned = _listed(world)
+    assert time_only["author"] == pinned["author"] == email("dev")
+    assert set(time_only) == {"id", "at_s", "author", "text", "created_at", "edited", "promoted"}
+    assert pinned["id"] > time_only["id"] and (pinned["pin_x"], pinned["pin_y"]) == (0.0, 0.75)
 
 
 def test_tp2_a_tester_comments_on_a_shared_video_and_on_no_other(world: World) -> None:
@@ -189,6 +195,37 @@ def test_refused_comment_rerenders_the_page_keeping_text_and_showing_why(world: 
 
 def test_refused_empty_text_comment_also_shows_the_reason(world: World) -> None:
     resp = world.users["dev"].post(world.page() + "/comments", headers=HTML,
-                                   data={"at_s": "5", "text": "   "})
+                                   data={"at_s": "5.123456789", "text": "   ",
+                                         "pin_x": "0.005", "pin_y": "0.875"})
     assert resp.status_code == 400 and "role='alert'" in resp.text
+    for value in ("5.123456789", "0.005", "0.875"):
+        assert f"value='{value}'" in resp.text
     assert _listed(world) == []
+
+
+def test_malformed_pin_is_checked_after_access_and_restores_the_raw_draft(world: World) -> None:
+    form = {"at_s": "1.123456789", "text": "draft before refusal",
+            "pin_x": "0.03", "pin_y": "<invalid>"}
+    comments_path = world.page() + "/comments"
+    assert _post(world, "dev", "4", "private saved note") == 303
+    tester = world.users["tester"]
+    hidden = tester.post(comments_path, data=form, headers=HTML)
+    missing = tester.post(world.page("missing") + "/comments", data=form, headers=HTML)
+    assert hidden.status_code == missing.status_code == 404 and hidden.content == missing.content
+    viewer = groups.create_group("View recordings", ["video.view@all"])
+    accounts.set_user_groups(user_id(email("tester")), [viewer.id])
+    assert tester.get(world.page() + "/media").status_code == 200
+    forbidden = tester.post(comments_path, data=form, headers=HTML)
+    assert forbidden.status_code == 403
+    for denial in (hidden, missing, forbidden):
+        assert "<video" not in denial.text and "private saved note" not in denial.text
+        assert form["text"] not in denial.text
+    refused = world.users["dev"].post(comments_path, data=form, headers=HTML)
+    assert refused.status_code == 400 and "role='alert'" in refused.text
+    for value in ("1.123456789", "0.03", "&lt;invalid&gt;"):
+        assert f"value='{value}'" in refused.text
+    assert form["text"] in refused.text and "<invalid>" not in refused.text
+    for invalid in ({"pin_x": "0"}, {"pin_y": "0"}, {"pin_x": "nan", "pin_y": "0"},
+                    {"pin_x": "1", "pin_y": "inf"}, {"pin_x": "1.01", "pin_y": "0"}):
+        assert _post(world, "dev", "1", "invalid", **invalid) == 400
+    assert [c["text"] for c in _listed(world)] == ["private saved note"]

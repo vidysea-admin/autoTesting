@@ -1,13 +1,13 @@
 # Intent — AutoTester
 
-**Purpose:** why AutoTester exists, in the originator's words — the problem, the numbered outcomes (O1-O15 here; Group 11's O16-O21 in the feature intent), who uses it, and the constraints every contract inherits.
+**Purpose:** why AutoTester exists, in the originator's words — the problem, the numbered outcomes (O1-O15 and O22-O31 here; Group 11's O16-O21 in the feature intent), who uses it, and the constraints every contract inherits.
 **Open me when:** you are about to add a capability and need to know which outcome it serves, or a contract criterion cites `serves: intent#O*`.
 
 <!-- PLAN phase step 1, written as a BACKFILL (maker SKILL.md init step 2b backfill clause):
      this project shipped M0–M6 before the PLAN rule existed. Drafted from target.md, .goal/goal.json,
      docs/ARCHITECTURE.md and qa/contracts/, not from a fresh interview. -->
 
-**Originator:** Umesh · **Date:** 2026-09-27 (O8-O15 and the Group 10 rows added 2026-10-07) · **Status:** draft (backfill; Group 10 additions await `qa/gates/plan-approved-g10.md`)
+**Originator:** Umesh · **Date:** 2026-09-27 (O8-O15 and the Group 10 rows added 2026-10-07) · **Status:** draft (backfill; Group 10 additions await `qa/gates/plan-approved-g10.md`); O22-O31 (Groups 12 and 13) added 2026-11-25 under `qa/gates/plan-approved-g12.md` and `qa/gates/plan-approved-g13.md`
 
 ## Problem
 
@@ -77,6 +77,28 @@ than an honest gap.
   privilege escalation found by bounded probes and shown as a P0 banner, with no third-party personal
   data stored · O20 depth oracles that each say whether they ran · O21 scored against the CEO
   benchmark. Status: the schema (T-207) is built; T-208..T-220 are planned (`docs/plan.md`, Group 11).
+
+### Report parity (Group 12, T-221..T-228; D-137 item 6, 14 Nov; D-155, 25 Nov)
+
+Umesh, 14 Nov 2026, on the line "Our crawl report has none of these today": "ye sabb bhi tho plan krrkee build krna hai end to end". Approved with "yes for all" (D-137 item 6). Built now under D-155. The team's end-to-end reports give, for every issue, the role, the screen, the steps, the exact words on screen, what should have happened, a suggestion and a severity; the crawl report has raw console and network rows only.
+
+- **O22** — One row per real problem, in one shape whatever found it (crawl, case run, multi-role check, video review): role and platform, screen, numbered steps, on-screen text (at most 300 characters, scrubbed), expected and actual, suggestion, severity, evidence, count, first and last seen, and a label saying what found it and whether any text is AI-written. A row whose quoted text is not in its stored evidence is held back and counted. *Done when:* a crawl and a case run of a test account each produce rows that carry every field; the 191 raw rows of the 13 Nov crawls collapse to about 12-15 rows; a row with no evidence is not shown.
+- **O23** — The report shows every row and exports it. The P0 banner comes first, then every P1 and P2 row, filterable by role; xlsx and CSV follow the team's column order. Nothing is written to the team's Tracker sheet (D-090) and no student name, email or phone enters the report. *Done when:* the P1 and P2 rows that exist today but reach no page appear in the page and in both exports, with the same count.
+- **O24** — Wording is honest. Fixed sentences are the default. A model writes only a title, a suggestion and a proposed severity, only on the test demo accounts, never for a leak or secret page, never lowering a security finding, and falls back to the fixed sentences on any failure. Until a person has marked a set of 50 of our own findings, the text reads "AI-written, not reviewed". *Done when:* a row's label names every AI-written field; a grader that is not the writer passes the rule checks (quote found in evidence, required fields present) on every row; the 50-row error rate is stated.
+- **O25** — The team's dated issue list is compared, not copied. Each team issue gets exactly one status: still open, not seen, or not checked (never counted as fixed). A finding with no match is new and shown as not reviewed. Fixed is said only by a re-check written for that issue, labelled and kept out of the recall number. The list stays private; only its count and hash are committed; its text never reaches a model. *Done when:* a run prints recall and the confirmed share, both labelled "team-reported, AI-assisted, not independent" (D-094), and the "not checked" count falls as the run reaches more screens.
+- **O26** — Cross-role checks can be started by a person. A loader for scenario and declaration files, one CLI command and one button, behind a signed approval like the crawl's, with Pathlynks declared as platforms with its two provided role accounts (key names only). *Done when:* the command and the button start a check on a fixture and on the two live accounts, and refuse with a named reason and zero requests when no approval exists.
+- **O27** — The report reaches the person it belongs to. A scheduled run's report appears in "My reports" as it does in project history (D-145), and one real report email is sent to Umesh's address; afterwards Claude Code checks arrival through the `gws` CLI, read-only, after a dry run and a yes (D-155). *Done when:* the scheduled report is listed for its owner, and the send and the later arrival check are both recorded.
+
+Not in scope here (D-155, owner direction 25 Nov): the CEO benchmark (T-218), blind human comparison (T-136), further role accounts (school admin, second school, parent, mailbox access), and the new checks of waves 2c and 2d. They return when the accounts or the CEO's rules arrive.
+
+### Error capture (Group 13, T-229..T-238; D-155 priority 3)
+
+Umesh, 25 Nov 2026, verbatim: "BFS अभी end-to-end नहीं रन हो रहा, तो ये सब रन होना चाहिए। प्रॉपर रिपोर्टिंग होनी चाहिए और डॉम और उससे तेरे को जो भी मतलब के सारे एरर्स ट्रैक होने चाहिए। बैकएंड फ्रंट एंड सारे जितने मैक्सिमम पॉसिबल है।" The survey of what is captured today is `.work/plan-d155/error-capture-inventory.md` (private scratch): crawls capture console and failed requests; case runs attach no observer; uncaught exceptions, response bodies, visible error text on a crawl, timing and spinners are not captured anywhere.
+
+- **O28** — Frontend errors are captured the same way on a crawl and on a case run: console errors and warnings, uncaught JavaScript exceptions, failed requests (DNS, CORS, aborted), CSP and mixed-content violations, WebSocket errors, page crash and navigation timeout. *Done when:* each signal has a fixture page that produces it, and a test shows the stored row on both paths.
+- **O29** — Backend errors are captured as the browser sees them: every API call with method, URL, status and time; 4xx and 5xx on pages and API calls; a 200 whose body carries an error; a stack trace or internal detail leaked in a response; 401 and 403; slow responses. Response bodies are read bounded and scrubbed. *Done when:* each signal has a fixture endpoint and a test that shows the stored row, and a body holding a secret-shaped value stores the class, not the value.
+- **O30** — Errors a person can see are captured: error text, toasts, alerts and validation messages; a blank page or error screen; a spinner that never clears; a control that does nothing; broken links and images; layout overflow. They are shown in the report, not only stored. *Done when:* each signal has a fixture page, and the rendered report of the fixture crawl shows its row.
+- **O31** — There is one list of errors per crawl and per run: every error, per screen, with screenshot, console text, request URL and status, duplicates merged, and the same list feeds the Group 12 rows. A signal a path cannot observe is reported "not observed", never as zero (O4). *Done when:* the list of a fixture crawl and of a fixture case run contain the same signal classes, and the live crawl's list shows console, request and visible errors with evidence.
 
 ## Affected users and systems
 
@@ -157,6 +179,7 @@ for report delivery, Google Drive and Sheets through `gws`.
 - [ ] **Group 11** — its human gates (IMAP host and mailbox keys, the atomic split of the CEO list, FP
       adjudication, the CEO's active hours, mailboxes for accounts created inside a run) are listed in
       `docs/features/multi-role-platform/intent.md` "Open questions" and `docs/plan.md` "Group 11".
+- [ ] **Groups 12 and 13** — held on the owner, not on a build: a student and a counsellor in the same environment, linked (cross-role journeys, wave 2d); a school admin, a second school and a parent; mailbox access for email checks; the Cloud Run setting change (own dry run and yes, D-155); a decision entry naming any new Group 13 source file a unit needs (D-155 authorizes none).
 - [ ] PARKED: `org_id` on every row for a later multi-company move (Q1 follow-up; default: not built).
 - [ ] PARKED: the second product (ERP or another) — the trust number is scored on Pathlynks (D-080 item 4,
       2026-10-10); a second product waits until Pathlynks is proven (Umesh 2026-09-24: "not only erp").

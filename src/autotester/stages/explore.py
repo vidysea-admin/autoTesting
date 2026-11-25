@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 
 from autotester.browser.observe import PageObserver, observe
 from autotester.browser.session import BrowserSession, NavigationRefused
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.case import Case
 from autotester.schema.crawl import Crawl, CrawlBounds, NoiseCount, SafetyPolicy
 from autotester.schema.enums import Action, CrawlStatus, NodeStatus, Outcome, TraversalStrategy
@@ -67,10 +68,8 @@ def _bootstrap_login(rt: ExploreRuntime, case: Case) -> bool:
     if the browser lands somewhere other than the login page itself, the session is already
     authenticated and the case is skipped rather than run to a guaranteed timeout — a login page
     that redirects away from itself has already done its job, no app-specific marker needed."""
-    login_step = next(
-        (s for s in sorted(case.steps, key=lambda s: s.order) if s.action is Action.NAVIGATE),
-        None,
-    )
+    login_step = next((s for s in sorted(case.steps, key=lambda s: s.order)
+                       if s.action is Action.NAVIGATE), None)
     if login_step is not None and _already_past_login(rt, login_step.target):
         return True
     result = run_case(case, rt.session)
@@ -116,6 +115,7 @@ def _already_past_login(rt: ExploreRuntime, login_url: str) -> bool:
         rt.login_precheck_error = f"refused by the domain guard: {exc}"
         return False
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: reaches run_crawl's crash handler, with its frame
         rt.login_precheck_error = f"{type(exc).__name__}: {exc}"
         return False
     if urlparse(rt.session.current_url()).path != urlparse(login_url).path:
@@ -142,6 +142,7 @@ def _seed(rt: ExploreRuntime) -> ScreenNode | None:
         rt.seed_error = f"refused by the domain guard: {exc}"
         return None
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash naming its frame, not "could not open base_url"
         rt.seed_error = f"{type(exc).__name__}: {exc}"
         return None
     node = node_from(observation, rt.crawl.id, rt.project.slug, depth=0)

@@ -18,7 +18,7 @@ from autotester.stages.agent_actuator import FallbackActuator
 from autotester.stages.agent_loop import AgentLoopResult, run_with_fallback
 from autotester.stages.case_expectation import expects_error
 from autotester.stages.execute import run_case
-from autotester.stages.grade import grade
+from autotester.stages.grade import NOT_JUDGED, grade
 from autotester.stages.grade_images import project_mask_limit
 from autotester.stages.script_replay import Executor, ScriptedRun, run_scripted
 from autotester.store.project_store import ProjectStore
@@ -270,7 +270,7 @@ def run_and_grade_case_resilient(
     except Exception as exc:  # the grader failed; execution did not (C7: still not a guess)
         verdict = Verdict(
             run_id=run_id, case_id=result.case_id, result=Result.INCONCLUSIVE,
-            scoreboard="not judged: the grader failed after execution completed",
+            scoreboard=NOT_JUDGED,
             grader_provider="rule", note=f"{type(exc).__name__}: {exc}",
         )
     _finalize_video(result, verdict, video_rel, store.paths.run_dir(run_id),

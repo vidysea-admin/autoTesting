@@ -29,7 +29,7 @@ COLUMNS = {
     "video_links": "token_hash, slug, video_id, created_by, created_at, revoked_at",
     "access_requests": "id, slug, video_id, requester, status, created_at, decided_by, decided_at",
     "video_comments": ("id, slug, video_id, author, at_s, text, created_at, edited_at, "
-                       "pointer_line")}
+                       "pointer_line, pin_x, pin_y")}
 VIDEO_TABLES = ("video_shares", "video_links", "access_requests", "video_comments")
 _ID_COLUMN = {"video_links": "token_hash", "access_requests": "id", "video_comments": "id"}
 Report = dict[str, Counter[str]]  # verify-row name -> counts; `auth_users` is the account row
@@ -43,8 +43,14 @@ def read_auth() -> AuthData | None:
     con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
     try:  # a file written before the video tables existed simply has none of them
         have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        projection = COLUMNS.copy()
+        if "video_comments" in have:
+            columns = {r[1] for r in con.execute("PRAGMA table_info(video_comments)")}
+            projection["video_comments"] = ", ".join(
+                "NULL" if c in ("pin_x", "pin_y") and c not in columns else c
+                for c in COLUMNS["video_comments"].split(", "))
         return {k: con.execute(f"SELECT {c} FROM {k} ORDER BY 1, 2").fetchall() if k in have
-                else [] for k, c in COLUMNS.items()}
+                else [] for k, c in projection.items()}
     finally:
         con.close()
 

@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 from autotester.browser.observe import observe
 from autotester.browser.secrets import host_of
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.crawl import CrawlIssue
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind, NodeStatus
 from autotester.schema.screen_graph import ElementRef, ScreenEdge, ScreenNode
@@ -40,6 +41,7 @@ def capture(rt: ExploreRuntime, node: ScreenNode) -> str | None:
     try:
         return rt.session.screenshot(f"node-{node.id[-6:]}").path
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a full disk or memory is a crash, not an EVIDENCE issue
         add_issue(rt, node.id, IssueKind.EVIDENCE,
                   f"could not screenshot this screen â€” {type(exc).__name__}: {exc}")
         return None
@@ -113,8 +115,7 @@ def _enqueue(rt: ExploreRuntime, new: ScreenNode, edge: ScreenEdge) -> None:
         return
     if rt.frontier.screens_found >= rt.bounds.max_screens:
         return
-    new = new.model_copy(update={"discovered_by": edge.id,
-                                 "screenshot_ref": capture(rt, new)})
+    new = new.model_copy(update={"discovered_by": edge.id, "screenshot_ref": capture(rt, new)})
     rt.nodes[new.id] = new
     rt.discovery[new.id] = edge
     rt.store.add_node(persisted.scrubbed(rt, new))
@@ -161,6 +162,7 @@ def try_action(rt: ExploreRuntime, node: ScreenNode, el: ElementRef) -> ScreenEd
     except NavigationRefused as exc:
         return record_edge(rt, node, el, action, EdgeOutcome.OFF_DOMAIN_REFUSED, str(exc))
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         return record_edge(rt, node, el, action, EdgeOutcome.ERRORED,
                            f"{type(exc).__name__}: {exc}", error_class=type(exc).__name__)
     if drain(rt, node.id):

@@ -1,10 +1,4 @@
-"""The HTML of the video portal: player page, request-access page, shared list, requests list.
-
-One job: build the markup (T-198b / G9). Every value that came from a person (a comment, a
-label, an email) goes through `esc` here, so a comment such as `<script>alert(1)</script>`
-is text on every page. Controls the viewer may not use are not rendered (TP2/TP4: the UI hides,
-the server refuses). Forms have visible labels and use native, keyboard-operable controls.
-"""
+"""The HTML of the video portal: player page, request-access page, shared list, requests list."""
 
 from __future__ import annotations
 
@@ -16,13 +10,107 @@ from autotester.schema.team_enums import AccessRequestStatus
 from autotester.schema.video_share import AccessRequest, VideoComment
 from autotester.ui import theme
 
-SEEK_SCRIPT = (
-    "<script>(function(){var p=document.getElementById('player');if(!p){return;}"
-    "document.addEventListener('click',function(e){var b=e.target.closest('[data-seek]');"
-    "if(b){p.currentTime=parseFloat(b.getAttribute('data-seek'));p.play();}"
-    "var n=e.target.closest('[data-now]');"
-    "if(n){document.getElementById('at_s').value=Math.floor(p.currentTime);}});})();</script>"
-)
+RefusedComment = tuple[str, str, str] | tuple[str, str, str, str | None, str | None]
+
+SEEK_SCRIPT = """<script>(() => {
+  const root = document.getElementById('video-review'), find = css => root.querySelector(css);
+  const video = find('video'), still = find('canvas');
+  const marker = find('.review-pin'), status = find('[role="status"]');
+  const expand = find('[data-expand]'), pick = find('[data-pick]'), now = find('[data-now]');
+  const time = find('#at_s'), x = find('#pin_x'), y = find('#pin_y');
+  function endPicking() {
+    still.hidden = true;
+    if (pick) {
+      pick.setAttribute('aria-pressed', 'false'); pick.textContent = 'Place pin on frame';
+    }
+  }
+  function resetMarker() {
+    marker.hidden = true;
+    find('[aria-current]')?.removeAttribute('aria-current');
+  }
+  function place(px, py, seconds) {
+    marker.dataset.time = seconds;
+    marker.style.left = (100 * px) + '%';
+    marker.style.top = (100 * py) + '%';
+    marker.hidden = false;
+  }
+  function draftPoint() {
+    resetMarker();
+    const valid = [x, y].every(({value}) => value.trim() && +value >= 0 && +value <= 1);
+    if (valid && time.value.trim() && video.paused
+        && video.readyState >= 1 && Math.abs(Number(time.value) - video.currentTime) < 1e-6) {
+      place(x.value, y.value, time.value);
+    }
+  }
+  function updateMedia() {
+    const ready = !video.error && video.readyState >= 1 && video.videoWidth > 0;
+    if (ready) root.style.setProperty('--ratio', video.videoWidth / video.videoHeight);
+    status.textContent = video.error ? 'Recording unavailable. Comments are still accessible.'
+      : video.readyState < 2 ? 'Loading recording…' : '';
+    root.querySelectorAll('[data-seek], [data-now]').forEach(button => button.disabled = !ready);
+    if (pick) pick.disabled = !ready || video.readyState < 2 || video.seeking;
+    if (ready && time?.form.hasAttribute('data-refused')) {
+      time.form.removeAttribute('data-refused');
+      const seconds = Number(time.value);
+      if (time.value.trim() && Number.isFinite(seconds) && seconds >= 0
+          && seconds <= video.duration) {
+        video.currentTime = seconds; draftPoint();
+      }
+    }
+    if (!ready) { endPicking(); resetMarker(); }
+  }
+  function setExpanded(on) {
+    root.classList.toggle('expanded', on);
+    expand.setAttribute('aria-expanded', String(on));
+    expand.textContent = on ? 'Return to normal view' : 'Expand player';
+  }
+  expand.onclick = () => setExpanded(!root.classList.contains('expanded'));
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (!still.hidden) { endPicking(); pick.focus(); }
+    if (root.classList.contains('expanded')) { setExpanded(false); expand.focus(); }
+  });
+  root.addEventListener('click', event => {
+    const seek = event.target.closest('[data-seek]');
+    if (!seek || seek.disabled) return;
+    endPicking(); resetMarker(); video.pause();
+    video.currentTime = Number(seek.dataset.seek);
+    seek.setAttribute('aria-current', 'true');
+    if (seek.dataset.x !== undefined) place(seek.dataset.x, seek.dataset.y, seek.dataset.seek);
+    else video.play().catch(() => updateMedia());
+  });
+  if (pick) {
+    now.onclick = () => { video.pause(); time.value = video.currentTime; draftPoint(); };
+    pick.onclick = () => {
+      if (!still.hidden) { endPicking(); return; }
+      video.pause(); resetMarker();
+      still.width = video.videoWidth; still.height = video.videoHeight;
+      still.getContext('2d').drawImage(video, 0, 0);
+      still.hidden = false;
+      pick.setAttribute('aria-pressed', 'true'); pick.textContent = 'Cancel pin placement';
+    };
+    still.onclick = event => {
+      const box = still.getBoundingClientRect();
+      x.value = (event.clientX - box.left) / box.width;
+      y.value = (event.clientY - box.top) / box.height;
+      time.value = video.currentTime;
+      endPicking(); draftPoint(); find('#pin-fields').open = true; find('#text').focus();
+    };
+    find('[data-clear]').onclick = () => { x.value = y.value = ''; endPicking(); resetMarker(); };
+    for (const input of [time, x, y]) input.addEventListener('input', draftPoint);
+  }
+  video.addEventListener('play', () => { endPicking(); marker.hidden = true; });
+  const checkTime = () => {
+    if (!marker.hidden && Math.abs(Number(marker.dataset.time) - video.currentTime) > 1e-6) {
+      resetMarker();
+    }
+  };
+  video.addEventListener('timeupdate', checkTime);
+  video.addEventListener('seeking', () => { endPicking(); checkTime(); updateMedia(); });
+  const events = ['loadedmetadata', 'loadeddata', 'seeked', 'resize', 'error', 'emptied'];
+  for (const name of events) video.addEventListener(name, updateMedia);
+  updateMedia();
+})();</script>"""
 
 
 def esc(value: object) -> str:
@@ -31,9 +119,12 @@ def esc(value: object) -> str:
 
 def time_label(seconds: float) -> str:
     whole = int(seconds)
+    carry, millis = divmod(round((seconds - whole) * 1000), 1000)
+    whole += carry
     h, rest = divmod(whole, 3600)
     m, s = divmod(rest, 60)
-    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+    clock = f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+    return clock + (f".{millis:03d}".rstrip("0") if millis else "")
 
 
 def _form(action: str, inner: str, label: str, css: str = "btn btn-sm") -> str:
@@ -80,26 +171,34 @@ def _comment_li(c: VideoComment, base: str, *, can_edit: bool, can_delete: bool,
         acts += _form(f"{base}/comments/{c.id}/delete", "", "Delete")
     if can_promote and not c.pointer_line:
         acts += _form(f"{base}/comments/{c.id}/promote", "", "Make a pointer")
-    return (f"<li id='comment-{c.id}'><button type='button' class='btn btn-sm' "
-            f"data-seek='{c.at_s:g}'>{time_label(c.at_s)}</button> "
+    pin = "" if c.pin_x is None else f" data-x='{c.pin_x}' data-y='{c.pin_y}'"
+    label = time_label(c.at_s) + (" · Pin" if pin else "")
+    return (f"<li id='comment-{c.id}'><button type='button' class='btn btn-sm' disabled "
+            f"data-seek='{str(c.at_s).removesuffix('.0')}'{pin}>{label}</button> "
             f"<strong>{esc(c.author)}</strong>: "
             f"<span class='comment-text'>{esc(c.text)}</span>{edited}{promoted} {acts}</li>")
 
 
-def _comment_form(base: str, refused: tuple[str, str, str] | None = None) -> str:
-    """`refused` = (message, typed time, typed text) after a refused post (AT-D2): the reason is
-    shown inline and what the person typed is put back, escaped like every other value."""
-    note, at_s, text = ("", "0", "") if refused is None else (
-        f"<p class='error' role='alert'>{esc(refused[0])}</p>", refused[1], refused[2])
-    return (
-        note + f"<form method='post' action='{base}/comments'>"
-        "<div class='field'><label for='at_s'>Time in seconds</label>"
-        f"<input id='at_s' name='at_s' type='text' inputmode='decimal' value='{esc(at_s)}' "
-        "required> "
-        "<button class='btn btn-sm' type='button' data-now='1'>Use current time</button></div>"
-        "<div class='field'><label for='text'>Comment</label>"
-        f"<textarea id='text' name='text' required maxlength='2000'>{esc(text)}</textarea></div>"
-        "<button class='btn btn-primary' type='submit'>Add comment</button></form>")
+def _comment_form(base: str, refused: RefusedComment | None = None) -> str:
+    """Restore the raw draft, including malformed coordinates, after a refused POST."""
+    message, at_s, text, *coords = refused or ("", "0", "")
+    pin_x, pin_y = coords or ("", "")
+    note = f"<p class='error' role='alert'>{esc(message)}</p>" if message else ""
+    restore = " data-refused" if refused else ""
+    return f"""{note}<form method='post' action='{base}/comments'{restore}>
+      <div class='field'><label for='at_s'>Time in seconds</label>
+      <input id='at_s' name='at_s' type='text' inputmode='decimal' value='{esc(at_s)}' required>
+      <button class='btn btn-sm' type='button' data-now disabled>Use current time</button></div>
+      <details id='pin-fields' {'open' if pin_x or pin_y else ''}>
+      <summary>Pin coordinates (optional)</summary>
+      <label>Horizontal (0 left to 1 right)
+        <input id='pin_x' name='pin_x' inputmode='decimal' value='{esc(pin_x or "")}'></label>
+      <label>Vertical (0 top to 1 bottom)
+        <input id='pin_y' name='pin_y' inputmode='decimal' value='{esc(pin_y or "")}'></label>
+      <button class='btn btn-sm' type='button' data-clear>Remove pin</button></details>
+      <div class='field'><label for='text'>Comment</label>
+      <textarea id='text' name='text' required maxlength='2000'>{esc(text)}</textarea></div>
+      <button class='btn btn-primary' type='submit'>Add comment</button></form>"""
 
 
 def _share_panel(base: str, link_since: str | None, people: list[str]) -> str:
@@ -121,22 +220,32 @@ def _share_panel(base: str, link_since: str | None, people: list[str]) -> str:
 def player_page(slug: str, source: Source, comments: list[VideoComment], *, viewer: str,
                 moderator: bool, can_comment: bool, can_promote: bool,
                 share: tuple[str | None, list[str]] | None,
-                refused: tuple[str, str, str] | None = None, review_html: str = "") -> str:
+                refused: RefusedComment | None = None, review_html: str = "") -> str:
     base = f"/projects/{esc(slug)}/videos/{esc(source.id)}"
     items = "".join(_comment_li(
         c, base, can_edit=can_comment and c.author == viewer,
         can_delete=can_comment and (c.author == viewer or moderator),
         can_promote=can_promote) for c in comments) or "<li>No comments yet.</li>"
-    player = (f"<video id='player' controls preload='metadata' style='max-width:100%' "
-              f"src='{base}/media'></video>")
+    pick = ("<button type='button' class='btn btn-sm' data-pick aria-pressed='false' disabled>"
+            "Place pin on frame</button>" if can_comment else "")
+    player = f"""<div class='review-stage'><div class='review-frame'>
+      <video id='player' controls playsinline preload='metadata' src='{base}/media'></video>
+      <canvas hidden aria-label='Tap a point on the paused frame'></canvas>
+      <i class='review-pin' aria-hidden='true' hidden></i></div></div>
+      <button class='btn btn-sm' type='button' data-expand aria-expanded='false'>
+        Expand player</button>
+      {pick}<span role='status'>Loading recording…</span>"""
     body = (theme.breadcrumb(("Videos", "/shared"), (esc(source.label or source.id), None))
-            + f"<h1>{esc(source.label or 'Video')}</h1>" + theme.card(player)
+            + f"<section id='video-review'><h1>{esc(source.label or 'Video')}</h1>"
+            + theme.card(player)
             + theme.card(f"<ul class='comments'>{items}</ul>"
                          + (_comment_form(base, refused) if can_comment else ""), title="Comments"))
-    body += review_html
+    body += "</section>" + review_html
     if share is not None:
         body += theme.card(_share_panel(base, share[0], share[1]), title="Share")
-    return theme.page(esc(source.label or "Video"), body + SEEK_SCRIPT)
+    html = theme.page(esc(source.label or "Video"), body + SEEK_SCRIPT)
+    viewport = "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+    return html.replace("<title>", viewport + "<title>", 1)
 
 
 def share_link_page(link: str, back: str) -> str:

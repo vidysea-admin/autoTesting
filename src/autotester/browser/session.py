@@ -24,6 +24,7 @@ from autotester.browser.locators import LocatorMixin
 from autotester.browser.secrets import SecretStore, bad_scheme, host_of
 from autotester.browser.teardown import close_session
 from autotester.browser.video import VIDEO_DIR_NAME, VideoMixin
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.core.paths import ProjectPaths
 from autotester.core.redact import PLACEHOLDER_RE
 from autotester.core.trace import TraceWriter
@@ -257,7 +258,8 @@ class BrowserSession(DestroyGuardMixin, EvidenceMixin, LocatorMixin, VideoMixin)
                     return value
         except RunBudgetExceeded:
             raise
-        except Exception:
+        except Exception as exc:
+            raise_if_exhausted(exc)  # X26
             return None
         return None
 

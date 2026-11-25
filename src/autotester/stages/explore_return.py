@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from autotester.browser.observe import observe
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import is_resource_exhaustion, raise_if_exhausted
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, ScreenNode
 from autotester.stages import crawl_coverage, explore_replay, explore_runtime
@@ -116,6 +117,7 @@ def return_to(rt: ExploreRuntime, node: ScreenNode, *, depth: int = 0) -> bool:
         _recover(rt)
         return False
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         rt.return_error = f"{type(exc).__name__}: {exc}"
         _recover(rt)
         return False
@@ -277,7 +279,8 @@ def _recover(rt: ExploreRuntime) -> None:
         rt.session.goto(rt.project.base_url)
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
     except Exception as exc:
-        if crashed_error(exc) or (closed_error(exc) and browser_is_dead(rt.session)):
+        if (crashed_error(exc) or is_resource_exhaustion(exc)  # X24, X26
+                or (closed_error(exc) and browser_is_dead(rt.session))):
             raise
         rt.return_error = (f"{rt.return_error or 'return failed'}; recovery to "
                            f"{rt.project.base_url} also failed — "

@@ -145,6 +145,42 @@ that the scheduler goes **through** it and never around it (TS6).
   *Mutation:* swallow the runner exception -> the "failed with cause" assertion fails; make `--dry-run` claim a marker -> the empty-directory
   assertion fails.
 
+- **TS8 — A scheduled run asks for the same limits as the manual launcher, refuses when they are not enough, refuses when the work grew past what was signed, and the worker checks again at start (R53; D-155 item 2; CRITICAL, dual check applies when the unit touches the approval path).**
+  Why: the scheduler's pre-enqueue check asked the consent gate for a fixed request (200 actions, 600 s) while the manual launcher computes
+  its request from the case set it is about to run (`stages/run_budget.py` `action_cost`, `wall_clock_request_s`). A schedule over a larger
+  case set therefore passed on a request that was too small, or a manual run that fit was refused on a schedule. Umesh, 2026-11-25
+  (D-155, Approved-by Umesh): the scheduled test must ask for the same bounds as the matching manual test. Judged with the real tick, a
+  recording consent spy, a stub case store and a recording browser factory; no live service.
+  (a) **One computation.** The preview (dry-run) check and the real pre-enqueue check both request exactly what the manual launcher requests
+  for the same case set: `run_budget.action_cost` summed over the cases and `run_budget.wall_clock_request_s` of those cases, the same
+  functions, not a copy. No literal `200`, `600` or `0` stands in as a request on the scheduler path (`stages/schedule_wiring.py` and the
+  modules it calls for the check); a grep test over those files fails on one. **Falsifiable:** a spy on `require_project_approval` (or
+  `covering_approval`) records the `(actions, wall_clock_s)` argument pair on three paths, the manual launcher, the schedule preview and the
+  real scheduled check, over at least three case shapes (1 case of 1 step; 7 cases of mixed step counts; 40 cases of 12 steps); the three
+  pairs are equal in every shape, and the large shape asks for more than 200 actions and more than 600 s.
+  (b) **Insufficient limits refuse.** When the covering approval's `max_actions` is below the request, or its `wall_clock_s` is below the
+  request, the slot is recorded `refused` (the closed slot outcome set is not widened) naming which limit fell short and by how much, with
+  the same no-trace guarantee as TS5: zero network requests at the transport, no run directory, no queue entry, no browser factory call, and
+  the owner sees the refusal on the project page and in the website inbox. **Falsifiable, boundary on both sides:** an approval whose limits
+  equal the request exactly proceeds; one action or one second short refuses (two fixtures per limit); the refusal text names the limit.
+  (c) **Beyond the signed scope.** The signed payload binds the scope text and the limits, and does not bind case ids
+  (`schema/approval.py::_bound_payload`); this criterion adds no new field to it. "The case set changed beyond what was signed" therefore
+  means exactly this: the request recomputed from the cases as they are NOW exceeds the signed limits, and (b) refuses it. A case set that
+  shrank, or grew but still fits, proceeds. **Falsifiable:** an approval signed for a 10-case set; the same project after 30 cases were
+  added refuses with the limit named; after 25 of them are removed it proceeds; the signed row's bytes are unchanged throughout (nothing is
+  re-signed or widened by the scheduler).
+  (d) **The worker checks again at start.** Between the tick and the worker taking the entry the approval can be revoked, can expire, or the
+  case set can grow. The worker, from the cases it actually loads, recomputes the request and rechecks the signed row before its first
+  browser call. On a revoked row, an expired row, or a request now above the limits: no browser factory call, no network request, the entry
+  ends `refused` with the cause, and the slot record is rewritten to `refused` through `record_worker_end` (never left `enqueued`). The
+  worker's check uses the same functions as (a). **Falsifiable:** revoke the row after the tick enqueued; advance the injected clock past
+  expiry; add cases after the tick; each of the three: browser-factory counter 0, transport counter 0, slot record `refused` with a cause.
+  *Evidence (LOCAL):* `tests/test_schedule_bounds.py` (the spy table of (a), the boundary fixtures of (b), the grow/shrink fixtures of (c),
+  the three late-change fixtures of (d)); the grep test; `uv run autotester doctor`. `serves:` intent#O12, O7, O4, spec R53, R54, D-068,
+  D-155, `consent.md` CN1, `team-test-button.md` TT6. *Mutation:* hard-code 200 / 600 in the preview -> the equality assertion fails on
+  the large shape; compare `<=` as `<` in the limits -> the exact-boundary fixture fails; skip the worker recheck -> the late-revoke
+  fixture starts a browser and fails; leave the slot record `enqueued` after a worker refusal -> the slot assertion fails.
+
 ## Persona walk (Mode D, the checker's own browser; judged once the schedule UI exists)
 
 `subadmin` (assigned projects only): set a fixed daily schedule, then a custom one-off date-time; see the **next three fire times in the
@@ -193,3 +229,4 @@ read-only with no editable control. Negative walks: an invalid time (inline refu
   server, with Docker, D-090/D-091). The owner-visible half stays required on the website: the project page, the schedule history and the
   website inbox. TS5/TS7 are otherwise unchanged and no mutation or evidence row is weakened. The email follow-up rows
   (`team-test-button.md` TT8/TT9) are not edited here. **Links:** D-092; D-090; D-091; T-200.
+- 2026-11-25 · critical in effect, owner-authorized (D-155 item 2, Approved-by Umesh, chat 2026-11-25: the scheduled test must ask for the same bounds as the matching manual test; folded from the inbox entry "2026-11-25 — Scheduled functional test asks for wider bounds than the matching manual test"; /checker contract maintenance) · **TS8 added.** TS5 said a scheduled run uses the approval's own bounds but never said what the scheduler REQUESTS from the gate, so a fixed 200 actions / 600 s request satisfied TS5 while differing from the manual launcher. TS8 pins one computation shared with `run_budget.py`, refusal on insufficient limits with both-sides boundaries, a case-set-growth rule stated against what the signed payload actually binds (limits and scope text, not case ids; no payload field is added), and a worker-start recheck. No existing row is edited or weakened; TS5's no-trace guarantee is reused by TS8(b) and (d). The slot outcome set stays closed (`refused`). **Links:** D-155; D-068; TS5; TS6; TT6; T-200.

@@ -162,6 +162,22 @@ launcher), and unit **G1** (`team-foundation.md`).
   spec R59, `hosting.md` HO28, HO29. *Mutation:* let a transport exception propagate into the run -> the verdict-unchanged assertion fails;
   include the secret in the error text -> the redaction assertion fails.
 
+- **TT10 — A scheduled run's report appears under "My reports" for the user who owns the schedule (D-145).**
+  Why: D-145 records that the scheduled run's finished report did not reach the owner's inbox on the hosted build; the plan was a local
+  Mongo-backed inbox write that a fresh process can read. This row pins the behaviour, whichever store holds the entries. A scheduled run
+  (`trigger=SCHEDULE`, `requested_by` = the schedule's owner, `team-schedule.md` TS6) that reaches a terminal state (`done`, `failed`,
+  `refused`, `interrupted`) yields one inbox entry in `GET /inbox` for that owner, as TT7 defines an entry (project, run id, time,
+  "scheduled", the one stored label, a link to the report page), and the entry is subject to TT7's scope rule: the owner sees it only while
+  holding `report.view` on the project. **Cross-process:** the entry is written by the tick or the worker process and read by a separate,
+  freshly constructed UI process or app instance (no shared memory, no in-process cache of the writer): the owner's `GET /inbox` lists it.
+  **Once:** a second tick over the same slot, a worker retry, or a second read creates no second entry for the same run and viewer. **Same
+  label:** the entry's label is the stored value of TT7, not recomputed. **Falsifiable:** a stub scheduled run ends in each of the four
+  terminal states; a second `TestClient` over a new app instance sees exactly one entry per run for the owner, with the stored label, and
+  none for a user without `report.view`; re-running the tick and the worker end-hook leaves the count at one; the writer's process-local
+  state is cleared between the write and the read in the test. *Evidence (LOCAL):* `tests/test_inbox_scheduled.py`. `serves:` intent#O13,
+  O12, spec R58, `hosting.md` HO25, D-145, `team-schedule.md` TS7. *Mutation:* keep the entry in a module-level list -> the fresh-instance
+  read is empty and fails; write the entry on every tick -> the once assertion fails; list it without `authorize` -> the scope assertion fails.
+
 ## Persona walk (Mode D, the checker's own browser; judged once the pages exist)
 
 `dev`: from the project page press **Test**, watch the status page, open the report, in <= 3 steps; then open **My reports** and find it.
@@ -200,3 +216,4 @@ is already queued (the existing request and its position are shown); a `tester` 
   a2c6124a is an ancestor of master. The requirement text is unchanged; the row is now judged on the launcher (G7), not parked.
   **Changes-authorized:** D-068 (the behaviour) and this file's own header. **Links:** D-068; TT6; TS5; R60.
 - 2026-10-13 - owner-authorized (D-093 item 2, Umesh chat; /checker) - **TT8 and TT9 (email) are DEFERRED TO PRODUCTION**, with HO26-HO29 and as D-092 item 1. TT7 (website inbox, scoped, label computed once) and TT1-TT6 are unchanged and required. A DeliveryRecord with channel `inbox` is still written; `email`/outbox records apply only once email is built. **Links:** D-093; D-092; T-201.
+- 2026-11-25 · routine (add; nothing weakened) · /checker contract maintenance, folding D-145 (a scheduled run's report must appear under "My reports" for the user who owns the schedule) · **TT10 added.** TT7 defines the entry and its scope but does not say that a scheduled run produces one for the schedule owner, visible across processes and once only; that gap is what D-145 recorded on the hosted build. TT7, TT1-TT6 and the deferred TT8/TT9 are unchanged. **Links:** D-145; TT7; TS6; TS7; T-200; T-206.

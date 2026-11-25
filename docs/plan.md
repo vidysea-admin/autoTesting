@@ -1,6 +1,6 @@
 # Plan — AutoTester, remaining units
 
-**Purpose:** the 3 remaining tasks (refreshed 2026-10-16 from `.goal/goal.json`: 89 of 92 tasks done, 3 pending: T-136, T-169, T-206) in dependency order — files touched, how each is tested, criticality, persona walk — and the tasks held on a human gate. Group 11 (T-207..T-220, added 2026-10-18 under D-105) has its own section below.
+**Purpose:** the 3 remaining tasks (refreshed 2026-10-16 from `.goal/goal.json`: 89 of 92 tasks done, 3 pending: T-136, T-169, T-206) in dependency order — files touched, how each is tested, criticality, persona walk — and the tasks held on a human gate. Group 12 (T-221..T-228, report parity) and Group 13 (T-229..T-238, error capture), planned 2026-11-25 under D-137 item 6 and D-155 and not yet built, have sections after Group 11's (T-207..T-220, added 2026-10-18 under D-105).
 **Open me when:** picking the next unit or wave, or asking what is deliberately not being built right now.
 
 <!-- PLAN phase step 4, BACKFILL. Covers only what is NOT yet shipped; M0–M6 units are already
@@ -11,7 +11,7 @@
 
 **Status 2026-10-14:** T-200 done. T-145, T-169, T-206: code done, live runs in progress under Umesh's production approvals. T-136: deferred until the human tester list arrives. Hosted Ubuntu check: deferred until host details arrive. TV9 clause 2 is decided by D-097.
 
-**Spec:** docs/spec.md (backfill, 2026-09-27; Group 10 R32-R65 added 2026-10-07; Group 11 R66-R89 added 2026-10-18) · **Status:** draft; Group 10 units T-197..T-201 are done (see `docs/features/team-loop/intent.md`); Group 11 (T-207..T-220, multi-role) is building: T-207 done, T-208..T-220 pending (see "Group 11 build units")
+**Spec:** docs/spec.md (backfill, 2026-09-27; Group 10 R32-R65 added 2026-10-07; Group 11 R66-R89 added 2026-10-18; Groups 12 and 13 R90-R118 added 2026-11-25) · **Status:** draft; Group 10 units T-197..T-201 are done (see `docs/features/team-loop/intent.md`); Group 11 (T-207..T-220, multi-role) is building: T-207 done, T-208..T-220 pending (see "Group 11 build units")
 
 **Scope decisions (Umesh, 2026-09-27):** build order = everything, max parallel, bounded only by
 measured RAM. Track C is built through C3 only; T-154 (adversarial pass) and T-155 (its report)
@@ -228,6 +228,77 @@ asked for again (D-104).
 MPI1 and the canary sweep in MP9 are the guard, and T-209 and T-213 get a dual check. (2) The CEO benchmark is easy to game
 by writing scenarios from its findings; the contamination rule (MP30, MPI2) labels and excludes any such scenario.
 (3) Seven parallel oracle units share one RAM budget and one registry contract; a registry change is a T-211 change.
+
+## Group 12 build units (T-221..T-228) — report parity (D-137 item 6 approved 14 Nov, D-155 priority 2, 2026-11-25)
+
+Spec: R90-R105. Intent: O22-O27. Contract: `qa/contracts/report-parity.md`, written by `/checker` (not yet). Approved text: lines 165-240 of
+`C:/Users/Lenovo/.claude/plans/check-like-what-all-glittery-moth.md`. Gate: `qa/gates/plan-approved-g12.md`. Task ids T-221..T-228 are reserved here;
+the maker adds the rows to `.goal/goal.json` when the contract exists. Nothing in this group is built.
+
+**Feeds in from outside the group:** the crawl runner (D-142, contract X29, Lane 1) so crawls run on the deployed site and produce a crawl to report on;
+the Phase 0 merge of `202f7c2f` (report-email 409, stored verdicts not displaying); and Group 13 (error capture), whose one error list per crawl and
+per run (T-238) is the input of the grouping unit T-222.
+
+| G | unit (task) | reqs | files (N = new, E = edit in place) | tier | depends on | gate |
+|---|---|---|---|---|---|---|
+| R1 | `report-row` (T-221) the row model, adapters, severity table, fixed sentences | R90, R91, R93 | E `schema/unified_report.py` (125), `stages/unified_report_findings.py` (29) | M | none | `/checker` writes `report-parity.md` first |
+| R2 | `report-evidence-check` (T-223) quote must be in stored evidence, else the row is held back and counted | R92 | E `stages/unified_report_findings.py` or, if it passes 300 lines, a file proposed to Umesh by name | M | T-221 | none |
+| R3 | `report-render-export` (T-224) P0 banner then every P1 and P2 row, role filter, xlsx and CSV in the team's column order | R95, R96 | E `stages/unified_report_render.py` (180), `ui/routes_unified_report.py` (36), `stages/report_export.py` (297, at cap), `ui/routes_report.py` (288) | M | T-221, T-223 | none |
+| R4 | `report-grouping` (T-222) repeats under one key with counts; navigation and overlay rows to the tool-failure sheet; 191 raw rows to about 12-15 | R94 | E `stages/crawl_report.py` (234), `ui/routes_issues.py`, `ui/routes_tracker.py` (read only unless a column changes), the crawl-issue converter of D-106 (the contract pins the file) | L | T-221, T-238 (error list), D-142 crawl runner | Umesh sees the 13 Nov before/after counts |
+| R5 | `report-wording` (T-226) model-written title, suggestion, proposed severity, with grader and the 50-row set | R97, R98 | N `prompts/report_wording_v1.md`, `stages/report_wording.py` (named in D-137 item 6); E `stages/unified_report_findings.py` | L (secrets before a model call; `ai-engineer` review) | T-221, T-223 | **human set**: a person marks 50 of our own findings (error rate stated); until then text is labelled "AI-written, not reviewed" |
+| R6 | `known-bug-compare` (T-227) dated team list, one-to-one comparison, labelled re-checks | R99, R100, R101 | E `schema/bench.py` (211), `stages/known_bugs.py` (36), `scripts/known_bugs_corpus.py`, `stages/acceptance_comparison.py` (169), `schema/acceptance.py` | M | T-221 | the list itself is private; count and hash recorded before a run; T-136 stays open |
+| R7 | `crosscheck-start` (T-225) scenario loader, CLI command, UI button, signed approval, Pathlynks declared as two role accounts | R102, R103, R116 | N `cli_crosscheck.py`, `stages/scenario_loader.py` (named in D-137 item 6); E `cli.py` (300, at cap: one registration line only), `projects/pathlynks/project.json` (key names only) | L (consent and secrets; dual check) | none (reads `stages/cross_role_runner.py`) | a signed approval before any live start; the two accounts sit in different environments, so a live cross-role result is "not run" until Umesh supplies linked accounts (D-155) |
+| R8 | `scheduled-report-and-mail` (T-228) scheduled run's report in "My reports"; one real report email; arrival check afterwards | R104, R105 | E the files the diagnosis names (the scheduler and "My reports" path; `stages/run_launcher.py` (298, at cap) is read-only unless named); no mailbox reader in AutoTester | M | Phase 0 (409 fix merged); diagnosis first | the `gws` read of Umesh's mailbox gets its own dry run and yes (D-155) |
+
+**Waves (D-155 table):** Wave 2 builds T-221, then T-223, then T-224 as one builder's chain (all on `unified_report*` files, so one owner, in sequence).
+Wave 3 builds T-226, T-227 then T-225 (one builder; no shared file, so they split if RAM allows), and T-228 beside the Group 13 DOM lane. T-222 waits for
+T-238 and runs in Wave 4. D-155 caps builders at 4 at once and one release per wave.
+
+**Not in this group (held on accounts, D-155, owner direction 25 Nov):** waves 2c and 2d of the approved text (checks that do not exist yet; cross-role journeys
+that need a student and a counsellor in the same environment); data leaking between schools, a lower role granting a higher one, emails reaching the right person,
+predictable default passwords. Wave 2b needs no new code beyond T-225: the G11 oracles for copy, layout, invalid input, API errors, payment path and score key
+already exist and T-225 only gives them a caller. Project `vidysea.com Further Studies` (decision 5 of the approved text) is a separate project onboarding and is
+not planned here.
+
+**Group 12 risks:** (1) AI-written wording is the one place this group sends screen text to a model; R97 limits it to test demo accounts and R98's grader is a different
+agent from the writer. (2) The report row is easy to over-build; it stays reader-side, so stored shapes do not change (R90). (3) Several of the files named are at 288-300
+lines: a unit that cannot stay under the cap stops and asks for a named new file rather than creating one.
+
+## Group 13 build units (T-229..T-238) — error capture (D-155 priority 3, 2026-11-25)
+
+Spec: R106-R118. Intent: O28-O31. Contract: `qa/contracts/error-capture.md`, written by `/checker` (not yet). Survey: `.work/plan-d155/error-capture-inventory.md`
+(private scratch; read at commit `a42eaf0e`). Gate: `qa/gates/plan-approved-g13.md`. Task ids T-229..T-238 are reserved here. Nothing in this group is built. D-155 authorizes
+no code file: every unit edits in place, and a unit that cannot (most files below are at 298-299 lines) stops and asks for a decision entry that names the new file.
+
+Each unit's unit of work is the same: capture the signal in the per-screen observation step, store it in a schema model, show it as a report row with evidence, and ship a
+fixture page that produces it with a test that proves the row (R118).
+
+| G | unit (task) | reqs | files (E = edit in place) | tier | depends on | gate |
+|---|---|---|---|---|---|---|
+| E1 | `case-run-observer` (T-229) the case-run path gets the crawl's page observer | R106 | E `ui/run_execution.py` (299, at cap), `stages/execute.py` (288), `browser/observe.py` (192) | L (touches the run path for every case) | none | none |
+| E2 | `frontend-signals` (T-230) `pageerror`, page `crash`, CSP and mixed-content, WebSocket | R107, R108 | E `browser/observe.py`, `schema/issue_kind.py` (28) | M | T-229 (same file, sequential) | none |
+| E3 | `api-call-record` (T-231) method, URL, status, time and screen per call; failures kept; documents, API calls and assets separated; 401 and 403; slow responses | R110 | E `stages/network_capture.py` (93), `browser/observe.py`, `schema/crawl.py` (299, at cap) | L | T-230 (same file) | none |
+| E4 | `body-errors` (T-232) 5xx bodies, 200 with an error in the JSON body, leaked stack traces, from a bounded scrubbed body read | R111 | E `browser/observe.py`; scrub through `core/redact.py` | L (reads response bodies: secrets and personal data; dual check) | T-231 (same file) | the stored value is a class plus a short scrubbed excerpt, never raw body text |
+| E5 | `owned-hosts` (T-233) product-owned hosts outside `allowed_domains` observed as issues, not dropped | R112 | E `stages/explore_safety.py` (207, `classify_request`), `schema/project.py` for the per-project declaration | M (touches the crawl guard; checker decides on dual) | none | which hosts a project may declare is Umesh's call: Pathlynks's S3 bucket and `countriesnow.space` are the two seen so far |
+| E6 | `errored-edges` (T-234) timeouts and lost-return edges become issues with their reason | R109 | E `stages/explore_node.py` (298, at cap), `stages/execute.py` | M | T-229 | after the crawl-depth merge (both edit explore files, D-141, D-142) |
+| E7 | `screen-evidence-link` (T-235) fill `ScreenNode.console_errors` and the failed-request count; issue carries status, method, screenshot ref; console and network rows of one failure merge | R113 | E `stages/explore_node.py`, `schema/crawl.py`, `schema/screen_graph.py` (254), `stages/crawl_report.py` | L | T-234, T-231; Lane 1 stop-rule amendment (edits `schema/crawl.py:66-69`, so this waits for it) | none |
+| E8 | `visible-error-text` (T-236) record visible error text during a crawl; render the DOM row in the run and crawl reports | R114 | E `stages/explore_node.py`, `browser/error_text.py` (84), `stages/report_export.py` (297, at cap), `ui/routes_report.py` | M | T-235 | none |
+| E9 | `screen-health` (T-237) blank page, endless spinner, failed images, dead controls, unresolved links, each bounded per screen | R115 | E `browser/evidence.py` (211), `stages/explore_node.py`, `schema/issue_kind.py` | M | T-236 | thresholds (spinner wait, link budget per screen) are proposals in the contract; Umesh sets them if he wants other values |
+| E10 | `error-list` (T-238) one list per crawl and per run, per screen, merged, "not observed" where a path cannot see a signal | R117 | E `stages/crawl_report.py`, `stages/report_export.py`, `ui/routes_report.py`, `stages/unified_report_findings.py` (the adapter T-222 reads) | L | T-229..T-237 | the live crawl's list shows console, request and visible errors with evidence (checked in D-155 Phase V) |
+
+**Order and ownership.** Three chains, because no two parallel builders may share a file: **lane A** `observe.py` and the run path, in sequence T-229, T-230, T-231, T-232
+(Wave 2, beside the crawl runner); **lane B** `explore_node.py` and the crawl schema, in sequence T-234, T-235, T-236, T-237 (Wave 3, once the crawl-depth and
+stop-rule edits have merged); **lane C** T-233 alone (`explore_safety.py`). T-238 closes the group after lanes A and B. D-155 says if the crawl runner and the error-capture
+unit turn out to edit the same file, error capture moves to Wave 3 and the report unit moves up; the runner's list (`routes_crawls.py`, `crawl_view.py`, `app.py`,
+`explore_runtime.py`, `explore_status.py`, `explore_summary.py`, `crawl_store.py`) shares no file with lane A, but the stop-rule amendment edits `schema/crawl.py`, which T-231 and T-235 also edit, so those two are the ones that move.
+
+**Held, not in the approved list (scope freeze, D-155):** accessibility checks (no signal in the approved plan's table); layout overflow other than through the existing G11
+oracle (T-225 gives it a caller); full response capture for non-first-party hosts.
+
+**Group 13 risks:** (1) T-232 reads response bodies and could itself store a student's data; the stored value is a class and a short scrubbed excerpt, a body flagged as a
+leak is never sent to a model, and the unit gets a dual check. (2) T-229 changes the run path for every case, so its fixture proof includes a case with no error to show the
+observer adds no failure. (3) Most observation files sit at the 300-line cap; the contract's honest fallback is a named new file by decision entry, not an overlong file.
+(4) A crawl runs alone on the laptop (memory): fixture proofs run on fixture pages, live proofs run on the deployed site.
 
 ## Mongo-store build units (U1-U12, G1) — AutoTester state in one Mongo database (D-120, D-121, D-122, 2026-10-29)
 
