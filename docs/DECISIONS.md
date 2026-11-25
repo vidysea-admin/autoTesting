@@ -3673,3 +3673,25 @@ Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user'
 **Links:** D-159, D-157, D-135, D-134, D-122, D-123, AT-780, AT-840, AT-1436. Contracts: `qa/contracts/explore.md` X19, `qa/contracts/multi-role-platform.md` MP9, MP18 to MP20.
 
 **Approved-by:** Umesh (chat 2026-11-25; verbatim quote above)
+
+## D-161 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh answered the five open points of the D-155 Release 1 hold in chat on 2026-11-25. Each answer, verbatim, with what the maker does:
+1. **Server team mail.** Umesh: "Server team (Cogniv) ko mail -- send ,just small msg". The maker sent the short FYI drafted earlier as a reply on the existing deployment thread: the request timeout of `vidysea-autotesting` was raised from 300 s to 3600 s (D-158), nothing else changed. Before sending, the maker re-listed the thread and found no earlier copy. A newer reply from the server team, about the Knowledge Base redirect, was already in the thread. It is left for Umesh to check and is not part of this project.
+2. **Long crawl: option A, then B.** Umesh: "Salah: A phir B. Paisa tabhi lagayenge jab zarurat ho." A: a crawl runs inline on the live service within the 3600 s request timeout of D-158, and its length and memory are measured first. B: a crawl that resumes in pieces is designed only if a measured crawl is cut at the limit. No Cloud Run CPU, memory or instance setting changes. The background crawl runner of D-142 (`qa/contracts/explore.md` X29) is not built now. If B is designed, a new entry supersedes D-142 then.
+3. **Grader fix.** Umesh: "Grader fix -- hnn". Unit `grader-structured-judges` (branch fix/grader-structured-judges) merges to master after its dual check PASS.
+4. **One release.** Umesh: "Salah: ek saath. Saare tests ek hi baar chalenge, do baar nahi." Release 1 waits for the checks now running: the grader dual check, the review page fix cycle 1 (reworked under D-159) and the check of the crawl-depth merge. Every unit that passes merges. Then the full sharded suite runs once as the 6c pre-push check, because policy .13-2 (a) and (d) apply to this batch. One stamp, one push gate, one push (D-007).
+5. **No hard rule on who may see whose data.** Umesh: "tho ye tho product k use case k hisab se depend krenga naa tabhi abhi humko kuch hard rule nhi bnaana chaiyee right." The maker agreed. AutoTester gets no built-in rule on whether one user may see another user's data. Whether that is correct depends on the product's own use cases, for example a counsellor seeing their students' records versus one student seeing another's. When a product declares its rule, the oracles use it. Until then MP9 and the leak oracles MP18 to MP20 are unchanged, and they still run only under a signed ADVERSARIAL approval. This answers the point D-160 left open.
+
+**Why:** Each answer removes a blocker of Release 1 without new cost or a new rule. Option A costs nothing extra and shows whether B is needed at all. One full suite instead of two saves one to two hours. A visibility rule written before the product states its use cases would flag correct behaviour as a defect or miss a real leak.
+
+**Result:**
+- The maker drives Release 1 as in item 4.
+- The crawl measurement of item 2 is the first Wave 2 step after Release 1. It runs from the live service, not from the laptop, and alone.
+- `docs/plan.md` and the D-155 plan are read with item 2: Lane 1 step 3 (the crawl runner) and step 6 (the Cloud Run CPU and memory change) wait on the measurement.
+
+**Changes-authorized:** none in this entry.
+
+**Links:** D-155, D-158, D-160, D-142, D-159, D-007. Contracts: `qa/contracts/explore.md` X29, `qa/contracts/multi-role-platform.md` MP9, MP18 to MP20. Unit: fix/grader-structured-judges.
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
