@@ -166,19 +166,24 @@ VEIL = ("<div id='veil' role='dialog' aria-modal='true' style='position:fixed;le
         "document.getElementById('veil').remove()\">Skip</button></div>")
 
 
-def tour_page_html(s: DepthSite, _form: dict[str, str]) -> str:
+# X28(c)(1): "a full-page veil that covers the screen's own controls" is an overlay with no role
+# and no aria-modal: the same tour, only without the markup a dialog carries.
+ROLELESS_VEIL = VEIL.replace(" role='dialog' aria-modal='true'", "")
+
+
+def tour_page_html(s: DepthSite, _form: dict[str, str], veil: str = VEIL) -> str:
     """The server renders the overlay while a tour is open: a return (back, reload) lands on the
     page WITH the overlay, which is the state X28(c) closes."""
-    shown = VEIL if s.state.get("tour") == "open" else ""
+    shown = veil if s.state.get("tour") == "open" else ""
     opener = ("<script>function openTour(){g('/tour/open');"
-              f"document.body.insertAdjacentHTML('beforeend',{json.dumps(VEIL)});}}</script>")
+              f"document.body.insertAdjacentHTML('beforeend',{json.dumps(veil)});}}</script>")
     return page(f"{opener}<main><h1>Home</h1>"
                 "<button type='button' onclick='openTour()'>Take a tour</button>"
                 "<button type='button' onclick=\"b('B')\">Report B</button>"
                 f"<button type='button' onclick=\"b('C')\">Help C</button></main>{shown}")
 
 
-def tour_site(site: Any) -> DepthSite:
+def tour_site(site: Any, veil: str = VEIL) -> DepthSite:
     def open_tour(s: DepthSite, _f: dict[str, str]) -> str:
         s.state["tour"] = "open"
         return ""
@@ -187,17 +192,19 @@ def tour_site(site: Any) -> DepthSite:
         s.state["tour"] = "done"
         return ""
 
-    return site({"/": tour_page_html, "/tour/open": open_tour, "/tour/skip": skip_tour})
+    return site({"/": lambda s, f: tour_page_html(s, f, veil), "/tour/open": open_tour,
+                 "/tour/skip": skip_tour})
 
 
+@pytest.mark.parametrize("veil", [VEIL, ROLELESS_VEIL], ids=["dialog", "roleless-veil"])
 def test_an_overlay_met_on_return_is_closed_once_and_the_rest_is_tried(
-        tmp_path: Path, site: Any) -> None:
+        tmp_path: Path, site: Any, veil: str) -> None:
     """(c)(5): control A opens a tour overlay (Next, Skip) that the server shows again on a
     return. The server's first beacon is the close (a Skip), then B and C were pressed (the tour's
     own screen is explored later, so Skip arrives again from it); the screen ends `explored`; no
     "lost this screen" NAVIGATION issue; the close is an edge whose reason says
     `overlay closed on return`, counted in `overlays_closed`."""
-    s = tour_site(site)
+    s = tour_site(site, veil)
     crawl, store = run(tmp_path, s, "depth-tour")
     assert beacons(s)[0] == "skip" and {"B", "C"} <= set(beacons(s))  # the close, then B and C
     closed = [e for e in store.list_edges(crawl.id) if (e.reason or "").startswith(OVERLAY_CLOSED)]
