@@ -1,5 +1,4 @@
-"""AT-890 at the Generate button: a prompt the secret guard refuses is a themed 400 page
-(expand.md X6), not a raw 500 -- and it writes no case, calls no model, echoes nothing."""
+"""Privacy guards at the workflow review page and its Generate button (AT-890, expand.md X6)."""
 
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ from fastapi.testclient import TestClient
 from autotester.providers.mock import MockProvider
 from autotester.schema.case import ExpandedSteps
 from autotester.schema.enums import Action
-from autotester.schema.flowspec import Flow, FlowSpec, Step
+from autotester.schema.flowspec import ExpectedState, Flow, FlowSpec, Screen, SourceRef, Step
 from autotester.schema.project import Project, SecretRef
 from autotester.stages.expand import propose_cases
 from autotester.stages.review import approve
@@ -19,6 +18,36 @@ from autotester.store.project_store import ProjectStore
 from autotester.ui.app import app
 
 SECRET = "Hunter2-Zebra-4411"
+
+
+def test_private_legacy_review_with_missing_or_restored_credentials(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
+    store = ProjectStore("demo", tmp_path)
+    project = Project(slug="demo", name=f"Demo {SECRET}", base_url="https://demo.test",
+                      secrets=[SecretRef(key="DEMO_KEY", domains=["demo.test"])])
+    store.save_project(project)
+    click = Step(order=1, action=Action.CLICK, target='role=link[name="Jamie Example"] >> nth=0',
+                 screen_id="home", expected=ExpectedState(url="/profile/jamie-example"),
+                 source_ref=SourceRef(source_id="crawl_demo", locator="some-legacy-private-token"))
+    spec = FlowSpec(project="demo", screens=[
+        Screen(id="home", name="Home", url_pattern="/dashboard"),
+        Screen(id="home", name="Second home", url_pattern="/other-home"),
+        Screen(id="profile", name="Profile", url_pattern=click.expected.url)],
+        flows=[Flow(id="flow_demo", name="Open profile", entry_screen="home", steps=[click])])
+    store.save_flowspec(spec)
+    client = TestClient(app)
+    missing = client.get("/projects/demo/flowspec")
+    assert missing.status_code == 503 and "/projects/demo/env" in missing.text
+    assert "Workflow review unavailable" in missing.text and SECRET not in missing.text
+    assert "Open profile" not in missing.text
+
+    store.paths.env_file.write_text(f"DEMO_KEY={SECRET}\n", encoding="utf-8")
+    result = client.get("/projects/demo/flowspec")
+    assert result.status_code == 200 and SECRET not in result.text
+    assert "<strong>Home</strong></td><td><code>/dashboard" in result.text
+    assert "<strong>Second home</strong></td><td><code>/other-home" in result.text
+    assert "Acted on <code>Ambiguous screen" in result.text and "Locator withheld" in result.text
+    assert "Jamie Example" not in result.text and click.source_ref.locator not in result.text
 
 
 def test_a_guard_refusal_is_a_themed_400_with_nothing_written_sent_or_echoed(

@@ -2,31 +2,31 @@
 
 Contract: qa/contracts/ui.md (U1-U6), review-gate R1-R3, expand.md X1.
 
-**AT-241** closed the cold-start dead end (INGEST, review and EXPAND were CLI-only).
-D-097: a reconciled DRAFT flowspec can Generate too; its cases are marked unreviewed.
-
-Three surfaces: the review page (a gate that swings both ways, not a rubber stamp), the
-Generate cases button (this route saves what `expand` returns), and the request queue (the
-"ask me for a video" promise made visible). Plain server-rendered HTML, like `routes_cases.py`.
+AT-241 provides review, case generation and recording requests in the UI.
+D-097 also permits generation from a reconciled DRAFT, marking those cases unreviewed.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from contextlib import suppress
 from html import escape
 
 from fastapi import APIRouter, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from autotester.browser.secrets import SecretStore
+from autotester.browser.secrets import MissingSecret, SecretStore
 from autotester.core.paths import ProjectPaths, RepoDocs
+from autotester.core.redact import Redactor
 from autotester.providers import ProviderError, for_role, why_unavailable
 from autotester.schema.enums import ReviewStatus
+from autotester.schema.flowspec import FlowSpec
 from autotester.stages import review as review_stage
 from autotester.stages.expand import expand, stage_scrubbed_proposals
 from autotester.store.project_store import ProjectStore
 from autotester.ui import theme
 from autotester.ui.helpers import _load_project_or_404, _refuse_unsafe_submission
+from autotester.ui.routes_product_map import learned_flow_html, review_route, review_text
 
 router = APIRouter()
 
@@ -50,61 +50,65 @@ def _link(href: str, text: str) -> str:
     return f"<a class='btn' href='{escape(href)}'>{escape(text)}</a>"
 
 
-@router.get("/projects/{slug}/flowspec", response_class=HTMLResponse)
-def flowspec_page(slug: str) -> str:
+@router.get("/projects/{slug}/flowspec", response_class=HTMLResponse, response_model=None)
+def flowspec_page(slug: str) -> str | HTMLResponse:
     """What the system believes it learned, and the gate over it."""
     store, project = _load_project_or_404(slug)
     spec = store.load_flowspec()
-    # theme.breadcrumb and theme.empty_state take CALLER-ESCAPED labels -- their own
-    # docstring says so, and U5 is the reason. A project named
-    # `<script>alert(1)</script>` is the probe every other route already survives.
-    name = escape(project.name)
-    crumbs = theme.breadcrumb(("Projects", "/"), (name, f"/projects/{slug}"),
-                              ("FlowSpec", None))
+    try:
+        redactor = SecretStore.load(project, store.paths.env_file).redactor()
+    except MissingSecret:
+        body = theme.card("<p>Restore the project's declared credentials to view its workflow.</p>"
+                          + _link(f"/projects/{slug}/env", "Open credentials"),
+                          title="Workflow review unavailable")
+        return HTMLResponse(theme.page("Workflow review unavailable", body, active_slug=slug,
+                                       active_label="Project"), status_code=503)
+    name = review_text(project.name, redactor)
     if spec is None:
-        body = crumbs + theme.card(theme.empty_state(
+        body = theme.card(theme.empty_state(
             "🎬",
             f"No flowspec yet for {name}. AutoTester has not been shown this "
             f"product, so it cannot generate cases for it.",
             _link(f"/projects/{slug}/sources", "Add a recording")
             + " " + _link(f"/projects/{slug}/cases/new", "Write a case by hand"),
         ), title="Nothing learned yet")
-        return theme.page(f"{name} · FlowSpec", body, active_slug=slug)
-
-    corrective_evidence = theme.card(
-        "<p class='muted'>Show AutoTester another recording when this map is incomplete "
-        "or wrong.</p>" + _link(f"/projects/{slug}/sources", "Add a recording"),
-        title="Correct what it learned",
-    )
-    return theme.page(
-        f"{name} · FlowSpec",
-        crumbs + _learned_card(spec, name) + corrective_evidence + _gate_cards(slug, spec),
-        active_slug=slug,
-    )
+    else:
+        corrective_evidence = theme.card(
+            "<p class='muted'>Show AutoTester another recording when this map is incomplete "
+            "or wrong.</p>" + _link(f"/projects/{slug}/sources", "Add a recording"),
+            title="Correct what it learned",
+        )
+        body = _learned_card(spec, name, redactor) + corrective_evidence + _gate_cards(slug, spec)
+    crumbs = theme.breadcrumb(("Projects", "/"), (name, f"/projects/{slug}"), ("FlowSpec", None))
+    return theme.page(f"{name} · FlowSpec", crumbs + body, active_slug=slug, active_label=name)
 
 
-def _learned_card(spec, name: str) -> str:
+def _learned_card(spec: FlowSpec, name: str, redactor: Redactor) -> str:
     """What the system believes it learned, as a card."""
     status = spec.review.status
+    counts = Counter(s.id for s in spec.screens)
+    routes = {s.id: review_route(s.url_pattern, redactor) if counts[s.id] == 1
+              else "Ambiguous screen" for s in spec.screens}
     screens = "".join(
-        f"<tr><td><strong>{escape(s.name)}</strong></td>"
-        f"<td><code>{escape(s.url_pattern or '—')}</code></td>"
+        f"<tr><td><strong>{review_text(s.name, redactor)}</strong></td>"
+        f"<td><code>{review_route(s.url_pattern, redactor)}</code></td>"
         f"<td>{len(s.signals)} signal(s)</td></tr>"
         for s in spec.screens) or "<tr><td colspan='3'>no screens</td></tr>"
     flows = "".join(
-        f"<tr><td>{escape(f.name)}</td><td>{len(f.steps)} step(s)</td></tr>"
-        for f in spec.flows) or "<tr><td colspan='2'>no flows</td></tr>"
+        learned_flow_html(flow, pos, routes, redactor)
+        for pos, flow in enumerate(spec.flows, 1)) or "<p>No flows recorded.</p>"
 
-    reviewed = (f"reviewed by {escape(spec.review.by)}" if spec.review.by else "not yet signed")
-    note = f"<p class='muted'>{escape(spec.review.note)}</p>" if spec.review.note else ""
+    reviewed = (f"reviewed by {review_text(spec.review.by, redactor)}"
+                if spec.review.by else "not yet signed")
+    note = (f"<p class='muted'>{review_text(spec.review.note, redactor)}</p>"
+            if spec.review.note else "")
 
     return theme.card(
         f"<p>{theme.pill(status.value, TONE.get(status, 'neutral'))} &nbsp; {reviewed}</p>"
         f"{note}"
         f"<table><thead><tr><th>Screen</th><th>URL pattern</th><th>Signals</th></tr></thead>"
         f"<tbody>{screens}</tbody></table>"
-        f"<table><thead><tr><th>Flow</th><th>Steps</th></tr></thead>"
-        f"<tbody>{flows}</tbody></table>",
+        f"<h3>Flows</h3>{flows}",
         title=f"What AutoTester learned about {name}")
 
 
