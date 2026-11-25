@@ -3583,3 +3583,44 @@ Approved by Umesh 2026-11-25 ("go for it").
 **Links:** T-212, T-217, T-229, T-230, T-231, T-232, T-233, T-234, T-235, T-236, T-237, T-238, D-137, D-155. Contracts: `qa/contracts/error-capture.md`, `qa/contracts/multi-role-platform.md` MP34.
 
 **Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
+
+## D-157 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** Umesh's answers in chat on 2026-11-25 to the open questions under D-155 and D-156. The maker explained each question first.
+1. **Crawl stop count N: default off (0) for the first full crawl.** Umesh quoted the maker's suggestion back with no objection ("Suggested: 0, yaani pehle crawl me yeh rule band ..."), and the maker reads that as accepted. The crawl ends when nothing is left to press, or on Stop, approval expiry, low memory or a crash. Already-known screens are never queued again (`stages/explore_node.py:105`), so a loop cannot trap the crawl. The summary reports the longest nothing-new streak that was followed by a new screen, so N can be set later from data.
+2. **Per-screen action limit of 25 stays.** Umesh, verbatim: "abhi tho rakho , hum kisi essi website mai test nhi krne wale filhaal".
+3. **The two Pathlynks roles stay separate projects.** The counsellor is on pre-production `dev-new.vidysea.com` and the user on production `pathlynks.vidysea.com`. Umesh, verbatim: "keep both different later i will add more accounts  just fix and build the product for now". Cross-role checks report "not run" until both roles exist on one server.
+4. **Intake text and documents may go to the default model chain.** Umesh, verbatim: "dot stop anything let the data go for now". This is his explicit approval for the AutoTester intake feature to send teaching text and documents to the configured provider chain (Ollama Cloud, then DeepSeek, then Gemini). The plan's egress gate is dropped. The run view still shows which provider each source went to. The secret guard (`core.redact.assert_no_raw_secrets`) stays.
+5. **Video stays as it is.** Umesh, verbatim: "jaane do, let it go, just ensure functionlaity should work for now".
+6. **Intake new files: approved.** Umesh, verbatim: "haan". The files are listed under Changes-authorized.
+7. **AT-668 parked.** The maker explained that AT-668 is a guard on the dev process (the check that rule files are not changed without approval misses `qa/hooks/*`), not product behaviour. Umesh, verbatim: "ye check ki vese need hai nhi". It joins the parked issues. Nothing is changed in an enforcement path.
+
+**Why:** These were the owner questions left open by D-155, D-156 and the intake plan review (r2 to r4) before the Wave 2 builds.
+
+**Result:**
+- `/checker` changes the X30 default in `qa/contracts/explore.md` from "N = 50, pending owner" to "off by default (0); a typed N > 0 turns it on". It also adds the longest-streak line to the crawl summary criteria.
+- The intake plan drops its egress gate and keeps provider visibility. It is then contracted and built in Wave 2.
+- The Cloud Run request timeout question is open separately; any service change still gets a dry run and its own yes (D-155).
+
+**Changes-authorized:**
+- New file `src/autotester/stages/teach_claim.py` (one learn run per project at a time, with a lease).
+- New file `src/autotester/ui/flowspec_view.py` (the run view and the review forms, moved out of `ui/routes_learn.py`).
+- New file `src/autotester/cli_flowspec.py` (the flowspec commands, moved out of `cli.py`; still registered by `add_typer` in `cli.py`).
+- New test files `tests/test_teach_claim.py` and `tests/test_ui_learn_stale.py`.
+Approved by Umesh 2026-11-25 ("haan").
+
+**Links:** T-165, T-206, T-212, AT-668, D-134, D-150, D-155, D-156. Plan: D:/autoTesting/.work/student-document-learning/.work/student-intake-plan.md (sha256 c7cb4c65f6ea4c66c9321569e3bb569d12bb8eb1c4d377cdca327840f0eb4cac).
+
+**Approved-by:** Umesh (chat 2026-11-25; verbatim quotes above)
+
+## D-158 | 2026-11-25 | type: decision | status: ACTIVE
+
+**What:** The request timeout of the live Cloud Run service `vidysea-autotesting` (project `vidysea-prod`, region `asia-south1`) was raised from 300 s to 3600 s, the documented maximum for a service. Umesh, verbatim: "hnn run krr dee". He said it after a read-only dry run showed him the current value (300), the serving revision (`vidysea-autotesting-00100-zvg`, image tag `33a27f8a`) and the auto-deploy trigger `59a1c567-144c-4659-98c3-8af5a2ae0784`. That trigger's deploy step (`run services update ... --image ... --update-labels ... --region ... --quiet`) does not pass `--timeout`, so the setting survives later pushes. The command run was `gcloud run services update vidysea-autotesting --project vidysea-prod --region asia-south1 --timeout 3600`.
+
+**Why:** The crawl runs inside the Start request (`ui/routes_crawls.py:265`), so a live crawl was cut at 5 minutes. With 3600 s, an inline crawl can run up to 60 minutes on live before the D-142 background crawl runner exists. This changes the timeout only. CPU throttling (on), memory (4 Gi) and instances (min 1, max 3) are unchanged. The CPU and instance settings that a background runner needs are still not authorized; they get their own dry run and yes (D-155).
+
+**Result:** New revision `vidysea-autotesting-00101-6bs` serves 100% of traffic, on the same image `33a27f8a`. A describe after the change printed `timeoutSeconds 3600`, and the service root answered HTTP 401 (login required) in 1.8 s. Rollback is `--timeout 300`, or routing traffic back to `vidysea-autotesting-00100-zvg`. Crawls longer than 60 minutes, and crawls that overlap a push, still die; the crawl runner (X29) remains the lasting fix.
+
+**Links:** D-142, D-154, D-155, X29. Trigger `59a1c567-144c-4659-98c3-8af5a2ae0784`.
+
+**Approved-by:** Umesh (chat 2026-11-25, "hnn run krr dee")
