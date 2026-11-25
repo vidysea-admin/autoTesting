@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from autotester.browser.session import NavigationRefused, check_destination
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.schema.enums import Action, EdgeOutcome, IssueKind
 from autotester.schema.screen_graph import ElementRef, FormField, ScreenEdge, TypedValueRecord
 from autotester.stages import explore_summary
@@ -86,6 +87,7 @@ def _persist(rt: ExploreRuntime, node_id: str, element: ElementRef,
             crawl_id=rt.crawl.id, node_id=node_id, selector=element.selector,
             action=action, value=shown)))
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: ENOSPC on this write is a crash, not an EVIDENCE issue
         from autotester.stages.explore_node import add_issue
 
         with contextlib.suppress(Exception):  # the record is best effort, the action stands
@@ -179,6 +181,7 @@ def replay_fills(rt: ExploreRuntime, node_id: str, *, skip: str | None = None) -
         except NavigationRefused as exc:  # X7: the guard refused the fill itself
             return _refusal_of(rt, node_id, typed.element, typed.action, exc)
         except Exception as exc:
+            raise_if_exhausted(exc)  # X26: a crash, never an errored edge
             return (f"re-issuing the recorded value for {typed.element.selector!r} raised "
                     f"{type(exc).__name__}: {exc}")
         # X7 after EVERY action: a fill whose `onchange` auto-submits can leave
@@ -233,6 +236,7 @@ def perform(rt: ExploreRuntime, edge: ScreenEdge) -> str | None:
         except NavigationRefused as exc:
             return _refusal_of(rt, edge.from_node, typed.element, edge.action, exc)
         except Exception as exc:
+            raise_if_exhausted(exc)  # X26: a crash, never an errored edge
             return (f"re-issuing {edge.name or edge.target!r} raised "
                     f"{type(exc).__name__}: {exc}")
         rt.session.settle(timeout_ms=rt.bounds.settle_ms)
@@ -247,6 +251,7 @@ def perform(rt: ExploreRuntime, edge: ScreenEdge) -> str | None:
     except NavigationRefused as exc:
         return _refusal_of(rt, edge.from_node, element, edge.action, exc)
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: a crash, never an errored edge
         return (f"re-performing {edge.name or edge.target!r} raised "
                 f"{type(exc).__name__}: {exc}")
     rt.session.settle(timeout_ms=rt.bounds.settle_ms)

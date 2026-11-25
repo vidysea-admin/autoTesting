@@ -8,7 +8,7 @@
     "dev-new.vidysea.com"
   ],
   "write_policy": "allow_writes",
-  "production": true,
+  "production": false,
   "crawl_typing": true,
   "max_parallel": 1,
   "permitted_surface": [],
@@ -39,7 +39,7 @@
   "test_id_attributes": [],
   "headed": true,
   "image_mask_limit": 0.75,
-  "description": "Pathlynks PRODUCTION, counsellor role (separate host from the user role).",
+  "description": "Pathlynks pre-production (dev-new.vidysea.com), counsellor role (separate host from the user role).",
   "login_case_id": "case_1c358d234357",
   "ux_policy": {
     "enabled": false,

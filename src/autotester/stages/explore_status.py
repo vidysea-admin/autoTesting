@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from autotester.browser.observe import observe
+from autotester.core.host_memory import raise_if_exhausted
 from autotester.core.redact import PLACEHOLDER_RE
 from autotester.core.urls import screen_url_pattern
 from autotester.schema.case import Case
@@ -67,6 +68,7 @@ def observed_signature(session: object) -> tuple[str | None, str | None]:
     try:
         return structural_signature(observe(session).elements), None
     except Exception as exc:
+        raise_if_exhausted(exc)  # X26: an observe() that ran out of memory is a crash
         return None, f"{type(exc).__name__}: {exc}"
 
 
