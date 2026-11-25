@@ -1,6 +1,6 @@
 # Manifest - review-learned-workflows (T-206 supporting repair: the FlowSpec review page shows each learned workflow)
 
-Status: building (fix cycle 1 reworked under D-159; flips to ready-for-check once Falsification[C4b] is recorded)
+Status: ready-for-check
 **Fix cycle:** 1
 **Contract:** Contract: none covers this yet; criteria from the approved revised plan (D-153). Related and kept intact: the ui contract U10 (the page, its cold state and the two-way gate) and U5 (every project-derived string escaped); the review-gate contract R1-R3. `/checker` folds the new rows.
 **Goal task:** T-206 (evidence-only acceptance; this repair supports its review step)
@@ -65,7 +65,7 @@ Falsification[C3]: edit: the "No expected result recorded." paragraph emptied. R
 Falsification[C4]: edit: the `_identifier` withhold guard removed. Red: `assert 'one@example.test' not in '<!doctype h...'` in `test_private_ids_and_step_evidence_on_a_reconciled_draft` (1 failed, 15 passed).
 Falsification[C5]: edit: `flowspec_page` saves a changed FlowSpec on GET. Red: `assert FlowSpec(...) == FlowSpec(...)` in `test_the_flowspec_page_shows_what_the_system_thinks_it_learned` (1 failed, 15 passed).
 Falsification[C6]: copy of `src`, `tests` and `pyproject.toml` under the scratchpad `fz-rlw-c6` (outside the repo and the workspace), inside the bundled suite-lock run. Probe green (`label_university_selection: true`); edit: `review_text` back to `escape(mask_pii(clean))` -> probe red (`label_university_selection: false`); restored.
-Falsification[C4b]: PENDING - the secret-scrub falsification of the new test (edit: `review_text` stops calling `redactor.scrub`; expected red on `assert page.status_code == 200 and SECRET not in text`) needs one suite-lock run, held back on the coordinator's instruction while the crawl-depth merge and grader B use the lock.
+Falsification[C4b]: copy of `src`, `tests`, `scripts` and `pyproject.toml` under the scratchpad `fz-rlw-c6` (outside the repo), one suite-lock run (`pytest -o addopts=` on the two review files; the earlier silent legs lacked `scripts/`, which `tests/conftest.py` imports). Green before: 17 passed, exit 0. Edit: `review_text` (and `_pattern`, same line text) stop calling `redactor.scrub` -> red: 3 failed, 14 passed, exit 1 (`test_labels_show_names_emails_and_phones_but_never_a_secret`, `test_private_legacy_review_with_missing_or_restored_credentials`, `test_private_ids_and_step_evidence_on_a_reconciled_draft`). Restored: `cmp` identical to the worktree file, 17 passed, exit 0.
 Lint (cycle 1): `PYTHONPATH=src uv run ruff check src tests scripts` in the worktree -> All checks passed!; `uv run autotester doctor` -> doctor: clean. Cycle 0: ruff -> All checks passed!
 Metrics: start=2026-11-25T11:50:00Z end=2026-11-25T15:30:00Z wall_min=220 agent_min=unavailable blocked_min=170 suite_runs=0 repeat_runs=0 mutations=5 cycle=1 resumes=0 tokens=unavailable policy=proportional-verification/2026-11-22.19 check_s=unavailable mutants=5 defects_unit=0 defects_6c=0 tests=16 tests_min=1
 
@@ -91,4 +91,4 @@ Archive probe, trimmed: status 200; flows 17; distinct_summaries 17; steps 43; o
 ## Live browser evidence
 SKIP - the visible-Chrome reopening of the 17-flow archive (plan step 5) is left to the checker; the maker did not drive a browser. Server-side render of the same archive through the real GET is C6 above. Changed paths that make this UI-touching: `src/autotester/ui/routes_learn.py`, `src/autotester/ui/routes_product_map.py`, `src/autotester/ui/theme.py`. Deployed behaviour is tracked separately from this local acceptance (plan step 5).
 
-## Status: building (see top)
+## Status: ready-for-check
