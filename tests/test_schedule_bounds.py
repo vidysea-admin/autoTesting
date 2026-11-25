@@ -82,6 +82,19 @@ def test_a_small_set_under_a_small_row_is_not_refused_by_a_fixed_200(world: Path
     assert rec.outcome is SlotOutcome.ENQUEUED
 
 
+def test_an_unbound_gate_fails_closed_instead_of_inventing_a_request(
+    world: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = make_project(world)
+    grant(store, 999, 999, 99999.0)
+    make_cases(store, [2])
+    monkeypatch.setattr(schedule_gate, "_CHECKS", [])      # run_gates never loaded
+    q = Q()
+    [rec] = tick(world, q).records
+    assert rec.outcome is SlotOutcome.BLOCKED_NO_CREDENTIALS and q.entries == []
+    assert (rec.detail or "").startswith("approval_required")
+
+
 def test_the_scheduler_files_hold_no_literal_or_default_request() -> None:
     root = Path(schedule_gate.__file__).parent
     for name in ("schedule_gate.py", "schedule_wiring.py"):
@@ -151,7 +164,7 @@ def test_growth_past_the_signed_limits_refuses_and_shrinking_back_proceeds(world
     added = make_cases(store, [3] * 30, start=10)
     [grown] = tick(world, q, DAY2).records
     assert grown.outcome is SlotOutcome.REFUSED and "actions" in (grown.detail or "")
-    for case in added[:25]:
+    for case in added:
         store.update_case(case.model_copy(update={"status": CaseStatus.RETIRED}))
     assert tick(world, q, DAY3).records[0].outcome is SlotOutcome.ENQUEUED
     assert store.paths.approvals.read_bytes() == bytes_before and row.id  # nothing re-signed

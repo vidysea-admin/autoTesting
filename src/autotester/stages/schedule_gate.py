@@ -8,16 +8,20 @@ reaches the approval check, which mints or reuses the signed audit row; every re
 writes nothing.
 
 TS8: the approval check asks for exactly what the manual launcher asks for over the same case
-set (`run_gates.require_live_case_approval`, `live_case_request`); the dry-run preview asks the
-same request read-only. A short limit or a project with no case is refused with a sentence that
-starts `limits_short:` / `no_cases:` (`scheduler.REFUSED_STATES`, recorded `refused`); a missing
-credential or approval keeps its own state value (`blocked_no_credentials`).
+set. The launcher's own functions (`run_gates.require_live_case_approval`, `live_case_request`,
+`planned_cases`, `require_declared_values`) reach the pipeline, which the scheduler side may not
+import (TS6), so `run_gates` BINDS them here at import (`bind_live_case_checks`); unbound, the
+gate refuses closed. The dry-run preview asks the same request read-only. A short limit or a
+project with no case is refused with a sentence that starts `limits_short:` / `no_cases:`
+(`scheduler.REFUSED_STATES`, recorded `refused`); a missing credential or approval keeps its own
+state value (`blocked_no_credentials`).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from typing import Any, NamedTuple
 
 from autotester.browser.secrets import SecretStore, _host_matches, host_of
 from autotester.core.consent import ApprovalRequired, require_project_approval
@@ -26,13 +30,6 @@ from autotester.schema.enums import ApprovalKind
 from autotester.schema.project import Project
 from autotester.schema.schedule import CredentialState
 from autotester.stages.explore_consent import signing_key_available
-from autotester.stages.run_gates import (
-    LaunchRefused,
-    live_case_request,
-    planned_cases,
-    require_declared_values,
-    require_live_case_approval,
-)
 from autotester.stages.scheduler import Slot
 from autotester.store.project_store import ProjectStore
 
@@ -97,20 +94,35 @@ def limits_refusal(reason: str) -> str | None:
             + "; ".join(parts))
 
 
-def _preview_cover(project: Project, store: ProjectStore, cases: list[Case]) -> None:
+class LiveCaseChecks(NamedTuple):
+    """The launcher's own request computation, handed over by `run_gates` (see module doc)."""
+
+    planned_cases: Callable[[ProjectStore], list[Case]]
+    declared_keys: Callable[..., set[str]]
+    approve: Callable[..., object]
+    request: Callable[[list[Case]], tuple[Any, int]]
+    refused: type[Exception]
+
+
+_CHECKS: list[LiveCaseChecks] = []
+
+
+def bind_live_case_checks(checks: LiveCaseChecks) -> None:
+    _CHECKS[:] = [checks]
+
+
+def _preview_cover(project: Project, store: ProjectStore, cases: list[Case],
+                   request: Callable[[list[Case]], tuple[Any, int]]) -> None:
     """Read-only twin of the real check: the same request against the signed rows, nothing
     minted. Only a production project is checked: any other is covered by a row the real check
     mints to size (D-068)."""
     if not project.production:
         return
-    bounds, probes = live_case_request(cases)
-    try:
-        require_project_approval(
-            store.list_approvals(), project=project, kind=ApprovalKind.LIVE_CASE,
-            target=project.base_url, actions=bounds.max_actions, probes=probes,
-            wall_clock_s=bounds.wall_clock_s)
-    except ApprovalRequired as exc:
-        raise LaunchRefused(403, str(exc)) from exc
+    bounds, probes = request(cases)
+    require_project_approval(
+        store.list_approvals(), project=project, kind=ApprovalKind.LIVE_CASE,
+        target=project.base_url, actions=bounds.max_actions, probes=probes,
+        wall_clock_s=bounds.wall_clock_s)
 
 
 def request_refusal(project: Project, store: ProjectStore, secrets: SecretStore | None = None,
@@ -118,22 +130,26 @@ def request_refusal(project: Project, store: ProjectStore, secrets: SecretStore 
     """TS8: the approval step of a scheduled run, after the credential state is provisioned.
     The case set, account keys and request are the manual launcher's (`prepare_run`); the real
     check calls its `require_live_case_approval`, `read_only` (the preview) only reads the rows."""
-    cases = planned_cases(store)
+    if not _CHECKS:
+        return ("approval_required: the run launcher is not loaded in this process, so the "
+                "request a run needs cannot be computed")
+    checks = _CHECKS[0]
+    cases = checks.planned_cases(store)
     if not cases:
         return NO_CASES
     secrets = secrets or SecretStore.load(project, store.paths.env_file, strict=False)
     try:
-        keys = require_declared_values(project, secrets, project.slug, cases)
+        keys = checks.declared_keys(project, secrets, project.slug, cases)
         if read_only:
-            _preview_cover(project, store, cases)
+            _preview_cover(project, store, cases, checks.request)
         else:
-            require_live_case_approval(project, store, cases, secrets, keys)
-    except LaunchRefused as exc:
-        if exc.status != 403:  # a referenced credential has no value: TS5's own state
-            return f"{CredentialState.SECRETREF_WITHOUT_VALUE.value}: {exc.reason}"
-        short = limits_refusal(exc.reason)
-        return short or "approval_required: " + (exc.reason.splitlines()[0] if read_only
-                                                 else exc.reason)
+            checks.approve(project, store, cases, secrets, keys)
+    except (checks.refused, ApprovalRequired) as exc:
+        reason = getattr(exc, "reason", str(exc))
+        if getattr(exc, "status", 403) != 403:  # a referenced credential has no value (TS5 state)
+            return f"{CredentialState.SECRETREF_WITHOUT_VALUE.value}: {reason}"
+        return limits_refusal(reason) or "approval_required: " + (
+            reason.splitlines()[0] if read_only else reason)
     return None
 
 

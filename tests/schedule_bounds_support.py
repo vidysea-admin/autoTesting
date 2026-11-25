@@ -149,9 +149,9 @@ class Spy:
             return real_cover(project, store, bounds, probes=probes, account_keys=account_keys,
                               **kw)
 
-        for mod in (explore_consent, schedule_gate):
-            if hasattr(mod, "require_project_approval"):
-                monkeypatch.setattr(mod, "require_project_approval", prod)
+        # the preview reads the rows itself (one record: `prod`); the real path and the manual
+        # launcher go through `covering_approval` (one record: `cover`), never both
+        monkeypatch.setattr(schedule_gate, "require_project_approval", prod)
         monkeypatch.setattr(run_gates, "covering_approval", cover)
 
     def take(self) -> list[tuple]:

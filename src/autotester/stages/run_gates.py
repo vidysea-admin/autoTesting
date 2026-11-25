@@ -24,6 +24,7 @@ from autotester.stages.entry_precondition import requires_unauthenticated
 from autotester.stages.execute import probe_request
 from autotester.stages.explore_consent import covering_approval
 from autotester.stages.run_budget import action_cost, wall_clock_request_s
+from autotester.stages.schedule_gate import LiveCaseChecks, bind_live_case_checks
 from autotester.store.project_store import ProjectStore
 
 __all__ = ["LaunchRefused", "derive_live_case_grant", "is_entry_case", "live_case_request",
@@ -140,3 +141,8 @@ def resolve_grant_bounds(
     return (*out, f"derived from {len(cases)} planned case(s), with margin: "
             + ", ".join(shown[n] for n in asked)
             + grant_clamp_warning(kind, *_planned_request(cases)))
+
+
+bind_live_case_checks(LiveCaseChecks(  # TS8: the scheduled gate asks what this launcher asks
+    planned_cases, require_declared_values, require_live_case_approval, live_case_request,
+    LaunchRefused))
