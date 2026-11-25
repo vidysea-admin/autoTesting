@@ -1,7 +1,8 @@
 # Manifest - at1447-memoryerror (D-137 item 8; X23 note, X26; AT-1447)
 
-## Status: ready-for-check
+## Status: checked-PASS
 **Fix cycle:** 0
+**Close-out:** checker PASS cycle 0 on code bafdb4f9, all six criteria met; verdict qa/verdicts/at1447-memoryerror.md (2026-11-25).
 **Contract:** qa/contracts/explore.md X23 (parenthetical amended 2026-11-22) and X26, written by `/checker` in commit a480abbc (subject `checker(explore): D-137 contract amendment ...`), which is on master and is the merge base; no commit on this branch edits `qa/contracts/`. Umesh 2026-11-14, D-137 item 8 ("hnnn": fix the swallowed MemoryError inside session.goto).
 Criteria: `x23-parenthetical`, `x26a-which-errors`, `x26b-not-swallowed`, `x26c-reports-aborted`, `x26d-screens-queued`, `x26e-other-direction`
 **Issues addressed:** AT-1447
