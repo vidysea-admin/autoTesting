@@ -21,7 +21,9 @@ deployed site runs in the background, one at a time, and can be stopped; X4 and 
 place for the new stop reason `stopped_by_user`; the "background crawling from the UI" no-fire line
 removed), and D-155 (2026-11-25: X30, a crawl started from the site has no screen, action, depth or
 time limit of its own and ends when nothing new is found; X22(h)-(i) and X25(f) added; X4, X25(b),
-X29(e)(2)-(3), (j)(3) and (k) amended in place).
+X29(e)(2)-(3), (j)(3) and (k) amended in place), and D-157 (2026-11-25: the nothing-new stop count N
+defaults to off, X22(h), X29(e)(2), X30(a), (b), (f) amended in place; X22(j) added, the summary's longest
+nothing-new streak that was followed by a new screen).
 
 ## Purpose
 
@@ -920,18 +922,25 @@ nothing sleeps.
 - **(f) A bound beats saturation.** If a `CrawlBounds` bound is reached at the same check, the bound
   is the named stop reason, so a bound is never reported as a completion.
 - **(g) Model-free.** The rule reads only the counter and the bound (X19(f)).
-- **(h) What N is (added 2026-11-25, D-155; `DEFAULT PENDING OWNER`).** The crawl start form (X29(e), X30(a))
-  defaults `stop_after_no_new` to **50**: fifty actions in a row that found no new screen end the crawl as
-  `saturated`. The number is the maker's proposal, not Umesh's words, and nothing measured picks 50 over 30 or
-  100; it is provisional until one full crawl of a real portal is read (the order of `nodes.jsonl` and
-  `edges.jsonl` already shows the longest run of no-new actions that was followed by a new screen). What the
-  checker pins: the form's default is above 0 (D-134 rule 2: "same chiz repeat ho tho rukk jaayee" must apply
-  to a crawl started on the site); one named constant is the only definition of the number, read by the form,
-  by the text shown next to the field and by the test; a typed `0` is accepted and means off (the owner's own
-  choice), after which the crawl ends only on the other stops of X30(b). The command line keeps `0` = off
-  (X22(a), unchanged). **Falsifiable:** the form posted with the field empty stores 50 in `crawl.json`;
-  changing the constant changes the form text, the stored value and the test together (one definition);
-  typed `0` is stored as 0.
+- **(h) What N is (amended 2026-11-25, D-157 item 1; replaces D-155's "N = 50, `DEFAULT PENDING OWNER`").** The
+  owner's default for the nothing-new stop count is **off (0)**, for the crawl start form (X29(e), X30(a)) as
+  for the command line. An empty field stores `stop_after_no_new = 0`; a typed N above 0 turns the rule on and
+  is used as typed (X29(e)(1) still refuses a negative or non-number): N actions in a row that found no new
+  screen then end the crawl as `saturated`. With the rule off the crawl ends only on the other stops of
+  X30(b): the frontier empties, Stop, the approval's expiry or action ceiling, `low_memory`, a crash, a lost
+  process. A loop of screens (A to B to C to D to A) cannot trap it, and this is what makes off safe: an
+  already-known screen is never queued again (`stages/explore_node.py:105`, `if new.id in rt.nodes: return`), so a return to A adds no
+  work, and termination still holds because the approval's actions and wall clock are finite (X30(b)(4)). This
+  line **reverses** the previous pin "the form's default is above 0"; that was the maker's proposal (50), never
+  Umesh's number, and he has now ruled (D-157; words in the amendment log). **Defined once:** one named
+  constant is the only definition of the form's default, read by the form, by the text shown next to the
+  field (which says the rule is off unless a number is typed) and by the test; the command line keeps `0` =
+  off (X22(a), unchanged), so the two defaults agree. **Falsifiable:** the form posted with the field empty
+  stores 0 in `crawl.json`; changing the constant changes the form text, the stored value and the test
+  together (one definition); a typed `20` is stored as 20 and a stub whose controls all lead to seen screens
+  ends `saturated` after exactly 20 such actions (X22(c)); with the field empty the same stub is not ended by
+  X22 (the crawl continues to its own end, X22(d)); a typed `0` is stored as 0. **The number is not chosen
+  here:** N is set later from the longest-streak figure of (j).
 - **(i) Leftovers are named (added 2026-11-25, D-155; D-040).** A `saturated` stop that leaves nodes `queued`
   is a completion (X22(e), unchanged) AND names every such screen: the coverage record (V7) lists each as one
   hole with reason `saturated` (the reason already in the closed set of `stages/crawl_coverage.py:31`), and
@@ -940,6 +949,20 @@ nothing sleeps.
   whose first actions all lead to seen screens, N = 3: the crawl ends `saturated`, the coverage record has
   exactly the unvisited screens as `saturated` holes (the identity of V7(c) holds), and the page text carries
   the count; a crawl whose frontier drained has no such text.
+- **(j) The summary reports the longest nothing-new streak that was followed by a new screen (added 2026-11-25,
+  D-157 item 1; `serves:` O4).** So N can be chosen from data, whatever N is (off or on). The crawl summary
+  (`CrawlSummary`, the crawl page and the exported summary, one definition) states one figure: the largest
+  number of consecutive counted actions (the `actions_since_new` run of (b)) that found no new screen and were
+  then followed by an action that did. A run still open when the crawl ends, with no new screen after it, is
+  **not** counted: it is the tail, never a figure that suggests N. A crawl in which no such run occurred
+  reports `0`. The seed's discovery is a new screen (X22(b)), so no run precedes it. A crawl written before
+  the field existed loads and its summary says the figure was not recorded, never `0`. The figure is computed
+  from the counter alone (model-free, X22(g)) and is reported on every crawl, on or off, and for every stop
+  reason. **Falsifiable:** a stub whose actions give the sequence no-new x7, new, no-new x3, new, no-new x12
+  and then the frontier empties (N empty): the summary reports 7, not 12 and not 10; the same stub with
+  N = 5 typed ends `saturated` after the first 5 no-new actions and reports `0` (that run was cut by the stop
+  and no new screen followed it); a stub with no no-new action reports `0`; a pre-field `crawl.json` reports "not recorded". Mutation: counting the open tail makes the 12 case
+  report 12 and the test red.
 
 ### X23 — A crash stop reason says where
 (D-136.) `explore_status.crash_reason` returns the error type, its message and the last traceback
@@ -1773,12 +1796,10 @@ not Umesh's words, and his answer amends that one line.
      non-number, a non-finite wall clock, or a wall clock of zero or less is `400` "Invalid crawl
      bounds", exactly as the four existing fields. **Falsifiable:** each refused value gives `400` and
      no lease; `0` is accepted for both.
-  2. `DEFAULT PENDING OWNER` (provisional until one live crawl is measured, as X25(e)): the form's
-     default for `stop_after_no_new` is 50 (ruled and pinned in X22(h), 2026-11-25) and for
-     `min_free_memory_mb` is 500. The first is above 0
-     because D-134 rule 2's "same chiz repeat ho tho rukk jaayee" must apply to a crawl started on the
-     site (the command line's default of `0` would never stop one); the checker pins that it is above
-     0, the number is the owner's. The second does not claim to protect the live service: X25(b) turns
+  2. The form's default for `stop_after_no_new` is **0, off** (owner's default, D-157 item 1, pinned in
+     X22(h); amended 2026-11-25, replacing "50, `DEFAULT PENDING OWNER`"); a typed number above 0 turns it on.
+     The form's default for `min_free_memory_mb` is 500 (`DEFAULT PENDING OWNER`, provisional until one live
+     crawl is measured, as X25(e)). The second does not claim to protect the live service: X25(b) turns
      the guard off when the host's reading is unavailable, and whether it reflects the container's
      memory limit is not established (**amended 2026-11-25, D-155:** X25(f) now makes the Linux reading the
      cgroup's, judged on fixtures; the live service is still unmeasured).
@@ -1915,7 +1936,7 @@ or a separate Cloud Run job: the owner has not chosen), only about the bounds a 
   approval's own `max_actions` (at most `MAX_GRANT_ACTIONS`, `schema/approval.py:63`); **wall clock**, as
   X29(d)(3) already says (the largest the approval accepts, at most 86400 s, then X29(d)(1)'s clamp). A number
   typed is used as typed, still clamped by X29(d)(1) and checked by the consent gate. `stop_after_no_new` empty
-  is X22(h)'s 50; `min_free_memory_mb` empty is X29(e)(2)'s 500. **Falsifiable:** the form rendered has no
+  is X22(h)'s 0 (off; amended 2026-11-25, D-157 item 1); `min_free_memory_mb` empty is X29(e)(2)'s 500. **Falsifiable:** the form rendered has no
   value in those four inputs; a post with all four empty stores no screen limit, no depth limit, `max_actions`
   equal to the approval's and `wall_clock_s` per X29(d)(3); a post with `max_screens=25` stores 25 and that
   crawl ends `max_screens`; an approval for 120 actions with the field empty stores at most 120.
@@ -1932,7 +1953,9 @@ or a separate Cloud Run job: the owner has not chosen), only about the bounds a 
   the approval allows, form defaults: it ends `frontier empty` with all 60 visited (so more than 30 screens
   and more than depth 6 were crossed); a stub where every action reveals a new screen ends on `max_actions` at
   the approval's ceiling, as a bound, never `completed`; the injected clock past the approval's expiry ends it
-  on `wall_clock_s`; a stub that repeats for 50 actions after the last new screen ends `saturated`.
+  on `wall_clock_s`; a stub that repeats for 50 actions after the last new screen, with the field empty (off,
+  X22(h)), is not ended by X22 and continues to its own end, and the same stub with `stop_after_no_new=50`
+  typed ends `saturated` (`saturated` is reachable from the form only when a number above 0 is typed).
 - **(c) Schema or form: the ruling.** The **defaults of `CrawlBounds` (30 screens, 200 actions, 600 s, depth 6)
   and of the command line do not change.** They are what every other caller relies on (the library, the
   command line, the case-run path, many tests) and a changed default would change what an existing
@@ -1962,8 +1985,10 @@ or a separate Cloud Run job: the owner has not chosen), only about the bounds a 
   form default is stored above 0; with the reader stubbed unavailable the "memory guard unavailable" text
   appears once.
 - **(f) Not claimed here.** That a crawl longer than 300 s completes on the live service (X29(j)(2)); that the
-  reading reflects the limit on the live service (X25(f)); that 50 is the right N (X22(h)); that the per-screen
-  controls limit should stay (D-155 is silent on it).
+  reading reflects the limit on the live service (X25(f)); what N to choose when the owner turns the rule on (X22(h)
+  names no number; X22(j) reports the figure to choose it from). The per-screen controls limit of 25 stays
+  as it is (D-157 item 2, Umesh, verbatim: "abhi tho rakho , hum kisi essi website mai test nhi krne wale
+  filhaal"); this contract changes nothing about it.
 
 ## No-fire list (do not raise these as findings)
 
@@ -2551,3 +2576,5 @@ or a separate Cloud Run job: the owner has not chosen), only about the bounds a 
 - 2026-11-23 · routine (tightens X19(n) and clarifies X19(c), (k) and X20(a), (g); weakens no guard, enables no outward-facing action) · /checker (contract maintenance; inbox section "2026-11-23 — Two reviews of the `wave/synthetic-guards` fix round (code `38818873`)", six points and four "being fixed" notes, the maker's asks; owner rule D-134/D-135 quoted there, no new words of Umesh) · authority per change: **X19(n) amended** (item 1, confirmed in `stages/synthetic_guards.py::slug_route` and `screen_label`: only the last segment is rewritten, only when every word is in the title, and a per-record screen otherwise sends its route whole, so `/students/priya-sharma-42` and `/students/priya-sharma/edit` carry the name; D-135 and D-137 items 3 and 4: a person's name is never sent; the code review's "any last segment with a letter" is declined because it breaks the existing `/profile` row and tells the model nothing, the AI review's "any segment that shares a word with the title" is declined because it turns `/students/overview` into `/{slug}/{slug}`; the written rule is (A) two or more name words in a multi-word segment, (B) the last segment with a digit or a joiner, and nothing else). **X19(n) stated limits** (items 1 and 2: a bare one-word segment and the greeting, separator, suffix and first-name title shapes are sent, the limit D-137 item 3 accepted; the crawl-wide "two or more nodes" title rule is declined because it depends on crawl order and makes two runs differ; a wider name shape is a candidate for Umesh). **X19(c) clarified** (note 1: a title or route holding `{{` is sent empty and the call still happens). **X19(k) clarified** (note 2: any field with option texts is a select whatever its `role`). **Item 3 (wider person words) NOT amended:** it is the owner decision already queued as AT-1442, because the words cost coverage (User type, Lead source selects); the reviewers' extra words are added to that row. **X20(a) stated limit** (item 5: a spaced address in a reply is typed as written; and note 3: a digit-only local part in an email field is not asked to be zeroed, `(a)` keeps the local part). **X20(g) stated limits** (item 6: the Z-suffix date-time zeroed is conformant; `+`, `#`, `[` and percent or entity digit codes are not covered). **Item 4 (model-call time limit for every provider) is not in this contract** (outside the unit's files; AT-1455, queued as a candidate). **Note 4** (two tests green with the `{{` gate deleted; a file-level `noqa`): X20(l) already requires each listed case to go red with the gate deleted, so a test that does not is not one of them, and nothing forbids it existing; the `noqa` is ruff's and `doctor`'s to judge, no criterion speaks of it. The segment rule, its word split and the two-word minimum are the checker's choices, written so the maker builds to them or contests them by feedback. Unit not re-checked by this amendment; `synthetic-guards` keeps its own checker verdict.
 - 2026-11-23 · routine (adds a unit's criteria, tightens; a new stop reason added to two closed lists, nothing weakened; one no-fire line removed because the thing is now built) · /checker (contract maintenance; inbox section "2026-11-23 — New unit `crawl-runner`: a crawl started on the deployed site runs in the background and can be stopped (D-142)", ten points; owner words D-134 rule 2 and "hnn" to the ask for `ui/crawl_runner.py`, recorded as D-142) · authority per change: **X29 added** (sub-points (a)-(k), the whole unit; it lives in `explore.md` because X4's stop reasons, X22/X25 and the crawl-route criteria X16/X17/X27/X28 are here and no UI contract covers the explore route). **X4 amended** (inbox point 3: `stopped_by_user` is a stop reason read at the same points; a stop, not a bound firing, not a completion; a counter bound or `low_memory` at the same check is the one named). **X18(e) amended** (the set of stop reasons reaching `terminal_status` gains `stopped_by_user`, `completed=False`; a stop on a wall still ends `LOGIN_WALL`/`LOGIN_FAILED`; the appended clause reads "stopped by the user", not "bound fired"). **`_STOP_CODES` (`stages/explore_summary.py:30-38`) amended** in X29(g)(3) and (h)(4): `stopped_by_user` and `server_restart` are added codes (the list is first-match-wins; the matching substrings are `stopped_by_user` (the stop reason is that exact string) and `not resumed` (the text X29(h)(4) fixes), and the maker keeps the aborted text free of every earlier substring, e.g. "crawl error" and "login case"); the coverage hole reason `bound:stopped_by_user` needs no list change (`bound:` prefix already allowed, `stages/crawl_coverage.py`); `explore_runtime.LATCHED_BOUNDS` (`:136`) does NOT gain it (a stop is not latched: nothing re-asks after it, and it is not a limit). **No-fire list**: the line "background/async crawling from the UI (synchronous ...)" is removed (now built, X29); "resuming an interrupted crawl ... not built, not claimed" stays. Rulings on the ten points, as in the inbox: 1 ADOPT (X29(a), (c)); 2 ADOPT the one-at-a-time rule (X29(b)(1), (2)) and carry the case-run refusal as DEFAULT PENDING OWNER (X29(b)(3)); 3 ADOPT with the flag per crawl id and the unreadable-flag default as DEFAULT PENDING OWNER (X29(f), (g)); 4 ADOPT, lease numbers are the checker's choice, no takeover of a live same-process thread (X29(h)(3), (4)); 5 CHANGE (D-134 rule 2 conflict: a fixed 3600 s default is a time cap and is declined; empty field = the approval's allowance; clamp to `expires_at`; a crawl never runs past its approval, X29(d); defaults 50 and 500 are DEFAULT PENDING OWNER, X29(e)(2); the 30/200/6 form caps are Umesh's, not changed here, X29(e)(3)); 6 ADOPT, tightened (X29(h)(5), (i)); 7 ADOPT as written, DEFAULT PENDING OWNER (X29(f)(3)); 8 the checker's words (X29(h)(1), (2)); 9 NOT IN THIS UNIT (X29(j)(2): no criterion may claim a crawl over 300 s completes on live Cloud Run); 10 dual check held. **Dual check: yes.** Floor recomputed with `tick.mjs --route` on the planned paths: `{"floor":"L","dual":true,"rules_fired":[{"id":"auth-secrets","path":"src/autotester/auth/policy.py","dual_kind":"auth"}]}`; the expected manifest line is `dual-trigger: auth src/autotester/auth/policy.py:118` (the `_RUN` class that holds `/explore`, to which the new stop route is added; the maker re-cites the line after its edit). The consent gate's new call site and the state-changing route are what make it a security unit; the .10-7 small-security waiver does not apply (the unit adds a route and a thread, not one condition). **Owner decisions left open, none adopted as Umesh's words:** (1) refuse a start while a case run is RUNNING (X29(b)(3)); (2) the form defaults 50 and 500 (X29(e)(2)); (3) an unreadable stop flag is ignored (X29(g)(5)); (4) an approval revoked mid-run does not stop the crawl (X29(j)(4)); (5) Stop identity in the audit log only (X29(f)(3)); (6) the 30/200/6 form caps against D-134 rule 2 (X29(e)(3)). **Not established, said plainly:** whether the free-memory reading reflects the 4 GiB container limit; what a flag read per action costs; which existing tests post to the explore route with a store other than `ProjectStore`; that a crawl over 300 s works on the live service. **Build-map claims checked against code, none contradicted:** the route at `ui/routes_crawls.py:226-272` runs the crawl inline; `_RUN` is `auth/policy.py:118`; `explore.py:260` calls `require_consent`; `LATCHED_BOUNDS` `explore_runtime.py:136`; the `bounded` set `explore_status.py:164`; `_STOP_CODES` `explore_summary.py:30-38`. Unit not built; this amendment authorizes it to PASS only with its own checker verdict. The lease and request-wait numbers (15 s, 90 s, 15 s), the audit action name and the page words are the checker's choices, written so the maker builds to them or contests them by feedback.
 - 2026-11-25 · routine except one point decided by the owner (adds criteria and tightens; the one removal is X29(e)(3), a sentence that left the form's four defaults "for Umesh to decide" and that Umesh has now decided, D-155; no safety invariant is weakened: the stops of X30(b), X25(f) and the naming of leftovers replace the removed caps) · /checker (contract maintenance; inbox section "2026-11-25 — Owner direction: crawl stop rule, mail check, deferred benchmarks (D-155)", plus the coordinator's note on the container memory reading) · **X30 added; X22(h)-(i) and X25(f) added; X4, X25(b), X29(e)(2)-(3), (j)(3), (k) and the no-fire list amended in place.** Rulings, each citing D-155 (Approved-by Umesh, chat 2026-11-25: "screen cap, time cap --- ye cap mat lgaao, iska rule tho yeh thaa naa repetation naa ho bss"): (1) the start form has no pre-filled screen, action, depth or wall-clock number; empty screens and depth mean no limit, empty actions and wall clock mean the covering approval's own maximum (X30(a)). (2) N for `stop_after_no_new` is 50, the maker's proposal accepted as `DEFAULT PENDING OWNER` (X22(h)): it must be above 0 and defined once; nothing measured picks it. (3) The only ends of a crawl from the site are the empty frontier, `saturated`, the Stop button, the approval's expiry and action ceiling (reported as bounds), `low_memory`, a dead browser or crash, and a lost process (X30(b)). (4) Schema or form: only the form's defaults change; the `CrawlBounds` and command-line defaults stay, because other callers and the byte-identity of X4 rely on them. The one schema change is that `max_screens` and `max_depth` accept `None` for no limit; `0` is refused for that (it already means "seed only") and so is a very large number (a hidden cap) (X30(c)); the maker confirms D-141 covers the edit of `schema/crawl.py` or asks first. (5) A crawl that stops early still names every unvisited screen (X22(i), X30(d), D-040). (6) The Linux memory guard reads the cgroup v2 `memory.max` and `memory.current` when a limit exists and `MemAvailable` only where none does; a guard that is on and cannot read says "memory guard unavailable" once and never silently falls back to the host figure (X25(f)); judged on fixtures, the live service is unmeasured, and in-memory files and reclaimable cache count against the limit as the cgroup counts them. Not decided by D-155 and left as is: `per_node_action_cap`. The criteria do not assume the crawl runs on a thread of the web process or in a Cloud Run job. Unit not built; this amendment authorizes it to PASS only with its own checker verdict. **Links:** D-155; D-134; D-136; D-040; X22; X25; X29.
+
+- 2026-11-25 · routine for the new criterion; the default change X22(h) is an owner-decided reversal of a pin, not a softening to pass an artifact (it removes "the form's default is above 0", a stop that D-155 added on the maker's proposal; no code was failing it, the owner chose) · /checker (contract maintenance; inbox section "2026-11-25 (evening) — Owner answers: stop count, per-screen limit, roles, intake egress, video, AT-668 (D-157)", item 1; and "2026-11-25 (later)", the loop question) · **X22(h), X29(e)(2), X30(a), X30(b), X30(f) amended in place; X22(j) added.** Owner words (Umesh, chat 2026-11-25, verbatim): on loops, "happen when there is a loop? Like what will happen in that case? Let's suppose A takes to B, B takes to C, C takes to D, and D takes to A ... So when the A again comes, so it should be marked that okay, this page is already visited ... then I think it is a really good thing, and we can even take n equals to 10 also, or 20 also."; on the default, he quoted the maker's suggestion back, "Suggested: 0, yaani pehle crawl me yeh rule band ...", with no objection, which D-157 item 1 records as accepted (the checker notes that this is the maker's reading of a quoted suggestion, not a typed number from Umesh, and writes it as the owner's default because D-157 carries `Approved-by: Umesh`; a different number from him amends X22(h) only). Rulings: (1) the nothing-new stop count defaults to off (0) for the form and the command line; a typed N above 0 turns it on; the crawl then ends on the other stops of X30(b); "defined once" is kept (one named constant read by the form, its text and the test). (2) What makes off safe is already pinned elsewhere: an already-known screen is never queued again (`stages/explore_node.py:105`), and termination holds through the approval's finite actions and wall clock (X30(b)(4)). (3) X22(j): the crawl summary reports the longest nothing-new streak that was followed by a new screen (the open tail does not count; none = 0; a pre-field crawl says "not recorded"), so N can be chosen from data. (4) The per-screen action limit of 25 stays as it is (D-157 item 2; no contract change). Unit not built; this amendment authorizes it to PASS only with its own checker verdict. **Links:** D-157; D-155; D-134; X22; X29; X30.
