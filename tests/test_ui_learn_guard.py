@@ -1,9 +1,9 @@
-"""AT-890 at the Generate button: a prompt the secret guard refuses is a themed 400 page
-(expand.md X6), not a raw 500 -- and it writes no case, calls no model, echoes nothing."""
+"""Privacy guards at the workflow review page and its Generate button (AT-890, expand.md X6)."""
 
 from __future__ import annotations
 
 import base64
+import html
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from autotester.providers.mock import MockProvider
 from autotester.schema.case import ExpandedSteps
 from autotester.schema.enums import Action
-from autotester.schema.flowspec import Flow, FlowSpec, Step
+from autotester.schema.flowspec import ExpectedState, Flow, FlowSpec, Screen, SourceRef, Step
 from autotester.schema.project import Project, SecretRef
 from autotester.stages.expand import propose_cases
 from autotester.stages.review import approve
@@ -19,6 +19,60 @@ from autotester.store.project_store import ProjectStore
 from autotester.ui.app import app
 
 SECRET = "Hunter2-Zebra-4411"
+
+
+def test_private_legacy_review_with_missing_or_restored_credentials(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
+    store = ProjectStore("demo", tmp_path)
+    project = Project(slug="demo", name=f"Demo {SECRET}", base_url="https://demo.test",
+                      secrets=[SecretRef(key="DEMO_KEY", domains=["demo.test"])])
+    store.save_project(project)
+    click = Step(order=1, action=Action.CLICK,
+                 target='role=link[name="Jamie jamie@example.test"] >> nth=0',
+                 screen_id="home", expected=ExpectedState(url="/profile/jamie-example"),
+                 source_ref=SourceRef(source_id="crawl_demo", locator="some-legacy-private-token"))
+    spec = FlowSpec(project="demo", screens=[
+        Screen(id="home", name="Home", url_pattern="/dashboard"),
+        Screen(id="home", name="Second home", url_pattern="/other-home"),
+        Screen(id="profile", name="Profile", url_pattern=click.expected.url)],
+        flows=[Flow(id="flow_demo", name="Open profile", entry_screen="home", steps=[click])])
+    store.save_flowspec(spec)
+    client = TestClient(app)
+    missing = client.get("/projects/demo/flowspec")
+    assert missing.status_code == 503 and "/projects/demo/env" in missing.text
+    assert "Workflow review unavailable" in missing.text and SECRET not in missing.text
+    assert "Open profile" not in missing.text
+
+    store.paths.env_file.write_text(f"DEMO_KEY={SECRET}\n", encoding="utf-8")
+    result = client.get("/projects/demo/flowspec")
+    assert result.status_code == 200 and SECRET not in result.text
+    assert "<strong>Home</strong></td><td><code>/dashboard" in result.text
+    assert "<strong>Second home</strong></td><td><code>/other-home" in result.text
+    assert "Acted on <code>Ambiguous screen" in result.text and "Locator withheld" in result.text
+    assert 'name="Jamie jamie@example.test"' in html.unescape(result.text)  # D-159
+    assert click.source_ref.locator not in result.text
+
+
+def test_labels_show_names_emails_and_phones_but_never_a_secret(tmp_path, monkeypatch):
+    """D-159: demo-account data shows as recorded; a declared secret still never does."""
+    monkeypatch.setenv("AUTOTESTER_ROOT", str(tmp_path))
+    store = ProjectStore("demo", tmp_path)
+    store.save_project(Project(slug="demo", name="Demo", base_url="https://demo.test",
+                               secrets=[SecretRef(key="DEMO_KEY", domains=["demo.test"])]))
+    store.paths.env_file.write_text(f"DEMO_KEY={SECRET}\n", encoding="utf-8")
+    labels = ["University Selection", "Jamie Example", "Email jamie@example.test",
+              "Call +91 90000 00000 now", "name: Jamie Example", f"Password {SECRET}"]
+    steps = [Step(order=i, action=Action.CLICK, target=f'role=link[name="{label}"] >> nth=0')
+             for i, label in enumerate(labels, 1)]
+    store.save_flowspec(FlowSpec(project="demo", flows=[
+        Flow(id="flow_labels", name="Labels", entry_screen="home", steps=steps)]))
+    page = TestClient(app).get("/projects/demo/flowspec")
+    text = html.unescape(page.text)
+    assert page.status_code == 200 and SECRET not in text
+    for label in labels[:-1]:
+        assert f'role=link[name="{label}"] >> nth=0' in text
+    assert "<name>" not in text and "<email>" not in text and "<phone>" not in text
+    assert 'name="Password [REDACTED]' in text
 
 
 def test_a_guard_refusal_is_a_themed_400_with_nothing_written_sent_or_echoed(

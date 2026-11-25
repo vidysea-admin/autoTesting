@@ -132,7 +132,7 @@ def empty_state(icon: str, message: str, action_html: str = "") -> str:
     )
 
 
-def _sidebar_html(active_slug: str | None) -> str:
+def _sidebar_html(active_slug: str | None, active_label: str | None = None) -> str:
     """Every onboarded project, one place, on every page (ui-sidebar.md
     US1-US4) — the same `_project_slugs()`/`ProjectStore` lookup `index()`
     already uses, so this is never a second source of truth for what
@@ -144,8 +144,11 @@ def _sidebar_html(active_slug: str | None) -> str:
     else:
         rows = []
         for slug in slugs:
-            project = ProjectStore(slug).load_project()
-            name = escape(project.name) if project else escape(slug)
+            if slug == active_slug and active_label is not None:
+                name = active_label  # pre-escaped with the page's project redactor
+            else:
+                project = ProjectStore(slug).load_project()
+                name = escape(project.name) if project else escape(slug)
             cls = " active" if slug == active_slug else ""
             rows.append(
                 f"<a class='sidebar-link{cls}' href='/projects/{escape(slug)}'>{name}</a>"
@@ -182,14 +185,15 @@ def _account_html() -> str:
             "<button class='btn btn-sm' type='submit'>Sign out</button></form></div>")
 
 
-def page(title: str, body: str, active_slug: str | None = None) -> str:
+def page(title: str, body: str, active_slug: str | None = None, *,
+         active_label: str | None = None) -> str:
     """Wrap one route's HTML fragment in the shared stylesheet + nav +
     sidebar + main container. `title` and `body` must already be
     caller-escaped where they carry user/project data — this function adds
     no escaping of its own, matching every route's existing `html.escape`
     discipline (ui.md U5). `active_slug` highlights the current project in
     the sidebar on a project-scoped page; omit it on a global page."""
-    sidebar = _sidebar_html(active_slug)
+    sidebar = _sidebar_html(active_slug, active_label)
     top = f"{_nav_html()}{_account_html()}"
     return (
         f"<!doctype html><title>{title} — AutoTester</title>{PAGE_STYLE}{top}"
