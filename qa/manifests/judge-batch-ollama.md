@@ -62,4 +62,5 @@ Not UI-touching — no surface changed (src/autotester/stages/grade.py, grade_im
 3. `_recover_grading` (`orchestrate_downstream.py:127`) is untouched; a non-provider exception still records `grading_error` and aborts, pinned by `test_downstream_failed_grade_resumes_without_repeating_browser`.
 4. AT-1413: no code change; issue row `qa/issues.jsonl` is stale, and the checker should close it against `qa/verdicts/e2e-fixes-e2.md`.
 
-## Status: ready-for-check
+## Status: checked-PASS
+**Close-out:** checker PASS cycle 0 (tier M) on code b51425fb: 362 passed, falsification red 4 / restored green 6, AT-1413 verified fixed by 6d630ed5; verdict qa/verdicts/judge-batch-ollama.md, commit 34fb6afe (2026-11-25).
