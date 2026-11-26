@@ -119,9 +119,11 @@ $asleep = $backlog -and (($tickAge -lt 0) -or ($tickAge -gt 120))
 $openTxt = 'UNKNOWN (no ledger)'; if ($n -ge 0) { $openTxt = "$n" }
 $pendTxt = ''; if ($pending.Count) { $pendTxt = ' [' + ($pending -join ', ') + ']' }
 Write-Output ("MAKER-CHECKER ACTIVE: substantive dev work routes through /maker (say 'normal' to opt out). Open issues: $openTxt | Checks pending: $($pending.Count)$pendTxt | PASS not closed out: $($unclosed.Count) | Queue TODO: $queue | Last tick: $tickTxt | Last sweep: $sweepTxt | Ledger: $LEDGER")
+$lean = ($env:AIOS_LEAN -ceq '1')
+if ($lean) { Write-Output "LEAN ARM ACTIVE (AIOS_LEAN=1): dev work runs maker LITE per D:/ai_os/.claude/skills/maker/references/lean-arm.md (build with TDD, run tests, one fresh reviewer, commit). Do not run /maker continue, write no manifest or verdict, no ScheduleWakeup loop." }
 if (Test-Path 'qa/.paused') {
   Write-Output ("PAUSED by user: " + (Get-Content 'qa/.paused' -TotalCount 1) + " - auto-continue SUSPENDED. Do not run /maker continue; the user lifts it with /maker resume (or by deleting qa/.paused).")
-} elseif ($pending.Count -or $unclosed.Count -or $asleep -or ($sweepAge -lt 0) -or ($sweepAge -gt 120)) {
+} elseif ((-not $lean) -and ($pending.Count -or $unclosed.Count -or $asleep -or ($sweepAge -lt 0) -or ($sweepAge -gt 120))) {
   Write-Output ("AUTO-CONTINUE REQUIRED: pending maker-checker state found. Run /maker continue " + [char]34 + $ROOT + [char]34 + " BEFORE anything else this session (it reconciles close-outs, dispatches pending checks and the due sweep, then pulls the next unit and self-continues via ScheduleWakeup). Do not wait to be asked.")
 }
 

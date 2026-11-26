@@ -3737,3 +3737,17 @@ Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user'
 **Links:** D-155, D-156, D-161, D-007. Issue AT-756. Feedback `qa/feedback-inbox.md` (2026-11-25 night entry).
 
 **Approved-by:** not required: no enforcement path is touched. The answers are Umesh's own, given in this session.
+
+## D-164 | 2026-11-26 | type: decision | status: ACTIVE
+
+**What:** Maker LITE applies in this repo when AIOS_LEAN=1 is set (Umesh's user settings set it from 2026-11-26). The session-start hook qa/hooks/mc-sessionstart.ps1 prints "LEAN ARM ACTIVE" and no longer prints "AUTO-CONTINUE REQUIRED" under that switch; CLAUDE.md gets one line saying that D:/ai_os/.claude/skills/maker/references/lean-arm.md then replaces the handshake, AUTO-CONTINUE and manual-override bullets. With the switch unset, behaviour is unchanged.
+
+**Why:** The AIOS slim-down (approved plan, Phase 3 A/B in D:/ai_os/umesh/research/2026-11-26-claude-code-harness-scaffolding/ab-phase-3.md: 3 of 3 hidden-test passes, $8.81 vs $12.99, 31 vs 77 min) made maker LITE the default. This repo's hook still told every session to run /maker continue, which contradicts LITE.
+
+**Result:** Hook tested both ways in this repo: AIOS_LEAN=1 prints the LITE line and no AUTO-CONTINUE; unset prints the old output. qa/.paused handling is unchanged (a pause still suspends everything). Lab Protocol rules, qa/contracts and all hard boundaries are unchanged.
+
+**Links:** D:/ai_os commits d0b4483, 8185376; D:/ai_os/.claude/skills/maker/references/lean-arm.md
+
+**Changes-authorized:** qa/hooks/mc-sessionstart.ps1 (enforcement path: session-start hook, LITE branch only) and CLAUDE.md (one LITE line). Nothing else.
+
+**Approved-by:** Umesh, in session 2026-11-26: "go" (reply to the proposal to add a DECISIONS entry and make the vc and autoTesting hooks LITE-aware).

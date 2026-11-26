@@ -93,6 +93,7 @@ expensive for agents to hold in context. The rules are cheap now and unaffordabl
 ## Maker-checker discipline (installed 2026-09-03)
 
 This project runs dev work through the maker-checker pair:
+- **Maker LITE when `AIOS_LEAN=1` is set** (Umesh's user settings from 2026-11-26; SessionStart prints `LEAN ARM ACTIVE`; D-164): `D:/ai_os/.claude/skills/maker/references/lean-arm.md` replaces the handshake, AUTO-CONTINUE and manual-override bullets of this section (no manifests, verdicts or ScheduleWakeup loops; one fresh reviewer, two blind for prod-write, auth and student-data paths). `qa/contracts/` is still never edited by the maker; Lab Protocol rules and hard boundaries are unchanged.
 
 - **Substantive dev work** (feature, module, schema change, multi-file edit) → route through
   `/maker`. Announce in one line; the user can say "normal" to opt out.
