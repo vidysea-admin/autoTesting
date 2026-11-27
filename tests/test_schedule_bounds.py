@@ -188,13 +188,24 @@ def _non_production_with_foreign_key(world: Path, foreign: bool):
     return store
 
 
-@pytest.mark.parametrize("foreign", [True, False], ids=["key-out-of-scope", "key-in-scope"])
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {str(f): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()}
+
+
+@pytest.mark.parametrize(("foreign", "human_row"), [(True, False), (False, False), (True, True)],
+                         ids=["key-out-of-scope", "key-in-scope", "out-of-scope-human-row"])
 def test_a_non_production_preview_agrees_with_the_real_gate_on_account_scope(
-        world: Path, foreign: bool) -> None:
+        world: Path, foreign: bool, human_row: bool) -> None:
     store = _non_production_with_foreign_key(world, foreign)
+    if human_row:  # the real check falls back to a human-granted row; so must the preview
+        store.add_approval(grant(store, 99, 99, 9999.0).model_copy(
+            update={"production": False}).sign())
+    before = _snapshot(world)
     preview = real_preview("demo", world)
-    assert store.list_approvals() == []  # the preview minted nothing
+    assert _snapshot(world) == before  # the preview wrote nothing: no row, key, lock or .env
     gate = real_gate("demo", world)(Slot("demo:fixed:x", DAY1, None))  # type: ignore[arg-type]
-    assert (preview is None) == (gate is None) == (not foreign), (preview, gate)
-    if foreign:
+    blocked = foreign and not human_row
+    assert (preview is None) == (gate is None) == (not blocked), (preview, gate)
+    if blocked:
         assert preview.split(":")[0] == gate.split(":")[0] == "approval_required"
+        assert "out of scope" in gate  # the preview prints only the refusal's first line
