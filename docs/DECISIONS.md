@@ -3751,3 +3751,17 @@ Still open: Umesh replied "hnn dekh skta hai" to "can one user see another user'
 **Changes-authorized:** qa/hooks/mc-sessionstart.ps1 (enforcement path: session-start hook, LITE branch only) and CLAUDE.md (one LITE line). Nothing else.
 
 **Approved-by:** Umesh, in session 2026-11-26: "go" (reply to the proposal to add a DECISIONS entry and make the vc and autoTesting hooks LITE-aware).
+
+## D-165 | 2026-11-27 | type: decision | status: ACTIVE
+
+**What:** (1) Every account handed to AutoTester is treated as a real production user on a real product. No code path, plan line or report sentence is keyed on "demo" or "test" account, and no agent asks which kind an account is. The account is used at its full rights (unchanged from qa/gates/write-policy-tier.md, D-018, D-053). Reports state what is broken with evidence and list what works just as clearly. Passwords and tokens stay masked and never go to a model (unchanged). (2) The 2026-10-26 pause (qa/.paused) is lifted; dev work resumes under maker LITE (D-164).
+
+**Why:** Umesh, 2026-11-27: the accounts are test accounts, but the system must not know or assume that. An assumption of "only a demo account" hides the product's real behaviour and AutoTester's own. The product owner gave access because they want unsparing feedback. The pause dated from 26 Oct and blocked a month of built, checker-passed work from reaching the live site.
+
+**Result:** qa/.paused removed in this commit. Open point, not decided here: D-159 and D-160 allowed unmasked display and screen text to the model chain on the grounds that the Pathlynks accounts were demo accounts. Until Umesh says that holds for every product, new products (Knowledge Base, Virtual Counsellor and others) get the fixed-rule wording only.
+
+**Links:** D-018, D-053, D-159, D-160, D-164; qa/gates/write-policy-tier.md; plan C:/Users/Lenovo/.claude/plans/check-what-all-have-synthetic-lantern-of-bd9441e0-9590-49ef-a616-a0571721bbc8.md
+
+**Changes-authorized:** qa/.paused (deleted). Nothing else.
+
+**Approved-by:** Umesh, in session 2026-11-27: "treat everything as a real account or real user, then only test everything" and "hnn tho thik krr and run with /maker" (lift the pause).
