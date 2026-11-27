@@ -168,3 +168,33 @@ def test_growth_past_the_signed_limits_refuses_and_shrinking_back_proceeds(world
         store.update_case(case.model_copy(update={"status": CaseStatus.RETIRED}))
     assert tick(world, q, DAY3).records[0].outcome is SlotOutcome.ENQUEUED
     assert store.paths.approvals.read_bytes() == bytes_before and row.id  # nothing re-signed
+
+
+# --- review 2026-11-27: the preview of a non-production project asks the real gate's scope -------
+def _non_production_with_foreign_key(world: Path, foreign: bool):
+    from autotester.schema.project import SecretRef
+
+    store = make_project(world, production=False)
+    project = store.load_project()
+    host = "other.test" if foreign else "demo.test"
+    store.save_project(project.model_copy(update={"secrets": [
+        *project.secrets, SecretRef(key="DEMO_TOKEN", domains=[host])]}))
+    with (world / ".env").open("a", encoding="utf-8") as env:
+        env.write("DEMO_TOKEN=synthetic-token\n")
+    [case] = make_cases(store, [2])
+    fill = case.steps[-1].model_copy(update={
+        "action": "fill", "target": "#tok", "value": "{{SECRET:DEMO_TOKEN}}"})
+    store.update_case(case.model_copy(update={"steps": [*case.steps[:-1], fill]}))
+    return store
+
+
+@pytest.mark.parametrize("foreign", [True, False], ids=["key-out-of-scope", "key-in-scope"])
+def test_a_non_production_preview_agrees_with_the_real_gate_on_account_scope(
+        world: Path, foreign: bool) -> None:
+    store = _non_production_with_foreign_key(world, foreign)
+    preview = real_preview("demo", world)
+    assert store.list_approvals() == []  # the preview minted nothing
+    gate = real_gate("demo", world)(Slot("demo:fixed:x", DAY1, None))  # type: ignore[arg-type]
+    assert (preview is None) == (gate is None) == (not foreign), (preview, gate)
+    if foreign:
+        assert preview.split(":")[0] == gate.split(":")[0] == "approval_required"

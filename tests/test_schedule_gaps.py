@@ -191,9 +191,18 @@ def test_dry_run_refuses_a_production_project_without_a_human_approval(
 def test_dry_run_refuses_when_the_owner_lost_run_permission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _save(tmp_path).add_case(Case(  # TS8(f): a project with no case is refused first
+    from autotester.schema.approval import RunApproval
+    from autotester.schema.enums import ApprovalKind
+
+    store = _save(tmp_path)
+    store.add_case(Case(  # TS8(f): a project with no case is refused first
         project="demo", flow_id="f", kind=CaseKind.BEST, case_class=CaseClass.HAPPY, title="t",
         steps=[Step(order=0, action=Action.CLICK, target="#go")]))
+    store.add_approval(RunApproval(  # the approval covers the run, so only the owner can refuse
+        project="demo", run_kind=ApprovalKind.LIVE_CASE, target="https://demo.test",
+        scope="fixture human grant", max_actions=99, max_probes=99, wall_clock_s=9999.0,
+        production=False, granted_by="test-human", granted_at="2026-10-01",
+        expires_at="2099-01-01").sign())
     monkeypatch.setattr(schedule_wiring, "refusal_for", lambda *_: None)
     monkeypatch.setattr(schedule_wiring, "auth_disabled", lambda: False)
     monkeypatch.setattr(schedule_wiring, "owner_refusal",

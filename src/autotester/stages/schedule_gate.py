@@ -29,7 +29,10 @@ from autotester.schema.case import Case
 from autotester.schema.enums import ApprovalKind
 from autotester.schema.project import Project
 from autotester.schema.schedule import CredentialState
-from autotester.stages.explore_consent import signing_key_available
+from autotester.stages.explore_consent import (
+    preview_non_production_cover,
+    signing_key_available,
+)
 from autotester.stages.scheduler import Slot
 from autotester.store.project_store import ProjectStore
 
@@ -112,13 +115,16 @@ def bind_live_case_checks(checks: LiveCaseChecks) -> None:
 
 
 def _preview_cover(project: Project, store: ProjectStore, cases: list[Case],
-                   request: Callable[[list[Case]], tuple[Any, int]]) -> None:
-    """Read-only twin of the real check: the same request against the signed rows, nothing
-    minted. Only a production project is checked: any other is covered by a row the real check
-    mints to size (D-068)."""
-    if not project.production:
-        return
+                   request: Callable[[list[Case]], tuple[Any, int]],
+                   secrets: SecretStore, keys: set[str]) -> None:
+    """Read-only twin of the real check: the same request, nothing minted. A production project
+    is checked against its signed rows; any other through the real check's own account-scope and
+    bounds validation, then its human-granted rows (`preview_non_production_cover`)."""
     bounds, probes = request(cases)
+    if not project.production:
+        preview_non_production_cover(project, store, bounds, kind=ApprovalKind.LIVE_CASE,
+                                     secrets=secrets, account_keys=keys or None, probes=probes)
+        return
     require_project_approval(
         store.list_approvals(), project=project, kind=ApprovalKind.LIVE_CASE,
         target=project.base_url, actions=bounds.max_actions, probes=probes,
@@ -141,7 +147,7 @@ def request_refusal(project: Project, store: ProjectStore, secrets: SecretStore 
     try:
         keys = checks.declared_keys(project, secrets, project.slug, cases)
         if read_only:
-            _preview_cover(project, store, cases, checks.request)
+            _preview_cover(project, store, cases, checks.request, secrets, keys)
         else:
             checks.approve(project, store, cases, secrets, keys)
     except (checks.refused, ApprovalRequired) as exc:
