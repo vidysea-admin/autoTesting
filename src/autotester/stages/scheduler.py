@@ -50,6 +50,7 @@ MAX_LOOKBACK = timedelta(days=31)
 DAILY_STALE_AFTER = timedelta(hours=48)
 GRACE_ENV = "AUTOTESTER_SCHEDULE_GRACE_MINUTES"
 TICK_INTERVAL_ENV = "AUTOTESTER_TICK_INTERVAL_S"
+REFUSED_STATES = ("limits_short:", "no_cases:")  # TS8 gate refusals recorded `refused`, not blocked
 _KEY = re.compile(r"^(?P<project>.+):(?P<mode>fixed|custom):(?P<ts>\d{4}-\d\d-\d\dT\d\d:\d\dZ)$")
 
 
@@ -160,8 +161,9 @@ def _fire(project: str, slot: Slot, intended: SlotOutcome, now: datetime, deps: 
                            detail=deps.scrub(denied)[:500])
         refusal = deps.gate(slot)  # before any queue or run work: a refusal leaves no trace
         if refusal is not None:
-            return _record(slot, project, now, SlotOutcome.BLOCKED_NO_CREDENTIALS,
-                           detail=deps.scrub(refusal)[:500])
+            kind = (SlotOutcome.REFUSED if refusal.startswith(REFUSED_STATES)  # TS8
+                    else SlotOutcome.BLOCKED_NO_CREDENTIALS)
+            return _record(slot, project, now, kind, detail=deps.scrub(refusal)[:500])
         blocker = blocking_entry(snapshot, project)
         if blocker is not None:
             return _record(slot, project, now, SlotOutcome.SKIPPED_OVERLAP,

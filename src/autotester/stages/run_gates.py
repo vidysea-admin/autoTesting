@@ -24,10 +24,12 @@ from autotester.stages.entry_precondition import requires_unauthenticated
 from autotester.stages.execute import probe_request
 from autotester.stages.explore_consent import covering_approval
 from autotester.stages.run_budget import action_cost, wall_clock_request_s
+from autotester.stages.schedule_gate import LiveCaseChecks, bind_live_case_checks
 from autotester.store.project_store import ProjectStore
 
-__all__ = ["LaunchRefused", "derive_live_case_grant", "is_entry_case", "planned_cases",
-           "require_declared_values", "require_live_case_approval", "resolve_grant_bounds"]
+__all__ = ["LaunchRefused", "derive_live_case_grant", "is_entry_case", "live_case_request",
+           "planned_cases", "require_declared_values", "require_live_case_approval",
+           "resolve_grant_bounds"]
 
 
 class LaunchRefused(Exception):
@@ -66,6 +68,14 @@ def require_declared_values(
     return keys
 
 
+def live_case_request(cases: list[Case]) -> tuple[CrawlBounds, int]:
+    """The ONE request a live-case run makes of the consent gate: the actions and wall clock its
+    cases need and the probes it is known to spend. The manual launcher, the scheduled run's
+    pre-enqueue gate and its dry-run preview all ask for exactly this (TS8(a))."""
+    return (CrawlBounds(max_actions=sum(action_cost(c) for c in cases),
+                        wall_clock_s=wall_clock_request_s(cases)), probe_request(cases))
+
+
 def require_live_case_approval(
     project: Project, store: ProjectStore, cases: list[Case],
     secrets: SecretStore | None = None, account_keys: set[str] | None = None,
@@ -76,14 +86,13 @@ def require_live_case_approval(
     Refuse before run-id/directory/browser creation, naming human-grant shortfalls.
     System-derived action/probe/time brakes bound, never expand, account consent.
     """
-    bounds = CrawlBounds(max_actions=sum(action_cost(c) for c in cases),
-                         wall_clock_s=wall_clock_request_s(cases))
+    bounds, probes = live_case_request(cases)
     try:
         if any(case.project != project.slug for case in cases):
             raise ApprovalRequired("case project differs from the requested project")
         return covering_approval(
             project, store, bounds, kind=ApprovalKind.LIVE_CASE, secrets=secrets,
-            account_keys=account_keys or None, probes=probe_request(cases))
+            account_keys=account_keys or None, probes=probes)
     except ApprovalRequired as exc:
         raise LaunchRefused(403, str(exc)) from exc
 
@@ -132,3 +141,8 @@ def resolve_grant_bounds(
     return (*out, f"derived from {len(cases)} planned case(s), with margin: "
             + ", ".join(shown[n] for n in asked)
             + grant_clamp_warning(kind, *_planned_request(cases)))
+
+
+bind_live_case_checks(LiveCaseChecks(  # TS8: the scheduled gate asks what this launcher asks
+    planned_cases, require_declared_values, require_live_case_approval, live_case_request,
+    LaunchRefused))

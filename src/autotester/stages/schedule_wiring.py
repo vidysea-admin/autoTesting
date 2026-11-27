@@ -22,13 +22,10 @@ from typing import NamedTuple, Protocol
 
 from autotester.auth.loopback import auth_disabled
 from autotester.browser.secrets import SecretStore
-from autotester.core.consent import ApprovalRequired, require_project_approval
 from autotester.core.paths import ProjectPaths, repo_root, team_path
-from autotester.schema.enums import ApprovalKind
-from autotester.schema.project import Project
 from autotester.schema.run_queue import ACTIVE, QueueEntry
 from autotester.schema.schedule import ScheduleMode, SlotOutcome, TickReport
-from autotester.stages.schedule_gate import credential_gate, refusal_for
+from autotester.stages.schedule_gate import credential_gate, refusal_for, request_refusal
 from autotester.stages.schedule_owner import owner_guard, owner_refusal
 from autotester.stages.schedule_store import (
     amend_record,
@@ -145,22 +142,9 @@ def real_preview(slug: str, root: Path | None) -> str | None:
     project = store.load_project()
     if project is None:
         return f"project '{slug}' no longer exists"
-    return (refusal_for(project, store) or _production_refusal(project, store)
+    return (refusal_for(project, store) or request_refusal(project, store, read_only=True)
             or (None if auth_disabled() else owner_refusal(slug, project.schedule.owner
                                                            if project.schedule else None)))
-
-
-def _production_refusal(project: Project, store: ProjectStore) -> str | None:
-    """Read-only twin of the real gate's D-088 step: a production project needs a human-granted
-    signed row (`require_project_approval`); the preview must not say "would run" without one."""
-    if not project.production:
-        return None
-    try:
-        require_project_approval(store.list_approvals(), project=project,
-                                 kind=ApprovalKind.LIVE_CASE, target=project.base_url)
-    except ApprovalRequired as exc:
-        return f"approval_required: {str(exc).splitlines()[0]}"
-    return None
 
 
 def record_worker_end(entry: QueueEntry, exc: BaseException, root: Path | None = None) -> bool:

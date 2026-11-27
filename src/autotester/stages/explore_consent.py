@@ -13,6 +13,7 @@ not discovered mid-crawl.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 
 from autotester.browser.secrets import SecretStore, parse_env
 from autotester.core.consent import (
@@ -60,16 +61,36 @@ def covering_approval(project: Project, store: ProjectStore, bounds: CrawlBounds
     `probes` is the probe floor a HUMAN-granted row must cover at preflight (the credential
     path derives its own, larger one): a row granting fewer is refused here, not mid-run."""
     rows = store.list_approvals()
-    human = [row for row in rows if not is_account_derived(row)]  # AT-759: see below
     if project.production:  # D-088: a production target is covered by human-granted rows only
         return require_project_approval(
             rows, project=project, kind=kind, target=project.base_url, probes=probes,
             actions=bounds.max_actions, wall_clock_s=bounds.wall_clock_s)
+    return _non_production_cover(project, store, bounds, kind, rows, secrets, account_keys,
+                                 probes, _credential_approval)
+
+
+def preview_non_production_cover(
+    project: Project, store: ProjectStore, bounds: CrawlBounds, *, kind: ApprovalKind,
+    secrets: SecretStore | None = None, account_keys: set[str] | None = None, probes: int = 0,
+) -> None:
+    """Read-only twin of `covering_approval` for a non-production project (a scheduler dry
+    run): the same refusals -- account scope and bounds, then human-granted rows -- raised as
+    `ApprovalRequired`; nothing minted, no key created. The signing key is checked apart
+    (`signing_key_available`)."""
+    _non_production_cover(project, store, bounds, kind, store.list_approvals(), secrets,
+                          account_keys, probes, _preview_account)
+
+
+def _non_production_cover(project: Project, store: ProjectStore, bounds: CrawlBounds,
+                          kind: ApprovalKind, rows: list[RunApproval],
+                          secrets: SecretStore | None, account_keys: set[str] | None,
+                          probes: int, account: Callable[..., RunApproval | None],
+                          ) -> RunApproval | None:
+    human = [row for row in rows if not is_account_derived(row)]  # AT-759: see covering_approval
     if kind not in ACCOUNT_KINDS or not project.secrets:
         return _require(human, project, kind, bounds, probes)
     try:
-        return _credential_approval(
-            project, store, bounds, kind, rows, secrets, account_keys, probes)
+        return account(project, store, bounds, kind, rows, secrets, account_keys, probes)
     except ApprovalRequired as why:
         try:  # credentials unavailable: a human-granted row can still cover it, as before D-068
             return _require(human, project, kind, bounds, probes)
@@ -94,11 +115,8 @@ def _credential_approval(
     run (human-granted first, and with the probes this run needs: a probe-less row would stop
     it at the first fill), else mint one new signed row. Never signs, re-signs or repairs a
     loaded row."""
-    secrets = secrets or SecretStore.load(project, store.paths.env_file, strict=False)
-    keys = account_keys or _default_account_keys(project, store, secrets)
-    probes = max(floor, account_probe_budget(bounds.max_actions))
-    scope = validate_account_scope(project, secrets, account_keys=keys)
-    validate_account_bounds(bounds.max_actions, probes, bounds.wall_clock_s)
+    secrets, keys, probes, scope = _validated_account(
+        project, store, bounds, secrets, account_keys, floor)
     try:
         # ISS-d063-grant-budget-1: an account-derived row is reusable ONLY for the exact
         # credential scope it was minted for; a human row has no scope to match here.
@@ -115,6 +133,25 @@ def _credential_approval(
     except (SigningKeyMissing, ValueError, OSError, TimeoutError) as exc:
         # Never echo malformed history rows, file contents or env values.
         raise ApprovalRequired(f"the approval key is unavailable ({type(exc).__name__})") from None
+
+
+def _validated_account(project: Project, store: ProjectStore, bounds: CrawlBounds,
+                       secrets: SecretStore | None, account_keys: set[str] | None, floor: int,
+                       ) -> tuple[SecretStore, set[str], int, str]:
+    """D-068 validation shared by the real check and its preview: refuses, never writes."""
+    secrets = secrets or SecretStore.load(project, store.paths.env_file, strict=False)
+    keys = account_keys or _default_account_keys(project, store, secrets)
+    probes = max(floor, account_probe_budget(bounds.max_actions))
+    scope = validate_account_scope(project, secrets, account_keys=keys)
+    validate_account_bounds(bounds.max_actions, probes, bounds.wall_clock_s)
+    return secrets, keys, probes, scope
+
+
+def _preview_account(project: Project, store: ProjectStore, bounds: CrawlBounds,
+                     _kind: ApprovalKind, _rows: list[RunApproval], secrets: SecretStore | None,
+                     account_keys: set[str] | None, floor: int) -> None:
+    """The preview's account step: validated like `_credential_approval`, nothing minted."""
+    _validated_account(project, store, bounds, secrets, account_keys, floor)
 
 
 def signing_key_available(store: ProjectStore) -> bool:
