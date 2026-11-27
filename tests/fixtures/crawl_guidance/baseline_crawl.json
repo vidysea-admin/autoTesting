@@ -80,6 +80,11 @@
   "denied": 7,
   "issues": 1,
   "tool_failures": 0,
+  "shared_skipped": 0,
+  "forms_filled": 0,
+  "forms_submitted": 0,
+  "forms_not_submitted": 0,
+  "overlays_closed": 0,
   "noise_counts": [],
   "coverage": {
     "controls_discovered": 12,
@@ -140,6 +145,7 @@
     ],
     "screens_not_entered": [],
     "denominator_basis": "screens-reached",
+    "shared_skips": [],
     "permitted_holes": []
   },
   "heartbeat_at":"T"
